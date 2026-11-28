@@ -9,6 +9,8 @@ import { PANORAMA_IMAGE_SIZE, isPanoramaNodeType } from "../../utils/canvas-pano
 export function buildGenerationConfig(config: AiConfig, node: CanvasNodeData | undefined, mode: CanvasNodeGenerationMode, options?: { resolveTextModel?: boolean }): AiConfig {
     const resolveTextModel = options?.resolveTextModel ?? true;
     const defaultModel = mode === "image" ? config.imageModel : mode === "video" ? config.videoModel : mode === "audio" ? config.audioModel : config.textModel;
+    // 视频任务（创建、轮询、媒体缓存）统一优先取 videoModel，节点选择的模型必须同步过去，否则会被全局视频模型覆盖。
+    const videoModel = mode === "video" ? node?.metadata?.model || config.videoModel : config.videoModel;
     const channelId = node?.metadata?.channelId || "";
     const imageChannelId = mode === "image" ? channelId || config.imageChannelId : config.imageChannelId;
     const videoChannelId = mode === "video" ? channelId || config.videoChannelId : config.videoChannelId;
@@ -18,6 +20,7 @@ export function buildGenerationConfig(config: AiConfig, node: CanvasNodeData | u
     return {
         ...config,
         model: mode === "text" && resolveTextModel ? resolveModelForCapability(config, node?.metadata?.model, "text") : node?.metadata?.model || defaultModel || (mode === "audio" ? defaultConfig.audioModel : config.model || defaultConfig.model),
+        videoModel,
         activeChannelId,
         imageChannelId,
         videoChannelId,

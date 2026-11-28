@@ -38,6 +38,7 @@ test("generation config picks mode-specific model and channel", () => {
     assert.equal(image.count, "2");
     const video = buildGenerationConfig(config, undefined, "video");
     assert.equal(video.model, "video-model");
+    assert.equal(video.videoModel, "video-model");
     assert.equal(video.activeChannelId, "video-channel");
     assert.equal(video.size, "1280x720");
     const audio = buildGenerationConfig(config, undefined, "audio");
@@ -54,6 +55,14 @@ test("node metadata overrides generation config", () => {
     assert.equal(image.size, "512x512");
     assert.equal(image.quality, "low");
     assert.equal(image.count, "3");
+});
+
+test("video node model overrides both model and videoModel", () => {
+    const video = buildGenerationConfig(config, node({ type: CanvasNodeType.Video, metadata: { model: "node-video-model", channelId: "node-channel" } }), "video");
+    assert.equal(video.model, "node-video-model");
+    assert.equal(video.videoModel, "node-video-model");
+    assert.equal(video.activeChannelId, "node-channel");
+    assert.equal(video.videoChannelId, "node-channel");
 });
 
 test("panorama nodes always use the panorama image size", () => {
