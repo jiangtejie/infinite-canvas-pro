@@ -3,6 +3,14 @@ title: 待测试
 description: 当前版本已实现但仍需人工验证的变更项
 ---
 
+## 桌面版 Electron POC
+
+- 新增 `desktop/`：Electron 主进程启动 Go 后端（仅 `127.0.0.1` 随机端口）与 Next standalone（固定 `127.0.0.1:32100`）；SQLite、日志、发布目录、JWT 密钥和管理员密码都落在 Electron userData 下；带单实例锁、端口占用提示，退出时结束两个子进程。
+- Go 新增 `BIND_HOST` 环境变量，桌面端设为 `127.0.0.1` 以避免 Windows 防火墙弹窗；Docker/服务器默认仍监听全部地址。
+- 运行方式见 [desktop/README.md](../desktop/README.md)：先 `bun run build`，再 `node desktop/scripts/prepare.mjs`，最后 `cd desktop && bun start`。
+- 验证：CDP 实测固定 origin、创建画布进入 `/canvas/<id>`、返回画布库 1 个卡片、页面刷新与 App 重启后仍为 1 个卡片；`Browser.close` 退出后 32100/9333 端口与 electron/server 进程均为 0。
+- 未做/未实测：安装包（electron-builder）、签名与公证、自动更新、macOS/Linux 构建、真实用户首启体验、Windows 防火墙规则；被遮挡或最小化时 Chromium 会节流定时器，POC 计时需把窗口带到前台。
+
 ## 上传图片规范化与去重索引
 
 - 大于 1.5MB 的 JPEG / PNG / WebP 上传前统一压成 WebP（质量 0.92）：长边超过 4096 时等比缩小，同时去掉 EXIF；压缩结果反而更大时保留原图。GIF/SVG 等可能依赖动画或矢量结构的格式不处理。

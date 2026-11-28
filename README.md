@@ -111,6 +111,7 @@
 - 后端：Go、Gin、GORM
 - 存储：SQLite、本地 IndexedDB、S3 兼容对象存储、Cloudflare R2  
 - 部署：Docker
+- 桌面版（POC）：Electron，见 [desktop/README.md](desktop/README.md)
 
 ## 快速开始
 

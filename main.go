@@ -2,6 +2,8 @@ package main
 
 import (
 	"log"
+	"net"
+	"strings"
 
 	"github.com/jiangtejie/infinite-canvas-pro/config"
 	"github.com/jiangtejie/infinite-canvas-pro/handler"
@@ -31,5 +33,9 @@ func main() {
 	handler.StartVideoTaskPoller()
 	handler.StartCanvasImageWorker()
 	service.WakeComfyBridgePoller()
-	log.Fatal(router.New().Run(":" + config.Cfg.Port))
+	address := ":" + config.Cfg.Port
+	if host := strings.TrimSpace(config.Cfg.BindHost); host != "" {
+		address = net.JoinHostPort(host, config.Cfg.Port)
+	}
+	log.Fatal(router.New().Run(address))
 }

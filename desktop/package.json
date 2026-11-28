@@ -1,0 +1,15 @@
+{
+  "name": "infinite-canvas-desktop",
+  "productName": "矩灵画布",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Infinite Canvas desktop shell (POC)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "prepare:app": "node scripts/prepare.mjs"
+  },
+  "devDependencies": {
+    "electron": "44.10.0"
+  }
+}
