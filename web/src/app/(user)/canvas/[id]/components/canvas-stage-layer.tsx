@@ -559,6 +559,7 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
                                 const from = nodeById.get(connection.fromNodeId);
                                 const to = nodeById.get(connection.toNodeId);
                                 if (!from || !to) return null;
+                                const active = selectedConnectionId === connection.id || relatedHighlight.connectionIds.has(connection.id);
 
                                 return (
                                     <ConnectionPath
@@ -566,9 +567,9 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
                                         connection={connection}
                                         from={from}
                                         to={to}
-                                        active={selectedConnectionId === connection.id || relatedHighlight.connectionIds.has(connection.id)}
+                                        active={active}
                                         dimmed={focusDim ? !focusDim.connectionIds.has(connection.id) : false}
-                                        flowing={isConnectionFlowing(from, to)}
+                                        flowing={active || isConnectionFlowing(from, to)}
                                         onSelect={selectConnection}
                                         onContextMenu={openConnectionMenu}
                                     />

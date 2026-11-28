@@ -77,7 +77,7 @@ export const ConnectionPath = memo(function ConnectionPath({
                     <circle data-anchor="end" cx={endX} cy={endY} r={3} fill={theme.node.activeStroke} opacity={0.9} style={{ filter: `drop-shadow(0 0 4px ${theme.node.activeStroke})`, pointerEvents: "none" }} />
                 </>
             ) : null}
-            {flowing && !structural ? (
+            {flowing && !structural && !pendingAi ? (
                 <>
                     <path
                         d={pathD}

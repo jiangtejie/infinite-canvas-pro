@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, Modal, Tag, Typography, type ButtonProps, type TagProps } from "antd";
+import { Button, Modal, Tag, Typography, type ButtonProps } from "antd";
 import { AlertCircle, Ban, ChevronDown, ChevronUp, Copy, LoaderCircle } from "lucide-react";
 
 import { formatDuration } from "@/lib/image-utils";
@@ -21,21 +21,26 @@ export function TaskIconButton({ label, className, ...props }: ButtonProps & { l
 }
 
 export function TaskStatusTag({ status, label, className }: { status: "pending" | "stopping" | "stopped" | "success" | "failed" | "partial" | "生成中" | "停止中" | "已停止" | "成功" | "失败"; label?: string; className?: string }) {
-    const config: Record<typeof status, { label: string; color?: TagProps["color"] }> = {
-        pending: { label: "生成中", color: "processing" },
-        stopping: { label: "停止中", color: "processing" },
-        stopped: { label: "已停止" },
-        success: { label: "成功", color: "blue" },
-        failed: { label: "失败", color: "red" },
-        partial: { label: "部分失败", color: "red" },
-        生成中: { label: "生成中", color: "processing" },
-        停止中: { label: "停止中", color: "processing" },
-        已停止: { label: "已停止" },
-        成功: { label: "成功", color: "blue" },
-        失败: { label: "失败", color: "red" },
+    const config: Record<typeof status, { label: string; className: string; dot?: string }> = {
+        pending: { label: "生成中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-brand shadow-[0_0_6px_var(--brand)]" },
+        stopping: { label: "停止中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-brand" },
+        stopped: { label: "已停止", className: "!border-border !bg-muted/40 !text-muted-foreground" },
+        success: { label: "成功", className: "!border-green/30 !bg-green/10 !text-green-ink", dot: "bg-green shadow-[0_0_6px_var(--green)]" },
+        failed: { label: "失败", className: "!border-red/30 !bg-red/10 !text-red-ink", dot: "bg-red shadow-[0_0_6px_var(--red)]" },
+        partial: { label: "部分失败", className: "!border-red/30 !bg-red/10 !text-red-ink", dot: "bg-red" },
+        生成中: { label: "生成中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-brand shadow-[0_0_6px_var(--brand)]" },
+        停止中: { label: "停止中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-brand" },
+        已停止: { label: "已停止", className: "!border-border !bg-muted/40 !text-muted-foreground" },
+        成功: { label: "成功", className: "!border-green/30 !bg-green/10 !text-green-ink", dot: "bg-green shadow-[0_0_6px_var(--green)]" },
+        失败: { label: "失败", className: "!border-red/30 !bg-red/10 !text-red-ink", dot: "bg-red shadow-[0_0_6px_var(--red)]" },
     };
     const current = config[status];
-    return <Tag className={cn("m-0 !text-[10px]", className)} color={current.color}>{label || current.label}</Tag>;
+    return (
+        <Tag variant="filled" className={cn("m-0 !inline-flex !items-center !gap-1 !text-[10px]", current.className, className)}>
+            {current.dot ? <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", current.dot)} /> : null}
+            {label || current.label}
+        </Tag>
+    );
 }
 
 export function TaskProgressState({ status, elapsedMs, progress, stoppingError = false, action }: { status: "pending" | "stopping" | "stopped"; elapsedMs: number; progress?: number | null; stoppingError?: boolean; action?: ReactNode }) {
@@ -45,6 +50,11 @@ export function TaskProgressState({ status, elapsedMs, progress, stoppingError =
     return (
         <>
             <div aria-hidden className="absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(circle, color-mix(in oklch, var(--foreground) 12%, transparent) 1.4px, transparent 1.6px)", backgroundSize: "16px 16px" }} />
+            {!stopped ? (
+                <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px overflow-hidden">
+                    <span className="pending-sweep block h-full w-1/3 bg-gradient-to-r from-transparent via-brand to-transparent" />
+                </div>
+            ) : null}
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
                 {stopped ? <span className="flex size-9 items-center justify-center rounded-xl bg-muted"><Ban className="size-4" aria-hidden /></span> : <LoaderCircle className="size-6 animate-spin" aria-hidden />}
                 <span role="status" aria-live="polite">{label}</span>
@@ -58,7 +68,7 @@ export function TaskProgressState({ status, elapsedMs, progress, stoppingError =
                         <span>{safeProgress}%</span>
                     </div>
                     <div role="progressbar" aria-label="生成进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={safeProgress} className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full bg-acid shadow-[0_0_8px_-2px_var(--acid)] transition-[width] duration-300" style={{ width: `${safeProgress}%` }} />
+                        <div className="h-full rounded-full bg-brand shadow-[0_0_8px_-2px_var(--brand)] transition-[width] duration-300" style={{ width: `${safeProgress}%` }} />
                     </div>
                 </div>
             ) : null}

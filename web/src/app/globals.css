@@ -301,6 +301,10 @@
         .neon-bloom-b {
             animation: none !important;
         }
+        .pending-sweep {
+            animation: none !important;
+            opacity: 0;
+        }
     }
 }
 
@@ -517,6 +521,16 @@
 
     .stage-halo {
         animation: stage-breathe 5.5s ease-in-out infinite;
+    }
+
+    /* 生成中卡片顶部扫描线：香槟光带横向掠过 */
+    @keyframes pending-sweep {
+        0% { transform: translateX(-120%); }
+        100% { transform: translateX(420%); }
+    }
+
+    .pending-sweep {
+        animation: pending-sweep 2.4s ease-in-out infinite;
     }
 
     /* 表格统一：表头弱化、行悬停用语义底色、外框圆角 */

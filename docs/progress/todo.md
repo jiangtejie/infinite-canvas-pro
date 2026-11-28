@@ -98,3 +98,6 @@ description: 当前项目后续值得处理的事项
 
 - 浅色 hover/半透明 text-acid（9+17 处）与 legacy `!` 前缀类名统一；公告条深底保留。
 - 神经场 getContext 失败兜底与 DPR 感知 sprite（可选）。
+- 画布状态文字浅色 ink 色（canvasStatusColors 当文字时不足 4.5:1）与视频进度条 #67e8f9 等残留硬编码色。
+- text 节点/剧本色相与 spec 4.3 的薄荷/青色口径确认；工作台状态点是否改用 --signal。
+- antd Tag 统一 variant 与 important 覆盖复核。
