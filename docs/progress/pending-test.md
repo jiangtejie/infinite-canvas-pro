@@ -26,14 +26,66 @@ description: 当前版本已实现但仍需人工验证的变更项
 - reduced-motion 与 1440 档未纳入本轮人工验收。
 - popover 箭头与公告条深色底的观感待目视。
 
+## 首页首屏极简收敛
+
+- Hero 改为固定标题「从一个想法开始创作」，移除光场、双侧光晕、信号铭牌、标题辉光和创作框激光描边；示例入口改为轻量文字链接并删去重复的发送说明。
+- 首页创作框默认收起图片/视频参数与推理开关；「生成设置」按钮可展开参数，素材、Skill 和发送仍常驻。共享画布助手保持原有完整参数入口。
+- 验证：composer 模式单测 3 项通过；`bun run typecheck`、`bun run lint` 通过。
+- 未实测：浏览器真实视觉、设置展开/收起点击与键盘操作、首页窄屏和浅色主题；工作台入口宫格、精选案例和提示词展示区本轮未调整。
+
+## 设置弹窗改版
+
+- 设置弹窗改为「左侧目录 + 内容区」：桌面 sticky 目录，窄屏横向目录；标题收敛为“设置”，底部按钮改为“保存”，header / footer 增加细分隔线。
+- “再次生成时”改为两张自绘单选卡，选中态用酸色细边和圆点；四个功能开关改为带图标的单列列表，整行可点击，开关本身不再重复触发。
+- 文案整体收敛：去掉长句解释，Codex / Base64 / 流式 / 音频开关改为短标题 + 一行说明；存储和公告同步压缩。
+- 验证：深色 / 浅色主题均 CDP 截图；目录跳转与 active 态、开关整行点击、单选卡切换通过。
+- 未实测：窄屏横向目录、游客 / 云端 / 存储分支的真实数据状态、真实保存同步流程。
+
+## 画布悬浮助手
+
+- 画布助手默认改为右下角悬浮：关闭时显示 Bot FAB，打开后是 460×600 的可拖动、可调整大小浮层，画布宽度保持不变；面板头部可切回右侧停靠。
+- 顶部工具栏的“助手”入口已移除，悬浮/停靠模式统一只用右下角 FAB 打开，避免多个入口。
+- 助手面板与输入框改为毛玻璃质感：半透明渐变底、24px 背景模糊、细噪点、顶部高光和环境光晕；头部图标徽章、空状态、发送区同步提质感。
+- 空状态的 Sparkles 换成 Orbit 圆环徽章（圆形玻璃底、双层酸色细环 + 柔光），避免通用 AI 星芒图标。
+- 输入区操作行重做：左侧“+ 添加素材 / Skill”，中间用细分隔线接图片比例与视频分辨率胶囊，右侧推理开关和发送；控件高度从 40px 收到 28/32px，参数胶囊只显示 `9:16` / `720p` 等关键值，完整参数在 hover title 和弹层里。
+- 面板变窄时头部不再换行：去掉 AGENT 小标，标题可截断，操作按钮固定不折行。
+- 头部停靠/悬浮与收起图标改为 Pin / PinOff 和 Minus，避免两个右侧面板轮廓图标产生歧义。
+- 修正面板上方两个角的观感：圆角内裁切 header 背景，去掉右上角白色溢出小角；左上缩放手柄从面板外圆形按钮改为面板内悬停出现的低存在感角标（悬停显隐因隐藏帧未实测，默认不可见）。
+- 浅色 / 深色主题均用 CDP 截图检查；低性能设备 backdrop-filter 性能与真实长对话视觉未实测。
+- 悬浮模式收起只隐藏面板、不卸载组件，运行中的 Agent 不会被中断；FAB 显示运行状态点。
+- 位置/尺寸/模式按项目写入 `canvas_prefs.assistantLayout`；移动端仍使用全高抽屉；关闭/停靠/悬浮都会保留会话与滚动位置。
+- 验证：CDP 实测悬浮打开时画布区域 1444px、停靠时 979px；拖动、调整大小、收起/重开、刷新恢复与停靠/悬浮切换均通过。
+- 未实测：真实长对话滚动性能、真实 Agent 运行中收起再打开、移动端真机手势和窄屏底栏避让。
+
+## 桌面版无边框窗口
+
+- Electron 主窗口改为 `frame: false`：新增 `desktop/preload.js` 暴露 `window.desktopWindow`，前台 / 画布 / 后台顶栏接入自绘最小化、最大化/还原、关闭；顶栏空白区可拖动窗口，按钮、链接和输入框自动排除。
+- 拖拽样式只在 `html[data-desktop-shell]` 下生效，普通浏览器访问不受影响；画布 Zen 全屏时顶栏与三键一起隐藏，管理后台权限校验页也保留三键。
+- 修复三键点击无反应（事件层）：三键的 `onClick` 直接绑定 contextBridge 方法，React 会把点击事件作为参数传入，Electron 克隆事件时抛 `An object could not be cloned`，IPC 未发出；改为无参箭头调用。
+- 修复三键上半部分点击无效（命中区）：前台顶栏三键使用 `top-1/2 -translate-y-1/2`，Electron 的 no-drag 区域不跟随 transform，可点击区比视觉按钮低约 16px；改为 `top-3.5` 无 transform 定位，视觉与命中区重合。
+- 安全：同源判断改为 `URL.origin`；主窗口增加 `will-navigate` / `will-redirect`，外部 http(s) 交给系统浏览器；同源 `target="_blank"` 改为当前窗口导航；TokenDance 一键登录在桌面版禁用并提示改用浏览器授权后手填 Key。
+- 隔离：Go 后端保留 JWT / 管理员密码 / DB 路径等 env，Next 子进程只拿 `API_BASE_URL` 等必要变量。
+- 窗口：尺寸按工作区夹取（最小 960×600），位置/尺寸/最大化写入 `window-state.json` 并校验是否落在可见显示器；关闭后等待 600ms 再销毁窗口，给在途保存留时间；后台启动时 show/restore/focus；20 秒未 ready 显示兜底提示。
+- 失败兜底：`did-fail-load` / `render-process-gone` / `unresponsive` / `preload-error` / 加载超时都有提示或退出；404、根错误页、画布加载页增加固定拖动条和三键。
+- 子进程：`spawn` 的 `error` 立即失败；新增 `desktop/watchdog.cjs` 监控 Electron 父进程，主进程崩溃或被强杀时结束 Go/Next；正常退出仍 `taskkill /T` 整棵进程树。
+- 其他：`desktop.log` 启动时超过 10MB 轮转；Windows 设置 AppUserModelID；桌面版版本号同步到 0.8.4；`prepare.mjs` / `after-pack.cjs` 复制前清理旧 static/public/node_modules。
+- 验证：typecheck、eslint、`node --check` 通过；用户现场确认三键点击有反应；生产构建启动；CDP 三键最大化/还原、404 fallback 三键、`window-state.json` 往返、强制杀主进程后端口与 watchdog/Go/Next 全部清理均实测通过。
+- 未实测：小屏 / 高 DPI 下的真实窗口落点、TokenDance 桌面禁用提示的真实点击、安装包内 `watchdog.cjs` / `preload.js` 路径、真实鼠标拖动与边缘缩放；自绘按钮下系统标题栏的 Snap 布局悬浮面板与右键系统菜单不可用。
+
+## 画布视频节点模型选择修复
+
+- 修复画布视频节点与生成配置节点在视频模式下选择模型不生效：`buildGenerationConfig` 会把节点所选模型同步到 `videoModel`，创建任务、轮询、失败重试与媒体缓存统一按节点模型执行；节点未选择模型时仍沿用全局视频模型。
+- 根因：视频任务链路按 `videoModel || model` 取模型，节点配置此前只写入 `model`，实际仍使用全局视频模型；任务响应带模型时，节点模型还会被回写成全局模型。
+- 验证：`bun test src/app/(user)/canvas/[id]/lib/canvas-generation-config.test.ts` 4 passed（新增节点视频模型覆盖用例）。
+- 未实测：真实视频渠道下节点模型与全局模型不同时，创建、轮询、重试与完成回写的端到端表现；全局未配置视频模型时的回退路径。
 
 ## 桌面版 Electron POC
 
 - 新增 `desktop/`：Electron 主进程启动 Go 后端（仅 `127.0.0.1` 随机端口）与 Next standalone（固定 `127.0.0.1:32100`）；SQLite、日志、发布目录、JWT 密钥和管理员密码都落在 Electron userData 下；带单实例锁、端口占用提示，退出时结束两个子进程。
 - Go 新增 `BIND_HOST` 环境变量，桌面端设为 `127.0.0.1` 以避免 Windows 防火墙弹窗；Docker/服务器默认仍监听全部地址。
-- 运行方式见 [desktop/README.md](../desktop/README.md)：先 `bun run build`，再 `node desktop/scripts/prepare.mjs`，最后 `cd desktop && bun start`。
-- 验证：CDP 实测固定 origin、创建画布进入 `/canvas/<id>`、返回画布库 1 个卡片、页面刷新与 App 重启后仍为 1 个卡片；`Browser.close` 退出后 32100/9333 端口与 electron/server 进程均为 0。
-- 未做/未实测：安装包（electron-builder）、签名与公证、自动更新、macOS/Linux 构建、真实用户首启体验、Windows 防火墙规则；被遮挡或最小化时 Chromium 会节流定时器，POC 计时需把窗口带到前台。
+- 运行方式见 [desktop/README.md](../desktop/README.md)：先 `bun run build`，再 `node desktop/scripts/prepare.mjs`，最后 `cd desktop && bun start`；`bun run build:win` 产出 NSIS 安装包，`scripts/after-pack.cjs` 负责把 Next standalone 的 `node_modules` 补进资源目录。
+- 验证：CDP 实测固定 origin、创建画布进入 `/canvas/<id>`、返回画布库 1 个卡片、页面刷新与 App 重启后仍为 1 个卡片；`Browser.close` 退出后 32100/9333 端口与 electron/server 进程均为 0；`dist/win-unpacked` 打包产物同样能启动并读到之前的画布，NSIS 安装包已产出（未安装实测）。
+- 未做/未实测：代码签名与公证、自动更新、macOS/Linux 构建、真实用户首启体验、Windows 防火墙规则、安装包安装/卸载实测；被遮挡或最小化时 Chromium 会节流定时器，POC 计时需把窗口带到前台。
 
 ## 上传图片规范化与去重索引
 

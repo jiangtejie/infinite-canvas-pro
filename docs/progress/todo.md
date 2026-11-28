@@ -55,7 +55,7 @@ description: 当前项目后续值得处理的事项
 
 ## 桌面应用
 
-- 【桌面】Electron POC 已落地（固定 127.0.0.1:32100、Go sidecar 随机端口、userData 数据目录、单实例与干净退出），已验证新建画布、刷新/重启后的 IndexedDB 持久化。剩余：electron-builder 安装包、Windows/macOS 签名与公证、自动更新、Go/Next 异常重启、macOS/Linux 构建与真机验证、首启引导（管理员密码/端口占用）、安装包体积裁剪（public 下的 Comfy 桥接二进制按平台分发）。
+- 【桌面】Electron POC 已能产出 NSIS 安装包（含图标、Next standalone 依赖补齐），打包后的 App 已验证固定 origin、新建画布与重启后持久化。剩余：Windows/macOS 签名与公证、自动更新、Go/Next 异常重启、macOS/Linux 构建与真机验证、首启引导（管理员密码/端口占用）、安装包体积裁剪（public 下的 Comfy 桥接二进制按平台分发）。
 
 ## 性能与存储
 
