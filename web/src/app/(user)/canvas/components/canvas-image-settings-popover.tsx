@@ -23,6 +23,7 @@ type CanvasImageSettingsPopoverProps = {
     autoAdjustOverflow?: boolean;
     showSize?: boolean;
     showCount?: boolean;
+    compact?: boolean;
     buttonIcon?: ReactNode;
     negativePrompt?: string;
     onNegativePromptChange?: (value: string) => void;
@@ -31,7 +32,7 @@ type CanvasImageSettingsPopoverProps = {
     onAutoNegativePromptChange?: (value: boolean) => void;
 };
 
-export function CanvasImageSettingsPopover({ config, onConfigChange, onOpenChange, buttonClassName, placement = "topLeft", showSize = true, showCount = true, buttonIcon, negativePrompt, onNegativePromptChange, negativePromptSuggestion, autoNegativePrompt, onAutoNegativePromptChange }: CanvasImageSettingsPopoverProps) {
+export function CanvasImageSettingsPopover({ config, onConfigChange, onOpenChange, buttonClassName, placement = "topLeft", showSize = true, showCount = true, compact = false, buttonIcon, negativePrompt, onNegativePromptChange, negativePromptSuggestion, autoNegativePrompt, onAutoNegativePromptChange }: CanvasImageSettingsPopoverProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const buttonRef = useRef<HTMLSpanElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
@@ -87,9 +88,11 @@ export function CanvasImageSettingsPopover({ config, onConfigChange, onOpenChang
     return (
         <>
             <span ref={buttonRef} className="inline-flex min-w-0">
-                <Button size="small" type="text" className={buttonClassName || "!h-8 !max-w-[180px] !justify-start !rounded-full !px-2.5"} style={{ background: theme.node.fill, color: theme.node.text }} icon={buttonIcon || <Settings2 className="size-3.5" />} onClick={() => updateOpen(!open)}>
+                <Button size="small" type="text" title={compact ? `图片设置：${imageQualityLabel(quality)} · ${imageSizeLabel(activeSize)}` : undefined} className={buttonClassName || "!h-8 !max-w-[180px] !justify-start !rounded-full !px-2.5"} style={{ background: theme.node.fill, color: theme.node.text }} icon={buttonIcon || <Settings2 className="size-3.5" />} onClick={() => updateOpen(!open)}>
                     <span className="truncate">
-                        {effectiveShowSize ? (
+                        {compact ? (
+                            imageSizeLabel(activeSize)
+                        ) : effectiveShowSize ? (
                             <>
                                 {imageQualityLabel(quality)} · {imageSizeLabel(activeSize)}
                                 {effectiveShowCount ? <> · {count} 张</> : null}

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Modal, Select } from "antd";
-import { Bot, Eraser, Focus, Home, Images, Menu, PanelLeftClose, PanelLeftOpen, Plus, Redo2, RotateCcw, Trash2, Undo2, Upload } from "lucide-react";
+import { Modal, Select } from "antd";
+import { Eraser, Focus, Home, Images, Menu, PanelLeftClose, PanelLeftOpen, Plus, Redo2, RotateCcw, Trash2, Undo2, Upload } from "lucide-react";
 
+import { DesktopWindowControls } from "@/components/layout/desktop-window-controls";
 import { UserStatusActions } from "@/components/layout/user-status-actions";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { canvasStatusColors } from "../../lib/canvas-palette";
@@ -34,8 +35,6 @@ export function CanvasTopBar({
     onImportImage,
     onUndo,
     onRedo,
-    assistantCollapsed,
-    onExpandAssistant,
     filmMode,
     filmScenes,
     activeSceneId,
@@ -60,8 +59,6 @@ export function CanvasTopBar({
     onImportImage: () => void;
     onUndo: () => void;
     onRedo: () => void;
-    assistantCollapsed: boolean;
-    onExpandAssistant: () => void;
     filmMode: boolean;
     filmScenes?: { id: string; label: string }[];
     activeSceneId?: string | null;
@@ -153,7 +150,7 @@ export function CanvasTopBar({
     return (
         <>
             <div className="pointer-events-none absolute left-0 right-0 top-0 flex h-16 items-center justify-between px-4 max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-2" style={{ "--canvas-topbar-hover": theme.toolbar.itemHover, zIndex: CANVAS_Z.topbar, visibility: zenMode ? "hidden" : "visible", opacity: zenMode ? 0 : 1, transition: "opacity 250ms ease" } as React.CSSProperties}>
-                <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-3 max-sm:w-full">
+                <div data-desktop-drag="canvas" className="pointer-events-auto flex min-w-0 flex-1 items-center gap-3 max-sm:w-full">
                     {!filmMode ? (
                         <button type="button" onClick={onToggleSidePanel} className="grid size-7 place-items-center rounded-full transition hover:bg-[var(--canvas-topbar-hover)] [@media(pointer:coarse)]:size-10" style={{ color: theme.node.text }} aria-label={sidePanelOpen ? "收起左侧面板" : "展开左侧面板"}>
                             {sidePanelOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
@@ -279,20 +276,7 @@ export function CanvasTopBar({
                     >
                         <Focus className="size-4" />
                     </button>
-                    {assistantCollapsed && !filmMode ? (
-                        <>
-                            <span className="h-6 w-px" style={{ background: theme.toolbar.border }} />
-                            <Button
-                                type="text"
-                                className="!h-9 !px-2 !font-medium"
-                                style={{ color: theme.node.text }}
-                                icon={<Bot className="size-4" />}
-                                onClick={onExpandAssistant}
-                            >
-                                助手
-                            </Button>
-                        </>
-                    ) : null}
+                    <DesktopWindowControls className="ml-1.5" style={{ color: theme.node.text }} />
                 </div>
             </div>
             {zenMode ? (

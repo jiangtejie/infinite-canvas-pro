@@ -11,14 +11,16 @@ import {
     Group,
     Image as ImageIcon,
     Link2,
+    Minus,
     Music2,
-    PanelRightClose,
+    Orbit,
     Pencil,
+    Pin,
+    PinOff,
     Plus,
     RotateCcw,
     Send,
     Settings2,
-    Sparkles,
     Trash2,
     Type,
     Video,
@@ -71,8 +73,7 @@ import { assistantReferenceContentFromNode, buildAllCanvasResourceReferences, ty
 import { assistantToPromptReference, CanvasAssistantComposer } from "./canvas-assistant-composer";
 import { CanvasPromptChipInput } from "./canvas-prompt-chip-input";
 
-const PANEL_MOTION_MS = 500;
-const PANEL_MOTION_SECONDS = PANEL_MOTION_MS / 1000;
+const PANEL_MOTION_SECONDS = 0.5;
 const ASSISTANT_NODE_TYPE_META: Partial<Record<CanvasNodeType, { Icon: typeof FileText; label: string }>> = {
     [CanvasNodeType.Image]: { Icon: ImageIcon, label: "图片" },
     [CanvasNodeType.Panorama]: { Icon: ImageIcon, label: "全景图" },
@@ -114,7 +115,11 @@ type CanvasAssistantPanelProps = {
     onBatchStart?: () => void;
     onBatchEnd?: (summary: CanvasAgentBatchSummary) => void;
     onCollapseStart: () => void;
-    onCollapse: () => void;
+    floating?: boolean;
+    open: boolean;
+    onToggleLayout: () => void;
+    onRunningChange?: (running: boolean) => void;
+    resizing?: boolean;
     initialRequest?: { prompt: string; references: CanvasAssistantReference[]; skills: CanvasAgentSkillSelection[] } | null;
     onInitialRequestConsumed?: () => void;
 };
@@ -149,11 +154,16 @@ export function CanvasAssistantPanel({
     onBatchStart,
     onBatchEnd,
     onCollapseStart,
-    onCollapse,
+    floating = false,
+    open,
+    onToggleLayout,
+    onRunningChange,
+    resizing: frameResizing = false,
     initialRequest,
     onInitialRequestConsumed,
 }: CanvasAssistantPanelProps) {
-    const theme = canvasThemes[useThemeStore((state) => state.theme)];
+    const colorTheme = useThemeStore((state) => state.theme);
+    const theme = canvasThemes[colorTheme];
     const effectiveConfig = useEffectiveConfig();
     const isAiConfigReady = useConfigStore((state) => state.isAiConfigReady);
     const cleanupImages = useAssetStore((state) => state.cleanupImages);
@@ -173,8 +183,7 @@ export function CanvasAssistantPanel({
     const [checkedChatIds, setCheckedChatIds] = useState<string[]>([]);
     const [deleteChatIds, setDeleteChatIds] = useState<string[]>([]);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const [closing, setClosing] = useState(false);
-    const [resizing, setResizing] = useState(false);
+    const [dockedResizing, setDockedResizing] = useState(false);
     const [composerReferenceIds, setComposerReferenceIds] = useState<string[]>([]);
     const [selectedSkills, setSelectedSkills] = useState<CanvasAgentSkillSelection[]>([]);
     const [removedReferenceIds, setRemovedReferenceIds] = useState<Set<string>>(new Set());
@@ -214,7 +223,11 @@ export function CanvasAssistantPanel({
             (reference) => selectedNodeIds.has(reference.nodeId) && ((!composerReferenceIds.includes(reference.nodeId) && !removedReferenceIds.has(reference.nodeId)) || reference.nodeId === pendingClickNodeId),
         );
     }, [composerReferenceIds, consumedReferenceNodeClickVersion, referenceNodeClick, removedReferenceIds, resourceReferences, selectedNodeIds]);
+    useEffect(() => {
+        onRunningChange?.(isRunning);
+    }, [isRunning, onRunningChange]);
     const iconButtonStyle = { color: theme.node.muted };
+    const resizingActive = dockedResizing || frameResizing;
     const handleBatchEnd = (summary: CanvasAgentBatchSummary) => {
         lastBatchRef.current = mergeAssistantBatch(lastBatchRef.current, summary);
         onBatchEnd?.(summary);
@@ -444,50 +457,69 @@ export function CanvasAssistantPanel({
     const startResize = () => {
         const move = (event: MouseEvent) => onWidthChange(Math.min(760, Math.max(464, window.innerWidth - event.clientX)));
         const stop = () => {
-            setResizing(false);
+            setDockedResizing(false);
             document.body.style.cursor = "";
             document.body.style.userSelect = "";
             document.removeEventListener("mousemove", move);
             document.removeEventListener("mouseup", stop);
         };
-        setResizing(true);
+        setDockedResizing(true);
         document.body.style.cursor = "col-resize";
         document.body.style.userSelect = "none";
         document.addEventListener("mousemove", move);
         document.addEventListener("mouseup", stop);
     };
 
-    const collapse = () => {
-        setClosing(true);
-        onCollapseStart();
-        window.setTimeout(onCollapse, PANEL_MOTION_MS);
-    };
-
     return (
         <>
-            {!closing ? <div className="fixed inset-0 z-[65] bg-black/35 md:hidden" onClick={collapse} aria-hidden /> : null}
+            {open ? <div className="fixed inset-0 z-[65] bg-black/35 md:hidden" onClick={onCollapseStart} aria-hidden /> : null}
             <motion.div
-                className={cn("flex shrink-0 max-md:fixed max-md:inset-y-0 max-md:right-0 max-md:z-[70]", !closing && "max-md:!w-[92vw]")}
-                initial={{ width: 0, opacity: 0 }}
-                animate={{ width: closing ? 0 : width + 1, opacity: closing ? 0 : 1 }}
-                transition={{ duration: resizing ? 0 : PANEL_MOTION_SECONDS, ease: [0.22, 1, 0.36, 1] }}
-                style={{ overflow: "clip", pointerEvents: closing ? "none" : undefined }}
+                className={cn("flex shrink-0 max-md:fixed max-md:inset-y-0 max-md:right-0 max-md:z-[70]", floating && "h-full", open && "max-md:!w-[92vw]")}
+                initial={false}
+                animate={{ width: open ? width + 1 : 0, opacity: open ? 1 : 0 }}
+                transition={{ duration: resizingActive ? 0 : PANEL_MOTION_SECONDS, ease: [0.22, 1, 0.36, 1] }}
+                style={{ overflow: "clip", pointerEvents: open ? undefined : "none" }}
             >
             <motion.aside
                 data-canvas-agent-panel
-                className={cn("relative flex shrink-0 flex-col border-l max-md:pb-[env(safe-area-inset-bottom)] max-md:shadow-2xl", !closing && "max-md:!w-[92vw]")}
-                initial={{ x: 48 }}
-                animate={{ x: closing ? 28 : 0 }}
-                transition={{ duration: resizing ? 0 : PANEL_MOTION_SECONDS, ease: [0.22, 1, 0.36, 1] }}
-                style={{ width, background: theme.node.panel, borderColor: theme.node.stroke, color: theme.node.text }}
+                className={cn("relative isolate flex shrink-0 flex-col border-l max-md:pb-[env(safe-area-inset-bottom)]", floating && "h-full overflow-hidden rounded-[22px] border border-l-0", open && "max-md:!w-[92vw]")}
+                initial={false}
+                animate={{ x: open ? 0 : 28 }}
+                transition={{ duration: resizingActive ? 0 : PANEL_MOTION_SECONDS, ease: [0.22, 1, 0.36, 1] }}
+                style={{
+                    width,
+                    background: `linear-gradient(155deg, color-mix(in srgb, ${theme.node.panel} ${colorTheme === "dark" ? "84%" : "80%"}, transparent) 0%, color-mix(in srgb, ${theme.node.panel} ${colorTheme === "dark" ? "66%" : "60%"}, transparent) 46%, color-mix(in srgb, ${theme.toolbar.activeBg} ${colorTheme === "dark" ? "44%" : "40%"}, transparent) 100%)`,
+                    borderColor: `color-mix(in srgb, ${theme.node.stroke} 85%, transparent)`,
+                    color: theme.node.text,
+                    backdropFilter: "blur(24px) saturate(155%)",
+                    WebkitBackdropFilter: "blur(24px) saturate(155%)",
+                    boxShadow: colorTheme === "dark"
+                        ? "inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.035)"
+                        : "inset 0 1px 0 rgba(255,255,255,.75), inset 0 0 0 1px rgba(255,255,255,.45)",
+                }}
             >
-                <button type="button" className="absolute inset-y-0 left-0 z-40 hidden w-4 -translate-x-1/2 cursor-col-resize md:block" onMouseDown={(event) => { event.preventDefault(); startResize(); }} aria-label="调整右侧面板宽度" />
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3" style={{ borderColor: theme.node.stroke }}>
-                    <div className="flex items-center gap-2 text-sm font-medium">
-                        <Bot className="size-4" />
-                        {view === "history" ? "历史记录" : "创作 Agent"}
+                <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+                    <div className="absolute -right-20 -top-24 size-64 rounded-full blur-3xl" style={{ background: `color-mix(in srgb, var(--acid) ${colorTheme === "dark" ? "16%" : "10%"}, transparent)` }} />
+                    <div className="absolute -left-16 bottom-0 size-52 rounded-full blur-3xl" style={{ background: colorTheme === "dark" ? "rgba(94,114,148,.16)" : "rgba(255,255,255,.5)" }} />
+                </div>
+                <div aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${colorTheme === "dark" ? "rgba(255,255,255,.3)" : "rgba(255,255,255,.85)"}, transparent)` }} />
+                <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 opacity-[0.045] mix-blend-soft-light" style={{
+                    backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.07'/%3E%3C/svg%3E\")",
+                    backgroundSize: "160px 160px",
+                }} />
+                {!floating ? <button type="button" className="absolute inset-y-0 left-0 z-40 hidden w-4 -translate-x-1/2 cursor-col-resize md:block" onMouseDown={(event) => { event.preventDefault(); startResize(); }} aria-label="调整右侧面板宽度" /> : null}
+                <div data-canvas-assistant-drag className={cn("relative flex items-center justify-between gap-2 border-b px-4 py-3", floating && "cursor-move select-none")} style={{ borderColor: `color-mix(in srgb, ${theme.node.stroke} 55%, transparent)`, background: `linear-gradient(180deg, color-mix(in srgb, ${theme.node.panel} 64%, transparent), transparent)` }}>
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5 text-sm font-medium">
+                        <span className="grid size-7 shrink-0 place-items-center rounded-lg border" style={{
+                            background: `linear-gradient(145deg, color-mix(in srgb, ${theme.toolbar.activeBg} 70%, transparent), color-mix(in srgb, ${theme.node.panel} 40%, transparent))`,
+                            borderColor: `color-mix(in srgb, ${theme.node.stroke} 65%, transparent)`,
+                            boxShadow: "inset 0 1px 0 rgba(255,255,255,.12), 0 6px 16px -12px rgba(0,0,0,.5)",
+                        }}>
+                            <Bot className="size-3.5" style={{ color: "var(--acid)" }} />
+                        </span>
+                        <span className="truncate">{view === "history" ? "历史记录" : "创作 Agent"}</span>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-1">
                         {view === "history" ? (
                             <>
                                 <Tooltip title="删除选中">
@@ -518,13 +550,16 @@ export function CanvasAssistantPanel({
                         <Tooltip title="Agent 设置">
                             <Button type="text" shape="circle" className="!h-8 !w-8 !min-w-8" style={iconButtonStyle} icon={<Settings2 className="size-4" />} onClick={() => setSettingsOpen(true)} />
                         </Tooltip>
+                        <Tooltip title={floating ? "停靠到右侧" : "改为悬浮"}>
+                            <Button type="text" shape="circle" className="!h-8 !w-8 !min-w-8" style={iconButtonStyle} icon={floating ? <Pin className="size-4" /> : <PinOff className="size-4" />} onClick={onToggleLayout} aria-label={floating ? "停靠到右侧" : "改为悬浮"} />
+                        </Tooltip>
                         <Tooltip title="收起对话">
-                            <Button type="text" shape="circle" className="!h-8 !w-8 !min-w-8" style={iconButtonStyle} icon={<PanelRightClose className="size-4" />} onClick={collapse} />
+                            <Button type="text" shape="circle" className="!h-8 !w-8 !min-w-8" style={iconButtonStyle} icon={<Minus className="size-4" />} onClick={onCollapseStart} aria-label="收起对话" />
                         </Tooltip>
                     </div>
                 </div>
 
-                <div ref={messageListRef} className="thin-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+                <div ref={messageListRef} className="thin-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4" style={{ background: `radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--acid) 4%, transparent), transparent 60%)` }}>
                     {view === "history" ? (
                         <AssistantHistory
                             sessions={historySessions}
@@ -543,10 +578,17 @@ export function CanvasAssistantPanel({
                         <AssistantMessages messages={messages} nodeById={nodeById} onFocusNode={onFocusNode} onRetry={retryMessage} onRetryNode={onRetryNode} />
                     ) : (
                         <div className="flex h-full flex-col items-center justify-center px-8 text-center">
-                            <div className="grid size-12 place-items-center rounded-2xl" style={{ background: theme.node.fill }}>
-                                <Sparkles className="size-5" />
+                            <div className="relative isolate grid size-20 place-items-center rounded-full border" style={{
+                                background: `radial-gradient(circle at 32% 24%, color-mix(in srgb, ${theme.node.fill} 82%, transparent), color-mix(in srgb, ${theme.toolbar.activeBg} 44%, transparent))`,
+                                borderColor: `color-mix(in srgb, var(--acid) 18%, ${theme.node.stroke})`,
+                                boxShadow: "0 24px 56px -30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 32px color-mix(in srgb, var(--acid) 12%, transparent)",
+                            }}>
+                                <span aria-hidden className="absolute -inset-5 -z-10 rounded-full blur-2xl" style={{ background: "color-mix(in srgb, var(--acid) 18%, transparent)" }} />
+                                <span aria-hidden className="absolute inset-1.5 rounded-full border" style={{ borderColor: "color-mix(in srgb, var(--acid) 28%, transparent)" }} />
+                                <Orbit className="size-8" strokeWidth={1.7} style={{ color: "var(--acid)" }} />
                             </div>
-                            <div className="mt-4 text-base font-medium">从一个想法开始</div>
+                            <div className="mt-6 font-mono text-[9px] uppercase tracking-[0.2em] opacity-35">AI · Canvas Agent</div>
+                            <div className="mt-2 text-base font-medium">从一个想法开始</div>
                             <div className="mt-2 max-w-[260px] text-sm leading-6 opacity-55">描述故事、宣传片或现有素材，Agent 会与你沟通并直接操作当前画布</div>
                         </div>
                     )}

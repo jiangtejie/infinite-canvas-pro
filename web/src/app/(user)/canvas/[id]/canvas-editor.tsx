@@ -31,6 +31,7 @@ import { fitNodeSize, inheritNodeSize, matchSizeOption } from "../utils/canvas-n
 import { captureVideoFrame, type VideoFramePosition } from "../utils/canvas-video-frame";
 import { isCanvasImageNodeType } from "../utils/canvas-panorama";
 import { loadCanvasPrefs, saveCanvasPrefs } from "../utils/canvas-prefs";
+import { DEFAULT_CANVAS_ASSISTANT_LAYOUT } from "../utils/canvas-assistant-layout";
 import { GROUP_PADDING, getNodeBounds } from "../utils/canvas-group";
 import { App } from "antd";
 import { NODE_DEFAULT_SIZE } from "../constants";
@@ -445,6 +446,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
     const directorNodeId = activeOverlay?.kind === "director" ? activeOverlay.nodeId : null;
     const [trimmingAudio, setTrimmingAudio] = useState(false);
     const [agentPanel, setAgentPanel] = useState(DEFAULT_CANVAS_AGENT_PANEL);
+    const [assistantLayout, setAssistantLayout] = useState(DEFAULT_CANVAS_ASSISTANT_LAYOUT);
     const [assistantMounted, setAssistantMounted] = useState(false);
     const [titleEditing, setTitleEditing] = useState(false);
     const [titleDraft, setTitleDraft] = useState("");
@@ -584,6 +586,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
             setSidePanel(prefs?.sidePanel || project.sidePanel || DEFAULT_CANVAS_SIDE_PANEL);
             const restoredAgentPanel = prefs?.agentPanel || project.agentPanel || DEFAULT_CANVAS_AGENT_PANEL;
             setAgentPanel(restoredAgentPanel);
+            setAssistantLayout({ ...DEFAULT_CANVAS_ASSISTANT_LAYOUT, ...(prefs?.assistantLayout || {}) });
             setAssistantMounted(restoredAgentPanel.open);
             resetHistory(restoredNodes, restoredConnections, project.backgroundMode, project.showImageInfo || false);
             setProjectLoaded(true);
@@ -646,13 +649,13 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         if (!projectLoaded) return;
         if (sidePanelSaveTimerRef.current) clearTimeout(sidePanelSaveTimerRef.current);
         sidePanelSaveTimerRef.current = setTimeout(() => {
-            void saveCanvasPrefs(projectId, { sidePanel, agentPanel });
+            void saveCanvasPrefs(projectId, { sidePanel, agentPanel, assistantLayout });
             sidePanelSaveTimerRef.current = null;
         }, 500);
         return () => {
             if (sidePanelSaveTimerRef.current) clearTimeout(sidePanelSaveTimerRef.current);
         };
-    }, [projectId, projectLoaded, sidePanel, agentPanel]);
+    }, [projectId, projectLoaded, sidePanel, agentPanel, assistantLayout]);
 
     useLayoutEffect(() => {
         nodesRef.current = nodes;
@@ -3538,11 +3541,12 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         },
         assistant: {
             nodes, connections, selectedNodeIds, focusNode, setAssistantMounted,
-            setAgentPanel, handleUploadRequest, agentPanel, assetInsertPositionRef,
+            setAgentPanel, handleUploadRequest, agentPanel, setSidePanel, assetInsertPositionRef,
             setAssetPickerTab, setAssetPickerOpen, assistantMounted,
             agentReferenceNodeClick, chatSessions, activeChatId, resolvedAgentConfig,
             handleAssistantSessionsChange, handleAgentConfigChange, pasteAssistantImage, getCanvasAgentContext,
             executeCanvasAgentAction, handleRetryNode, beginCanvasAgentBatch, endCanvasAgentBatch, initialAgentRequest, setInitialAgentRequest,
+            layout: assistantLayout, onLayoutChange: setAssistantLayout,
         },
         shell: {
             theme, nodes, selectedNodeIds, sidePanel,
@@ -3551,7 +3555,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
             titleEditing, setTitleDraft, startTitleEditing, finishTitleEditing,
             setTitleEditing, historyState, router, createAndOpenProject,
             setDeleteProjectConfirmOpen, setClearConfirmOpen, handleUploadRequest, undoCanvas,
-            redoCanvas, agentPanel,
+            redoCanvas,
             filmMode,
         },
         filmStudio,

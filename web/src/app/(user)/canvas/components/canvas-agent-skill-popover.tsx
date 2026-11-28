@@ -19,9 +19,10 @@ type CanvasAgentSkillPopoverProps = {
     selectedSkills?: CanvasAgentSkillSelection[];
     onSelect: (skill: CanvasAgentSkillSelection) => void;
     onDeleteSelected: (id: string, source: CanvasAgentSkillSelection["source"]) => void;
+    compact?: boolean;
 };
 
-export function CanvasAgentSkillPopover({ selectedSkills, onSelect, onDeleteSelected }: CanvasAgentSkillPopoverProps) {
+export function CanvasAgentSkillPopover({ selectedSkills, onSelect, onDeleteSelected, compact = false }: CanvasAgentSkillPopoverProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const token = useUserStore((state) => state.token);
     const systemSkills = useAgentSkillStore((state) => state.systemSkills);
@@ -222,7 +223,7 @@ export function CanvasAgentSkillPopover({ selectedSkills, onSelect, onDeleteSele
     return (
         <>
             <div ref={wrapperRef} className="relative">
-                <Button ref={triggerRef} type="text" shape="circle" className="!h-8 !w-8 !min-w-8" style={{ color: theme.node.text, background: open ? theme.toolbar.activeBg : undefined }} icon={<Wrench className="size-4" />} title="Skill" aria-label="Skill" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((value) => !value)} />
+                <Button ref={triggerRef} type="text" shape="circle" className={compact ? "!h-7 !w-7 !min-w-7" : "!h-8 !w-8 !min-w-8"} style={{ color: theme.node.text, background: open ? theme.toolbar.activeBg : undefined }} icon={<Wrench className={compact ? "size-3.5" : "size-4"} />} title="添加 Skill" aria-label="添加 Skill" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((value) => !value)} />
                 {open && panelBox
                     ? createPortal(
                           <div

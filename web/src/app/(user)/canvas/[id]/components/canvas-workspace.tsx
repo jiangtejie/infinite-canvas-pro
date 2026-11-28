@@ -55,7 +55,6 @@ type CanvasShellModel = {
     handleUploadRequest: (nodeId?: string, position?: Position) => void;
     undoCanvas: () => void;
     redoCanvas: () => void;
-    agentPanel: CanvasSidePanelState;
     filmMode: boolean;
 };
 
@@ -108,7 +107,6 @@ export function CanvasWorkspace({ model }: { model: CanvasWorkspaceModel }) {
         handleUploadRequest,
         undoCanvas,
         redoCanvas,
-        agentPanel,
         filmMode,
     } = model.shell;
     const filmStudio = model.filmStudio;
@@ -207,14 +205,6 @@ export function CanvasWorkspace({ model }: { model: CanvasWorkspaceModel }) {
                     onImportImage={() => handleUploadRequest()}
                     onUndo={undoCanvas}
                     onRedo={redoCanvas}
-                    assistantCollapsed={!agentPanel.open}
-                    onExpandAssistant={() => {
-                        if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
-                            setSidePanel((current) => ({ ...current, open: false }));
-                        }
-                        setAssistantMounted(true);
-                        setAgentPanel((current) => ({ ...current, open: true }));
-                    }}
                     filmMode={filmMode}
                     filmScenes={filmStudio?.scenes.map((scene) => ({ id: scene.id, label: scene.label }))}
                     activeSceneId={filmStudio?.activeSceneId ?? undefined}
@@ -266,7 +256,7 @@ export function CanvasWorkspace({ model }: { model: CanvasWorkspaceModel }) {
                 {filmStudio?.versionRoom ? <FilmVersionRoomDialog theme={theme} {...filmStudio.versionRoom} /> : null}
             </section>
             {!domainActive ? (
-            <div className="flex h-full shrink-0 transition-opacity duration-300" style={{ width: zenMode ? 0 : undefined, opacity: zenMode ? 0 : 1, visibility: zenMode ? "hidden" : "visible" }}>
+            <div className={`flex h-full shrink-0 transition-opacity duration-300${model.assistant.layout.mode === "floating" ? " w-0" : ""}`} style={{ width: zenMode ? 0 : undefined, opacity: zenMode ? 0 : 1, visibility: zenMode ? "hidden" : "visible" }}>
                 <CanvasAssistantPane model={model.assistant} />
             </div>
             ) : null}

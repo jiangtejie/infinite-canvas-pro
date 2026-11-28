@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type CSSProperties } from "react";
-import { Brain, FolderOpen, ImageIcon, Menu, Navigation, Square, Upload, Video } from "lucide-react";
+import { Brain, FolderOpen, ImageIcon, Navigation, Plus, SlidersHorizontal, Square, Upload, Video } from "lucide-react";
 import { Button } from "antd";
 import { createPortal } from "react-dom";
 
@@ -11,6 +11,7 @@ import { useThemeStore } from "@/stores/use-theme-store";
 import { CanvasNodeType, type CanvasAgentConfig, type CanvasAgentSkillSelection, type CanvasAssistantReference } from "../types";
 import { CANVAS_Z } from "../[id]/lib/canvas-layer";
 import type { CanvasResourceReference } from "../utils/canvas-resource-references";
+import { getComposerToolbarMode } from "../utils/canvas-assistant-composer-layout";
 import { useMenuNavigation } from "../utils/use-menu-navigation";
 import { CanvasAgentSkillPopover } from "./canvas-agent-skill-popover";
 import { CanvasImageSettingsPopover } from "./canvas-image-settings-popover";
@@ -35,6 +36,7 @@ export type CanvasAssistantComposerProps = {
     onOpenUpload: () => void;
     onOpenAssets: () => void;
     onPasteImage: (file: File) => void;
+    homeMode?: boolean;
 };
 
 export function CanvasAssistantComposer({
@@ -55,13 +57,17 @@ export function CanvasAssistantComposer({
     onOpenUpload,
     onOpenAssets,
     onPasteImage,
+    homeMode = false,
 }: CanvasAssistantComposerProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const [assetMenuOpen, setAssetMenuOpen] = useState(false);
+    const [homeSettingsOpen, setHomeSettingsOpen] = useState(false);
     const [assetMenuPosition, setAssetMenuPosition] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
     const assetMenuRef = useRef<HTMLDivElement>(null);
     const assetMenuPanelRef = useRef<HTMLDivElement>(null);
     const canSend = isRunning || Boolean(prompt.trim());
+    const toolbarMode = getComposerToolbarMode(homeMode, homeSettingsOpen);
+    const showAdvancedControls = toolbarMode !== "compact";
     const assetMenuNavigation = useMenuNavigation({ open: assetMenuOpen, onClose: () => setAssetMenuOpen(false), panelRef: assetMenuPanelRef, ignoreRef: assetMenuRef, escapeScope: "document", closeOnViewportChange: true });
     const effectiveConfig = useEffectiveConfig();
     const reasoningEnabled = agentConfig.textReasoningEnabled === true;
@@ -79,7 +85,13 @@ export function CanvasAssistantComposer({
 
     return (
         <div className="px-2 pb-2" onWheelCapture={(event) => event.stopPropagation()}>
-            <div className="rounded-2xl border px-3 pb-3 pt-3" style={{ background: theme.toolbar.panel, borderColor: theme.node.stroke }}>
+            <div className="rounded-[18px] border px-3 pb-2.5 pt-3" style={{
+                background: `linear-gradient(160deg, color-mix(in srgb, ${theme.toolbar.panel} 78%, transparent), color-mix(in srgb, ${theme.node.panel} 58%, transparent))`,
+                borderColor: `color-mix(in srgb, ${theme.node.stroke} 65%, transparent)`,
+                backdropFilter: "blur(16px) saturate(145%)",
+                WebkitBackdropFilter: "blur(16px) saturate(145%)",
+                boxShadow: "inset 0 1px 0 rgba(255,255,255,.1), 0 16px 38px -30px rgba(0,0,0,.55)",
+            }}>
                 <CanvasPromptChipInput
                     value={prompt}
                     references={promptReferences}
@@ -90,15 +102,15 @@ export function CanvasAssistantComposer({
                     onReferenceIdsChange={onReferenceIdsChange}
                     onPasteImage={onPasteImage}
                     onSubmit={submit}
-                    className="thin-scrollbar min-h-16 max-h-[220px] w-full px-1 py-0 text-sm leading-5"
+                    className="thin-scrollbar min-h-14 max-h-[220px] w-full px-1 py-0 text-sm leading-5"
                     style={{ color: theme.node.text }}
                     placeholder="描述创作目标，或让我继续操作画布"
                     placeholderClassName="!left-1 !top-0"
                 />
-                <div className="@container mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                <div className="@container mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-1">
                         <div ref={assetMenuRef} className="relative">
-                            <Button type="text" shape="circle" className="!h-8 !w-8 !min-w-8" style={{ color: theme.node.text, background: assetMenuOpen ? theme.toolbar.activeBg : undefined }} icon={<Menu className="size-4" />} aria-label="添加素材" aria-haspopup="menu" aria-expanded={assetMenuOpen} onClick={() => {
+                            <Button type="text" shape="circle" className="!h-7 !w-7 !min-w-7" style={{ color: theme.node.text, background: assetMenuOpen ? theme.toolbar.activeBg : undefined }} icon={<Plus className="size-3.5" />} title="添加素材" aria-label="添加素材" aria-haspopup="menu" aria-expanded={assetMenuOpen} onClick={() => {
                                 if (assetMenuOpen) {
                                     setAssetMenuOpen(false);
                                     return;
@@ -132,61 +144,79 @@ export function CanvasAssistantComposer({
                                   )
                                 : null}
                         </div>
-                        {onSkillSelect && onSkillRemove ? <CanvasAgentSkillPopover selectedSkills={selectedSkills} onSelect={onSkillSelect} onDeleteSelected={onSkillRemove} /> : null}
-                        <CanvasImageSettingsPopover
-                            config={imageConfig}
-                            placement="bottomLeft"
-                            showCount={false}
-                            buttonIcon={<ImageIcon className="size-3.5" />}
-                            buttonClassName="!h-8 !max-w-[116px] !justify-start !rounded-full !px-2.5"
-                            onConfigChange={(key, value) => {
-                                if (key === "quality") onAgentConfigChange({ imageQuality: value });
-                                else if (key === "size") onAgentConfigChange({ imageSize: value });
-                            }}
-                        />
-                        <CanvasVideoSettingsPopover
-                            config={videoConfig}
-                            placement="bottomLeft"
-                            visualOnly
-                            buttonIcon={<Video className="size-3.5" />}
-                            buttonClassName="!h-8 !max-w-[124px] !justify-start !rounded-full !px-2.5"
-                            onConfigChange={(key, value) => {
-                                if (key === "vquality") onAgentConfigChange({ videoQuality: value });
-                                else if (key === "size") onAgentConfigChange({ videoSize: value });
-                            }}
-                        />
+                        {onSkillSelect && onSkillRemove ? <CanvasAgentSkillPopover compact selectedSkills={selectedSkills} onSelect={onSkillSelect} onDeleteSelected={onSkillRemove} /> : null}
+                        <div id={homeMode ? "home-composer-settings" : undefined} role="group" aria-label={homeMode ? "图片与视频生成设置" : undefined} className={`${showAdvancedControls ? "flex" : "hidden"} min-w-0 flex-wrap items-center gap-1`}>
+                            <span aria-hidden className="mx-0.5 h-4 w-px shrink-0" style={{ background: `color-mix(in srgb, ${theme.node.stroke} 70%, transparent)` }} />
+                            <CanvasImageSettingsPopover
+                                config={imageConfig}
+                                placement="bottomLeft"
+                                showCount={false}
+                                compact
+                                buttonIcon={<ImageIcon className="size-3.5" />}
+                                buttonClassName="!h-7 !max-w-[74px] !justify-start !gap-1 !rounded-full !px-2 !text-[11px] !font-medium"
+                                onConfigChange={(key, value) => {
+                                    if (key === "quality") onAgentConfigChange({ imageQuality: value });
+                                    else if (key === "size") onAgentConfigChange({ imageSize: value });
+                                }}
+                            />
+                            <CanvasVideoSettingsPopover
+                                config={videoConfig}
+                                placement="bottomLeft"
+                                visualOnly
+                                compact
+                                buttonIcon={<Video className="size-3.5" />}
+                                buttonClassName="!h-7 !max-w-[84px] !justify-start !gap-1 !rounded-full !px-2 !text-[11px] !font-medium"
+                                onConfigChange={(key, value) => {
+                                    if (key === "vquality") onAgentConfigChange({ videoQuality: value });
+                                    else if (key === "size") onAgentConfigChange({ videoSize: value });
+                                }}
+                            />
+                        </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                        <button
+                    <div className="flex shrink-0 items-center gap-1.5">
+                        {homeMode ? <button
                             type="button"
-                            className="grid size-10 shrink-0 place-items-center rounded-full border transition-colors hover:opacity-90 active:scale-95"
+                            className="grid size-7 shrink-0 place-items-center rounded-full border transition-colors hover:opacity-90 active:scale-95"
+                            style={{ color: theme.node.muted, borderColor: homeSettingsOpen ? theme.node.stroke : "transparent", backgroundColor: homeSettingsOpen ? theme.toolbar.activeBg : "transparent" }}
+                            title={homeSettingsOpen ? "收起生成设置" : "展开生成设置"}
+                            aria-label={homeSettingsOpen ? "收起生成设置" : "展开生成设置"}
+                            aria-controls="home-composer-settings"
+                            aria-expanded={homeSettingsOpen}
+                            onClick={() => setHomeSettingsOpen((value) => !value)}
+                        >
+                            <SlidersHorizontal className="size-3.5" />
+                        </button> : null}
+                        {showAdvancedControls ? <button
+                            type="button"
+                            className="grid size-7 shrink-0 place-items-center rounded-full border transition-colors hover:opacity-90 active:scale-95"
                             style={{
                                 borderColor: reasoningEnabled ? "color-mix(in oklab, var(--acid) 45%, transparent)" : "color-mix(in oklab, var(--acid) 22%, transparent)",
                                 backgroundColor: reasoningEnabled ? "color-mix(in oklab, var(--acid) 12%, transparent)" : "transparent",
                                 color: reasoningEnabled ? "var(--acid)" : "color-mix(in oklab, var(--acid) 55%, transparent)",
-                                boxShadow: reasoningEnabled ? "0 0 16px -7px var(--acid)" : "none",
+                                boxShadow: reasoningEnabled ? "0 0 12px -6px var(--acid)" : "none",
                             }}
                             title={reasoningEnabled ? "推理已开启" : "推理已关闭"}
                             aria-label={reasoningEnabled ? "关闭推理" : "开启推理"}
                             aria-pressed={reasoningEnabled}
                             onClick={() => onAgentConfigChange({ textReasoningEnabled: !reasoningEnabled })}
                         >
-                            <Brain className="size-4" />
-                        </button>
+                            <Brain className="size-3.5" />
+                        </button> : null}
                         <button
                             type="button"
-                            className="grid size-10 shrink-0 place-items-center rounded-full border transition-colors hover:opacity-90 active:scale-95"
+                            className="grid size-8 shrink-0 place-items-center rounded-full border transition-colors hover:opacity-90 active:scale-95"
                             style={{
                                 borderColor: canSend ? "transparent" : "color-mix(in oklab, var(--acid) 28%, transparent)",
                                 backgroundColor: canSend ? "var(--acid)" : "color-mix(in oklab, var(--acid) 7%, transparent)",
                                 color: canSend ? "var(--brand-contrast)" : "color-mix(in oklab, var(--acid) 55%, transparent)",
-                                boxShadow: canSend ? "0 0 22px -6px var(--acid)" : "none",
+                                boxShadow: canSend ? "0 0 18px -7px var(--acid)" : "none",
                             }}
                             disabled={!canSend}
                             onClick={() => (isRunning ? onStop?.() : void submit())}
+                            title={isRunning ? "停止" : "发送"}
                             aria-label={isRunning ? "停止" : "发送"}
                         >
-                            {isRunning ? <Square className="size-3.5 fill-current" /> : <Navigation className="size-4 fill-current" />}
+                            {isRunning ? <Square className="size-3 fill-current" /> : <Navigation className="size-3.5 fill-current" />}
                         </button>
                     </div>
                 </div>

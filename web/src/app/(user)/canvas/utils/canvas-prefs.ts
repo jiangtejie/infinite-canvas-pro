@@ -3,11 +3,13 @@
 import { accountScopedStore } from "@/lib/account-storage";
 import type { CanvasSidePanelState } from "../stores/use-canvas-store";
 import type { ViewportTransform } from "../types";
+import type { CanvasAssistantLayout } from "./canvas-assistant-layout";
 
 export type CanvasPrefs = {
     viewport?: ViewportTransform;
     sidePanel?: CanvasSidePanelState;
     agentPanel?: CanvasSidePanelState;
+    assistantLayout?: CanvasAssistantLayout;
 };
 
 let prefsStore: ReturnType<typeof accountScopedStore> | null = null;

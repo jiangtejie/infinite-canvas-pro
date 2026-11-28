@@ -15,6 +15,8 @@ export const CANVAS_Z = {
     topbar: 75,
     /** 窄屏侧栏抽屉：盖住顶栏（75），与 canvas-side-panel 的 max-md:z-[85] 对应。 */
     sideDrawer: 85,
+    /** 悬浮助手：高于右键菜单，低于创建菜单和确认弹窗。 */
+    assistant: 86,
     /** 右键菜单、Skill 浮层。 */
     contextMenu: 80,
     /** 对齐参考线、参考选择提示。 */
