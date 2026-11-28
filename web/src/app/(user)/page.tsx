@@ -206,8 +206,8 @@ export default function IndexPage() {
             <link rel="preload" as="image" href="/banners/88-anim-480.webp" imageSrcSet="/banners/88-anim-480.webp 480w" imageSizes="(max-width: 639px) calc(100vw - 2rem), 460px" fetchPriority="high" />
             <div className="page-shell relative">
                 <section className="relative isolate flex flex-col items-center pb-8 pt-12 sm:pt-16 lg:pt-20" aria-labelledby="home-title">
-                    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[560px] overflow-hidden [mask-image:radial-gradient(ellipse_70%_60%_at_50%_20%,#000_20%,transparent_80%)]">
-                        <NeuralField className="absolute inset-0 h-full w-full opacity-60" density={30} interactive dust />
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[560px] overflow-hidden [mask-image:radial-gradient(ellipse_82%_78%_at_50%_46%,#000_34%,transparent_90%)]">
+                        <NeuralField className="absolute inset-0 h-full w-full opacity-70" density={30} interactive dust intro introKey="home" origin={{ x: 0.5, y: 0.6 }} />
                     </div>
                     <div className="relative flex max-w-3xl flex-col items-center text-center">
                         <span className="eyebrow">AI 创作</span>
