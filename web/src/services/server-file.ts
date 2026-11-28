@@ -1,4 +1,4 @@
-import type { UserWebDAVStorageProvider } from "@/services/image-storage";
+import type { UserS3StorageProvider, UserWebDAVStorageProvider } from "@/services/image-storage";
 
 export type ServerFileRecord = {
     url: string;
@@ -15,6 +15,11 @@ type ApiPayload<T> = { code?: number; msg?: string; data?: T };
 export async function uploadWebDAVDirect<T extends ServerFileRecord>(provider: UserWebDAVStorageProvider, blob: Blob, filename: string): Promise<T | null> {
     const direct = await import("@/services/webdav-direct-storage");
     return (await direct.persistDirectWebDAV(provider, blob, filename)) as T | null;
+}
+
+export async function uploadS3Direct<T extends ServerFileRecord>(provider: UserS3StorageProvider, blob: Blob, filename: string): Promise<T | null> {
+    const direct = await import("@/services/s3-direct-storage");
+    return (await direct.persistDirectS3(provider, blob, filename)) as T | null;
 }
 
 export async function postServerFile<T extends ServerFileRecord>(blob: Blob, filename: string, providerPayload: object | null, token: string, errorMessage: string): Promise<T> {

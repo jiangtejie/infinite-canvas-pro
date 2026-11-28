@@ -151,7 +151,7 @@ MySQL 建库默认使用 `utf8mb4 / utf8mb4_bin`，与 SQLite 的 BINARY 比较�
 
 ### storage_objects
 
-S3/R2 与 WebDAV 共用的媒体文件索引表，不保存画布、素材列表或生成记录。
+S3/R2 与 WebDAV 共用的媒体文件索引表，不保存画布、素材列表或生成记录。同一用户在同一 provider 上传相同内容时复用已有对象；`sha256` 同时用于媒体响应的 ETag。
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -169,6 +169,8 @@ S3/R2 与 WebDAV 共用的媒体文件索引表，不保存画布、素材列表
 | `created_by` | string | 创建用户 ID |
 | `created_at` | string | 创建时间 |
 | `deleted_at` | string | 预留字段；当前删除链路直接删除索引记录 |
+
+索引：`idx_storage_objects_owner_sha (provider_id, created_by, sha256)`，用于上传内容去重；另有 `object_key` 唯一索引和 `provider_id`、`created_by` 单列索引。
 
 ### prompts
 

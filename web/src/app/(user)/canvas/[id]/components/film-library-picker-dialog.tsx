@@ -30,6 +30,14 @@ export function FilmLibraryPickerDialog({ open, theme, kind, currentAssetName, o
     const costumes = useFilmCastStore((state) => state.costumes);
     const styles = useFilmCastStore((state) => state.styles);
     const projects = useCanvasStore((state) => state.projects);
+    const loadProject = useCanvasStore((state) => state.loadProject);
+    // 使用统计要读镜头绑定，弹窗打开时补齐影视画布完整数据。
+    useEffect(() => {
+        if (!open) return;
+        projects.forEach((project) => {
+            if (project.domain === "film" && project.loaded === false) void loadProject(project.id);
+        });
+    }, [open, projects, loadProject]);
     const [search, setSearch] = useState("");
     const [selectedId, setSelectedId] = useState("");
     const lists: Record<FilmAssetKind, FilmAsset[]> = { character: characters, location: locations, prop: props, costume: costumes, style: styles };

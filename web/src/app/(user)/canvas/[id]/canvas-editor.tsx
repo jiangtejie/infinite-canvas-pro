@@ -27,9 +27,10 @@ import { canvasThemes, type CanvasBackgroundMode } from "@/lib/canvas-theme";
 import { useAssetStore } from "@/stores/use-asset-store";
 import { useFilmCastStore } from "@/stores/use-film-cast-store";
 import { useThemeStore } from "@/stores/use-theme-store";
-import { fitNodeSize } from "../utils/canvas-node-size";
+import { fitNodeSize, inheritNodeSize, matchSizeOption } from "../utils/canvas-node-size";
 import { captureVideoFrame, type VideoFramePosition } from "../utils/canvas-video-frame";
 import { isCanvasImageNodeType } from "../utils/canvas-panorama";
+import { loadCanvasPrefs, saveCanvasPrefs } from "../utils/canvas-prefs";
 import { GROUP_PADDING, getNodeBounds } from "../utils/canvas-group";
 import { App } from "antd";
 import { NODE_DEFAULT_SIZE } from "../constants";
@@ -114,6 +115,8 @@ import { scriptProjectFromText } from "@/app/(user)/script/utils/script-import";
 import { requestFilmSceneStoryboard, upsertFilmAnalysisScene } from "@/app/(user)/film/utils/film-ai-scenes";
 import { scriptSceneExcerpt } from "@/app/(user)/film/utils/film-ai-structure";
 import { useFilmAnalysisPresetStore } from "@/stores/use-film-analysis-preset-store";
+import { imageSizeOptions } from "@/components/image-settings-panel";
+import { videoSizeOptions } from "@/components/video-settings-panel";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { FilmLibrarySaveDialog, type FilmLibrarySaveCandidate } from "./components/film-library-save-dialog";
 import { type CanvasAlignKind } from "../components/canvas-toolbar";
@@ -131,6 +134,18 @@ import { CanvasNodeType, type CanvasAgentConfig, type CanvasAssistantImage, type
 import { errorMessage as toErrorMessage } from "@/lib/utils";
 import { applyScriptPublicationRefresh, importScriptPublicationForFilm } from "@/services/script-film-publication";
 import { isStorageNotConfiguredError } from "@/services/storage-errors";
+
+/** 连线建点时沿用上游宽高比的节点类型：只覆盖有画面比例的媒体节点。 */
+const RATIO_INHERIT_TYPES = new Set([CanvasNodeType.Image, CanvasNodeType.Video]);
+
+/** 把 "1280x720" 这类画幅值解析成比例候选（视频画幅列表只有像素值），非像素值跳过。 */
+function sizeRatioOption(option: { value: string }) {
+    const match = /^(\d+)x(\d+)$/.exec(option.value);
+    return match ? [{ value: option.value, width: Number(match[1]), height: Number(match[2]) }] : [];
+}
+
+/** 生成画幅候选：与图片设置面板同源（含基础比例与 2k/4k 档），用于把上游比例映射成生成尺寸。 */
+const IMAGE_SIZE_CANDIDATES = imageSizeOptions;
 
 const FILM_CONTEXT_CREATE_ACTION = { character: "create-character", location: "create-location", prop: "create-prop" } as const;
 
@@ -204,7 +219,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
     const createProject = useCanvasStore((state) => state.createProject);
     const createFilmProject = useCanvasStore((state) => state.createFilmProject);
     const createComicProject = useCanvasStore((state) => state.createComicProject);
-    const openProject = useCanvasStore((state) => state.openProject);
+    const loadProject = useCanvasStore((state) => state.loadProject);
     const updateProject = useCanvasStore((state) => state.updateProject);
     const renameProject = useCanvasStore((state) => state.renameProject);
     const deleteProjects = useCanvasStore((state) => state.deleteProjects);
@@ -517,13 +532,16 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         setInitialAgentRequest(null);
         setActiveOverlay(null);
         consumedAgentRequestProjectRef.current = null;
-        const project = openProject(projectId);
-        if (!project) {
-            router.replace(studio ? "/film" : "/canvas");
-            return;
-        }
+        let canceled = false;
 
         const restore = async () => {
+            const project = await loadProject(projectId);
+            if (canceled) return;
+            // 只有摘要（离线或读取失败）时不能进编辑器，否则会用空节点覆盖云端数据。
+            if (!project || project.loaded === false) {
+                router.replace(studio ? "/film" : "/canvas");
+                return;
+            }
             const resetNodes = resetInterruptedGeneration(project.nodes);
             const previewKeys = new Set(
                 resetNodes
@@ -558,17 +576,23 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
             setBackgroundMode(project.backgroundMode);
             setShowImageInfo(project.showImageInfo || false);
             setShowConnections(project.showConnections !== false);
-            didInitialCenterRef.current = restoredNodes.length > 0 || project.viewport.x !== 0 || project.viewport.y !== 0 || project.viewport.k !== 1;
-            setViewport(project.viewport);
-            setSidePanel(project.sidePanel || DEFAULT_CANVAS_SIDE_PANEL);
-            const restoredAgentPanel = project.agentPanel || DEFAULT_CANVAS_AGENT_PANEL;
+            // 视口和面板只存在本机，避免平移/缩放触发整份画布保存。
+            const prefs = await loadCanvasPrefs(projectId);
+            const restoredViewport = prefs?.viewport || project.viewport;
+            didInitialCenterRef.current = restoredNodes.length > 0 || restoredViewport.x !== 0 || restoredViewport.y !== 0 || restoredViewport.k !== 1;
+            setViewport(restoredViewport);
+            setSidePanel(prefs?.sidePanel || project.sidePanel || DEFAULT_CANVAS_SIDE_PANEL);
+            const restoredAgentPanel = prefs?.agentPanel || project.agentPanel || DEFAULT_CANVAS_AGENT_PANEL;
             setAgentPanel(restoredAgentPanel);
             setAssistantMounted(restoredAgentPanel.open);
             resetHistory(restoredNodes, restoredConnections, project.backgroundMode, project.showImageInfo || false);
             setProjectLoaded(true);
         };
         void restore();
-    }, [hydrated, openProject, projectId, resetHistory, nodeTaskRunsRef, router, setViewport, setActiveOverlay, studio]);
+        return () => {
+            canceled = true;
+        };
+    }, [hydrated, loadProject, projectId, resetHistory, nodeTaskRunsRef, router, setViewport, setActiveOverlay, studio]);
 
     useEffect(() => {
         if (!projectLoaded) return;
@@ -610,25 +634,25 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         if (!projectLoaded) return;
         if (viewportSaveTimerRef.current) clearTimeout(viewportSaveTimerRef.current);
         viewportSaveTimerRef.current = setTimeout(() => {
-            updateProject(projectId, { viewport: viewportRef.current });
+            void saveCanvasPrefs(projectId, { viewport: viewportRef.current });
             viewportSaveTimerRef.current = null;
         }, 500);
         return () => {
             if (viewportSaveTimerRef.current) clearTimeout(viewportSaveTimerRef.current);
         };
-    }, [projectId, projectLoaded, updateProject, viewport, viewportRef]);
+    }, [projectId, projectLoaded, viewport, viewportRef]);
 
     useEffect(() => {
         if (!projectLoaded) return;
         if (sidePanelSaveTimerRef.current) clearTimeout(sidePanelSaveTimerRef.current);
         sidePanelSaveTimerRef.current = setTimeout(() => {
-            updateProject(projectId, { sidePanel, agentPanel });
+            void saveCanvasPrefs(projectId, { sidePanel, agentPanel });
             sidePanelSaveTimerRef.current = null;
         }, 500);
         return () => {
             if (sidePanelSaveTimerRef.current) clearTimeout(sidePanelSaveTimerRef.current);
         };
-    }, [projectId, projectLoaded, sidePanel, agentPanel, updateProject]);
+    }, [projectId, projectLoaded, sidePanel, agentPanel]);
 
     useLayoutEffect(() => {
         nodesRef.current = nodes;
@@ -800,27 +824,38 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
             const metadata = type === CanvasNodeType.Config
                 ? { model: effectiveConfig.imageModel || effectiveConfig.model, size: effectiveConfig.size, count: getGenerationCount(effectiveConfig.canvasImageCount || effectiveConfig.count), workflowRef: effectiveConfig.imageWorkflowRef }
                 : workflowRef ? { workflowRef } : undefined;
-            const newNode = createCanvasNode(type, pending.position, metadata);
-            const connection = normalizeConnection(pending.connection.nodeId, newNode.id, [...nodesRef.current, newNode], pending.connection.handleType);
+            // 从媒体节点拉出新的图片/视频时沿用上游尺寸与比例：能对上画幅档位就一并切生成尺寸，否则生成参数不动。
+            const sourceNode = nodesRef.current.find((node) => node.id === pending.connection.nodeId);
+            const inheritsRatio = Boolean(sourceNode && RATIO_INHERIT_TYPES.has(type) && RATIO_INHERIT_TYPES.has(sourceNode.type));
+            const sizeCandidates = type === CanvasNodeType.Video ? videoSizeOptions(effectiveConfig.vquality || "").flatMap(sizeRatioOption) : IMAGE_SIZE_CANDIDATES;
+            const matchedSize = inheritsRatio && sourceNode
+                ? matchSizeOption(sourceNode.width / Math.max(1, sourceNode.height), sizeCandidates)
+                : null;
+            const newNode = createCanvasNode(type, pending.position, matchedSize ? { ...metadata, size: matchedSize } : metadata);
+            const inherited = inheritsRatio && sourceNode ? inheritNodeSize(sourceNode, matchedSize) : null;
+            const placedNode = inherited
+                ? { ...newNode, ...inherited, position: { x: newNode.position.x + newNode.width / 2 - inherited.width / 2, y: newNode.position.y + newNode.height / 2 - inherited.height / 2 } }
+                : newNode;
+            const connection = normalizeConnection(pending.connection.nodeId, newNode.id, [...nodesRef.current, placedNode], pending.connection.handleType);
             if (!connection) {
                 message.warning("这两个节点不能这样连接");
                 return;
             }
             if (connection.kind) {
-                const check = canAddFilmConnection(connection, [...nodesRef.current, newNode], connectionsRef.current);
+                const check = canAddFilmConnection(connection, [...nodesRef.current, placedNode], connectionsRef.current);
                 if (!check.ok) {
                     message.warning(check.reason);
                     return;
                 }
             }
-            setNodes((prev) => [...prev, newNode]);
+            setNodes((prev) => [...prev, placedNode]);
             setConnections((prev) => [...prev, { id: nanoid(), ...connection }]);
-            selectOnly(newNode.id);
+            selectOnly(placedNode.id);
             setSelectedConnectionId(null);
-            if (type !== CanvasNodeType.Text && type !== CanvasNodeType.Audio && type !== CanvasNodeType.Director) openOverlay({ kind: "prompt", nodeId: newNode.id });
+            if (type !== CanvasNodeType.Text && type !== CanvasNodeType.Audio && type !== CanvasNodeType.Director) openOverlay({ kind: "prompt", nodeId: placedNode.id });
             cancelPendingConnectionCreate();
         },
-        [cancelPendingConnectionCreate, effectiveConfig.audioWorkflowRef, effectiveConfig.canvasImageCount, effectiveConfig.count, effectiveConfig.imageModel, effectiveConfig.imageWorkflowRef, effectiveConfig.model, effectiveConfig.size, effectiveConfig.videoWorkflowRef, message, openOverlay, selectOnly, setConnections, setNodes, setSelectedConnectionId],
+        [cancelPendingConnectionCreate, effectiveConfig.audioWorkflowRef, effectiveConfig.canvasImageCount, effectiveConfig.count, effectiveConfig.imageModel, effectiveConfig.imageWorkflowRef, effectiveConfig.model, effectiveConfig.size, effectiveConfig.videoWorkflowRef, effectiveConfig.vquality, message, openOverlay, selectOnly, setConnections, setNodes, setSelectedConnectionId],
     );
 
     const {

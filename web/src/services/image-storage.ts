@@ -4,12 +4,13 @@ import localforage from "localforage";
 
 import { nanoid } from "nanoid";
 import { accountScopedStore, accountStorageKey } from "@/lib/account-storage";
+import { normalizeImageBlob } from "@/lib/image-normalize";
 import { createImageThumbnail } from "@/lib/image-thumbnail";
 import { readImageMeta } from "@/lib/image-utils";
 import { collectImageStorageKeys } from "@/lib/storage-reference-keys";
 import { deleteAnonymousStorageFile, uploadAnonymousStorageFile } from "@/services/anonymous-storage";
 import { comfyOutputStorageKey } from "@/services/api/workflow-generation";
-import { deleteServerObject, deleteWebDAVDirect, postServerFile, uploadWebDAVDirect } from "@/services/server-file";
+import { deleteServerObject, deleteWebDAVDirect, postServerFile, uploadS3Direct, uploadWebDAVDirect } from "@/services/server-file";
 import { loadStorageConfig, type StorageConfig } from "@/services/storage-config";
 import { StorageNotConfiguredError } from "@/services/storage-errors";
 import { useUserStore } from "@/stores/use-user-store";
@@ -69,6 +70,11 @@ const serverUrlRequests = new Map<string, Promise<string | undefined>>();
 const previewQueue: Array<() => void> = [];
 const IMAGE_PREVIEW_VERSION = 1;
 const IMAGE_PREVIEW_CONCURRENCY = 2;
+const DATA_URL_CACHE_LIMIT = 20;
+const DATA_URL_CACHE_MAX_CHARS = 64 * 1024 * 1024;
+// 参考图会在生成、重试、批量生成里反复转 base64，按存储键缓存最近用过的结果。
+const dataUrlCache = new Map<string, string>();
+let dataUrlCacheChars = 0;
 let previewRevision = 0;
 let previewActive = 0;
 export const USER_STORAGE_PROVIDER_KEY = "infinite-canvas:user_storage_provider";
@@ -388,6 +394,8 @@ export async function uploadImage(input: string | Blob, options: UploadImageOpti
     } else {
         blob = url;
     }
+    // 大图先压成 WebP（限制长边、去掉 EXIF），再决定上云还是进本地。
+    blob = await normalizeImageBlob(blob);
     if (!options.localOnly) {
         const serverUpload = await maybeUploadImageToServer(blob, options.token);
         if (serverUpload) return serverUpload;
@@ -406,24 +414,27 @@ export async function uploadRemoteImageToServer(url: string, filename: string): 
         const payload = await response.json().catch(() => null) as { msg?: string } | null;
         throw new Error(payload?.msg || "代理图片拉取失败：" + response.status);
     }
-    const blob = await response.blob();
+    const blob = await normalizeImageBlob(await response.blob());
+    const uploadName = filename ? withImageExtension(filename, blob.type) : `image-${nanoid()}.${imageExtension(blob.type)}`;
     const config = await loadStorageConfig();
     const userProvider = config.allowUserProvider ? loadUserStorageProvider() : null;
     if (!canUseGlobalStorage(config) && !userProvider) throw new StorageNotConfiguredError();
     const token = useUserStore.getState().token;
     if (userProvider?.type === "webdav") {
-        const directUpload = await uploadWebDAVImageDirect(blob, filename || `image-${nanoid()}.${imageExtension(blob.type)}`, userProvider);
+        const directUpload = await uploadWebDAVImageDirect(blob, uploadName, userProvider);
+        if (directUpload) return directUpload;
+    }
+    if (userProvider?.type === "s3" && token) {
+        const directUpload = await uploadS3DirectImage(blob, uploadName, userProvider);
         if (directUpload) return directUpload;
     }
     if (!token) {
         if (!userProvider) throw new Error("服务端存储需要先登录");
-        const uploaded = await uploadAnonymousStorageFile<UploadedImage>(blob, filename || "image-" + nanoid() + "." + imageExtension(blob.type), toProviderPayload(userProvider));
+        const uploaded = await uploadAnonymousStorageFile<UploadedImage>(blob, uploadName, toProviderPayload(userProvider));
         return cacheAnonymousImage(uploaded, blob);
     }
-    const uploaded = await postServerFile<UploadedImage>(blob, filename || "image-" + nanoid() + "." + imageExtension(blob.type), userProvider ? toProviderPayload(userProvider) : null, token, "服务端图片上传失败");
-    const meta = await readImageMeta(uploaded.url);
-    if (uploaded.storageKey?.startsWith("server:")) serverUrls.set(uploaded.storageKey.slice("server:".length), uploaded.url);
-    return { ...uploaded, width: uploaded.width || meta.width, height: uploaded.height || meta.height, mimeType: uploaded.mimeType || blob.type || "image/png", bytes: uploaded.bytes || blob.size };
+    const uploaded = await postServerFile<UploadedImage>(blob, uploadName, userProvider ? toProviderPayload(userProvider) : null, token, "服务端图片上传失败");
+    return finalizeServerImage(uploaded, blob);
 }
 
 export async function resolveImageUrl(storageKey?: string, fallback = "") {
@@ -511,10 +522,12 @@ async function maybeUploadImageToServer(blob: Blob, tokenOverride?: string): Pro
         }
     }
     try {
+        if (userProvider?.type === "s3") {
+            const directUpload = await uploadS3DirectImage(blob, `image-${nanoid()}.${imageExtension(blob.type)}`, userProvider);
+            if (directUpload) return directUpload;
+        }
         const uploaded = await postServerFile<UploadedImage>(blob, `image-${nanoid()}.${imageExtension(blob.type)}`, userProvider ? toProviderPayload(userProvider) : null, token, "服务端图片上传失败");
-        const meta = await readImageMeta(uploaded.url);
-        if (uploaded.storageKey?.startsWith("server:")) serverUrls.set(uploaded.storageKey.slice("server:".length), uploaded.url);
-        return { ...uploaded, width: uploaded.width || meta.width, height: uploaded.height || meta.height, mimeType: uploaded.mimeType || blob.type || "image/png", bytes: uploaded.bytes || blob.size };
+        return finalizeServerImage(uploaded, blob);
     } catch (error) {
         if (!canUseGlobalProvider) return null;
         throw error;
@@ -524,6 +537,17 @@ async function maybeUploadImageToServer(blob: Blob, tokenOverride?: string): Pro
 async function uploadWebDAVImageDirect(blob: Blob, filename: string, provider: UserWebDAVStorageProvider): Promise<UploadedImage | null> {
     const uploaded = await uploadWebDAVDirect<UploadedImage>(provider, blob, filename);
     return uploaded ? cacheAnonymousImage({ ...uploaded, width: 0, height: 0 }, blob) : null;
+}
+
+async function uploadS3DirectImage(blob: Blob, filename: string, provider: UserS3StorageProvider): Promise<UploadedImage | null> {
+    const uploaded = await uploadS3Direct<UploadedImage>(provider, blob, filename);
+    return uploaded ? finalizeServerImage(uploaded, blob) : null;
+}
+
+async function finalizeServerImage(uploaded: UploadedImage, blob: Blob): Promise<UploadedImage> {
+    const meta = await readImageMeta(uploaded.url);
+    if (uploaded.storageKey?.startsWith("server:")) serverUrls.set(uploaded.storageKey.slice("server:".length), uploaded.url);
+    return { ...uploaded, width: uploaded.width || meta.width, height: uploaded.height || meta.height, mimeType: uploaded.mimeType || blob.type || "image/png", bytes: uploaded.bytes || blob.size };
 }
 
 async function cacheAnonymousImage(uploaded: UploadedImage, blob: Blob) {
@@ -541,6 +565,13 @@ function imageExtension(mimeType: string) {
     return "png";
 }
 
+/** 规范化后图片格式可能从 png/jpeg 变成 webp，对象键后缀要跟着改。 */
+function withImageExtension(filename: string, mimeType: string) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) return filename;
+    const extension = imageExtension(mimeType);
+    return /\.[a-z0-9]{1,10}$/i.test(filename) ? filename.replace(/\.[a-z0-9]{1,10}$/i, `.${extension}`) : `${filename}.${extension}`;
+}
+
 export async function getImageBlob(storageKey: string) {
     return store.getItem<Blob>(storageKey);
 }
@@ -552,7 +583,37 @@ export async function setImageBlob(storageKey: string, blob: Blob) {
     return url;
 }
 
+function imageDataUrlCacheKey(image: { url?: string; dataUrl?: string; storageKey?: string }) {
+    if (image.storageKey) return `key:${image.storageKey}`;
+    if (image.url && !image.url.startsWith("blob:") && !image.url.startsWith("data:")) return `url:${image.url}`;
+    return "";
+}
+
+function cacheImageDataUrl(key: string, value: string) {
+    if (!key) return;
+    const previous = dataUrlCache.get(key);
+    if (previous) {
+        dataUrlCacheChars -= previous.length;
+        dataUrlCache.delete(key);
+    }
+    dataUrlCache.set(key, value);
+    dataUrlCacheChars += value.length;
+    while (dataUrlCache.size > DATA_URL_CACHE_LIMIT || dataUrlCacheChars > DATA_URL_CACHE_MAX_CHARS) {
+        const oldest = dataUrlCache.keys().next().value;
+        if (!oldest) break;
+        dataUrlCacheChars -= dataUrlCache.get(oldest)?.length ?? 0;
+        dataUrlCache.delete(oldest);
+    }
+}
+
 export async function imageToDataUrl(image: { url?: string; dataUrl?: string; storageKey?: string }) {
+    const cacheKey = imageDataUrlCacheKey(image);
+    const cachedDataUrl = cacheKey ? dataUrlCache.get(cacheKey) : undefined;
+    if (cachedDataUrl) {
+        dataUrlCache.delete(cacheKey);
+        dataUrlCache.set(cacheKey, cachedDataUrl);
+        return cachedDataUrl;
+    }
     const serverObjectId = image.storageKey?.startsWith("server:") ? image.storageKey.slice("server:".length) : "";
     const directGuestObject = image.storageKey?.startsWith("server:webdav:");
     const hasPersistedUrl = [image.dataUrl, image.url].some((url) => Boolean(url && !url.startsWith("blob:")));
@@ -580,7 +641,9 @@ export async function imageToDataUrl(image: { url?: string; dataUrl?: string; st
                 lastError = `读取参考图失败：${response.status}`;
                 continue;
             }
-            return blobToDataUrl(await response.blob());
+            const dataUrl = await blobToDataUrl(await response.blob());
+            cacheImageDataUrl(cacheKey, dataUrl);
+            return dataUrl;
         } catch (error) {
             lastError = errorMessage(error, "读取参考图失败");
         }

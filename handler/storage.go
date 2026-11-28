@@ -3,7 +3,9 @@ package handler
 import (
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -55,22 +57,24 @@ func MeasureUserStorageProvider(w http.ResponseWriter, r *http.Request) {
 	OK(w, result)
 }
 
+// uploadMultipartMemory multipart 超过该阈值落临时文件，避免大文件整块进内存。
+const uploadMultipartMemory = 8 << 20
+
 // UploadFile 上传文件到对象存储。
 func UploadFile(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(uploadMultipartMemory); err != nil {
+		Fail(w, "请选择要上传的文件")
+		return
+	}
 	file, header, err := r.FormFile("file")
 	if err != nil {
 		Fail(w, "请选择要上传的文件")
 		return
 	}
 	defer file.Close()
-	data, err := io.ReadAll(file)
-	if err != nil {
-		FailError(w, err)
-		return
-	}
-	contentType := header.Header.Get("Content-Type")
-	if strings.TrimSpace(contentType) == "" {
-		contentType = http.DetectContentType(data)
+	contentType := strings.TrimSpace(header.Header.Get("Content-Type"))
+	if contentType == "" {
+		contentType = contentTypeForFilename(header.Filename)
 	}
 	var provider *service.StorageObjectProviderInput
 	if raw := strings.TrimSpace(r.FormValue("provider")); raw != "" {
@@ -81,12 +85,39 @@ func UploadFile(w http.ResponseWriter, r *http.Request) {
 		}
 		provider = &parsed
 	}
-	object, err := service.UploadStorageObjectWithProvider(r.Context(), header.Filename, contentType, data, provider)
+	object, err := service.UploadStorageObjectStream(r.Context(), header.Filename, contentType, header.Size, file, provider)
 	if err != nil {
 		FailError(w, err)
 		return
 	}
 	OK(w, object)
+}
+
+func contentTypeForFilename(filename string) string {
+	if value := mime.TypeByExtension(filepath.Ext(filename)); value != "" {
+		return value
+	}
+	return "application/octet-stream"
+}
+
+// PresignUpload 签发 S3/R2 浏览器直传地址。
+func PresignUpload(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Provider    service.StorageObjectProviderInput `json:"provider"`
+		Filename    string                             `json:"filename"`
+		ContentType string                             `json:"contentType"`
+		Size        int64                              `json:"size"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		Fail(w, "文件信息格式错误")
+		return
+	}
+	result, err := service.PresignUserStorageUpload(r.Context(), request.Filename, request.ContentType, request.Size, request.Provider)
+	if err != nil {
+		FailError(w, err)
+		return
+	}
+	OK(w, result)
 }
 
 // RegisterDirectFile 登记浏览器已直传至用户 WebDAV 的文件。
@@ -138,6 +169,17 @@ func FileContent(w http.ResponseWriter, r *http.Request, id string) {
 	defer download.Stream.Close()
 	w.Header().Set("Content-Type", download.Object.MimeType)
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	etag := download.Object.SHA256
+	if etag == "" {
+		etag = download.Object.ID
+	}
+	etag = "\"" + etag + "\""
+	w.Header().Set("ETag", etag)
+	// 带 Range 的请求不要回 304，否则视频拖动会被当成整体未变化。
+	if r.Header.Get("Range") == "" && matchesETag(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
 	if download.AcceptRanges {
 		w.Header().Set("Accept-Ranges", "bytes")
 	}
@@ -151,6 +193,19 @@ func FileContent(w http.ResponseWriter, r *http.Request, id string) {
 		w.WriteHeader(download.StatusCode)
 	}
 	_, _ = io.Copy(w, download.Stream)
+}
+
+func matchesETag(header string, etag string) bool {
+	for _, item := range strings.Split(header, ",") {
+		item = strings.TrimSpace(item)
+		if item == "*" {
+			return true
+		}
+		if strings.TrimPrefix(item, "W/") == etag {
+			return true
+		}
+	}
+	return false
 }
 
 // FileInfo 获取文件元数据。

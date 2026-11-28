@@ -43,63 +43,33 @@ func canvasProjectFromRaw(
 	}, nil
 }
 
-func canvasProjectData(
-	projects []model.CanvasProject,
-) []json.RawMessage {
-	result := make([]json.RawMessage, 0, len(projects))
-	for _, project := range projects {
-		if strings.TrimSpace(project.ProjectData) != "" {
-			result = append(
-				result,
-				json.RawMessage(project.ProjectData),
-			)
-		}
-	}
-	return result
-}
-
-func CurrentUserCanvasProjects(
-	ctx context.Context,
-) ([]json.RawMessage, error) {
-	user, ok := UserFromContext(ctx)
-	if !ok || user.ID == "" {
-		return nil, errors.New("请先登录")
-	}
-
-	projects, err := repository.ListUserCanvasProjects(user.ID)
-	if err != nil {
-		return nil, err
-	}
-	return canvasProjectData(projects), nil
-}
-
 func SaveCurrentUserCanvasProject(
 	ctx context.Context,
 	raw json.RawMessage,
-) (json.RawMessage, error) {
+) (model.CanvasProject, error) {
 	user, ok := UserFromContext(ctx)
 	if !ok || user.ID == "" {
-		return nil, errors.New("请先登录")
+		return model.CanvasProject{}, errors.New("请先登录")
 	}
 
 	project, err := canvasProjectFromRaw(user.ID, raw)
 	if err != nil {
-		return nil, err
+		return model.CanvasProject{}, err
 	}
 	saved, err := repository.SaveUserCanvasProject(project)
 	if err != nil {
-		return nil, err
+		return model.CanvasProject{}, err
 	}
 	if saved.DeletedAt != "" {
-		return nil, errors.New("画布项目已删除")
+		return model.CanvasProject{}, errors.New("画布项目已删除")
 	}
-	return json.RawMessage(saved.ProjectData), nil
+	return saved, nil
 }
 
 func SyncCurrentUserCanvasProjects(
 	ctx context.Context,
 	rawProjects []json.RawMessage,
-) ([]json.RawMessage, error) {
+) ([]string, error) {
 	user, ok := UserFromContext(ctx)
 	if !ok || user.ID == "" {
 		return nil, errors.New("请先登录")
@@ -118,7 +88,11 @@ func SyncCurrentUserCanvasProjects(
 	if err != nil {
 		return nil, err
 	}
-	return canvasProjectData(saved), nil
+	ids := make([]string, 0, len(saved))
+	for _, project := range saved {
+		ids = append(ids, project.ID)
+	}
+	return ids, nil
 }
 
 func DeleteCurrentUserCanvasProjects(

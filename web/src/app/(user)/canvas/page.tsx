@@ -125,7 +125,7 @@ export default function CanvasPage() {
                             <span className="text-muted-foreground">已选 {selectedIds.length} 个画布</span>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Button size="small" icon={<Download className="size-3.5" />} onClick={() => void exportCanvasProjects(projects.filter((project) => selectedIds.includes(project.id)), `矩灵画布-${selectedIds.length}个项目`)}>
+                            <Button size="small" icon={<Download className="size-3.5" />} onClick={() => void exportCanvasProjects(projects.filter((project) => selectedIds.includes(project.id)), `矩灵画布-${selectedIds.length}个项目`).catch(() => message.error("导出失败：部分画布未能加载"))}>
                                 导出选中
                             </Button>
                             <Button size="small" danger icon={<Trash2 className="size-3.5" />} onClick={() => setDeleteIds(selectedIds)}>

@@ -9,6 +9,47 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// CanvasProjectMeta 画布列表的轻量元信息；不读 project_data，避免列表拉全量 JSON。
+type CanvasProjectMeta struct {
+	ID        string
+	UpdatedAt string
+}
+
+func ListUserCanvasProjectMetas(userID string) ([]CanvasProjectMeta, error) {
+	db, err := DB()
+	if err != nil {
+		return nil, err
+	}
+	var metas []CanvasProjectMeta
+	err = db.Model(&model.CanvasProject{}).
+		Select("id", "updated_at").
+		Where("user_id = ? AND deleted_at = ''", strings.TrimSpace(userID)).
+		Order("updated_at DESC").
+		Find(&metas).Error
+	return metas, err
+}
+
+func GetUserCanvasProjectData(userID string, id string) (string, bool, error) {
+	db, err := DB()
+	if err != nil {
+		return "", false, err
+	}
+	var row struct {
+		ProjectData string
+	}
+	err = db.Model(&model.CanvasProject{}).
+		Select("project_data").
+		Where("user_id = ? AND id = ? AND deleted_at = ''", strings.TrimSpace(userID), strings.TrimSpace(id)).
+		Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return row.ProjectData, true, nil
+}
+
 func ListUserCanvasProjects(userID string) ([]model.CanvasProject, error) {
 	db, err := DB()
 	if err != nil {
@@ -83,13 +124,16 @@ func SaveUserCanvasProjects(
 	userID string,
 	projects []model.CanvasProject,
 ) ([]model.CanvasProject, error) {
+	saved := make([]model.CanvasProject, 0, len(projects))
 	for _, project := range projects {
 		project.UserID = userID
-		if _, err := SaveUserCanvasProject(project); err != nil {
+		result, err := SaveUserCanvasProject(project)
+		if err != nil {
 			return nil, err
 		}
+		saved = append(saved, result)
 	}
-	return ListUserCanvasProjects(userID)
+	return saved, nil
 }
 
 func SoftDeleteUserCanvasProjects(

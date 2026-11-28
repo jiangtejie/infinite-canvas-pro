@@ -26,6 +26,16 @@ function responseHeaders(response: Response) {
     return headers;
 }
 
+// Go 侧压缩会被这里解码，客户端拿不到；压缩必须在代理这一层做。
+const COMPRESSIBLE_TYPE = /^(?:application\/(?:json|javascript|xml|x-ndjson)|text\/(?!event-stream)|image\/svg\+xml)/i;
+
+function canCompress(request: NextRequest, response: Response) {
+    if (!response.body || response.status !== 200) return false;
+    if (response.headers.get("content-encoding")) return false;
+    if (!/\bgzip\b/.test(request.headers.get("accept-encoding") || "")) return false;
+    return COMPRESSIBLE_TYPE.test(response.headers.get("content-type") || "");
+}
+
 async function proxy(request: NextRequest, context: RouteContext) {
     const { path } = await context.params;
     const apiBaseUrl = process.env.API_BASE_URL || "http://127.0.0.1:8080";
@@ -42,10 +52,18 @@ async function proxy(request: NextRequest, context: RouteContext) {
             signal: request.headers.get("X-Canvas-Node-Request") === "true" ? request.signal : undefined,
         } as RequestInit & { duplex?: "half" });
 
-        return new Response(response.body, {
+        const headers = responseHeaders(response);
+        const body = canCompress(request, response) && response.body
+            ? response.body.pipeThrough(new CompressionStream("gzip"))
+            : response.body;
+        if (body !== response.body) {
+            headers.set("content-encoding", "gzip");
+            headers.append("vary", "accept-encoding");
+        }
+        return new Response(body, {
             status: response.status,
             statusText: response.statusText,
-            headers: responseHeaders(response),
+            headers,
         });
     } catch (error) {
         console.error("Failed to proxy", target, error);

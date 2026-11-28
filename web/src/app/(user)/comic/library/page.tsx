@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, Input, Modal } from "antd";
 import { ArrowLeft, BookOpen, ImagePlus, Library, MapPin, Pencil, Search, Trash2, UserRound } from "lucide-react";
 
@@ -26,6 +26,13 @@ export default function ComicLibraryPage() {
     const removeCharacter = useComicCastStore((state) => state.removeCharacter);
     const removeLocation = useComicCastStore((state) => state.removeLocation);
     const canvasProjects = useCanvasStore((state) => state.projects);
+    const loadProject = useCanvasStore((state) => state.loadProject);
+    // 使用统计依赖页格与角色引用，进页面时补齐漫画画布的完整数据。
+    useEffect(() => {
+        canvasProjects.forEach((project) => {
+            if (project.domain === "comic" && project.loaded === false) void loadProject(project.id);
+        });
+    }, [canvasProjects, loadProject]);
     const projects = useMemo(() => comicCanvasProjects(canvasProjects).map(selectComicProject).filter((project): project is ComicProject => Boolean(project)), [canvasProjects]);
     const [query, setQuery] = useState("");
     const [editing, setEditing] = useState<ComicLibraryCharacter | null>(null);

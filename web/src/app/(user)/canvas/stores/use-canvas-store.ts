@@ -5,11 +5,11 @@ import { nanoid } from "nanoid";
 import { buildFilmCanvasProject } from "../utils/film-canvas-project";
 import { buildComicCanvasProject } from "../utils/comic-canvas-project";
 import { buildImportedCanvasProject } from "../utils/canvas-project-import";
-import { accountStorageKey, readAccountStorage } from "@/lib/account-storage";
-import { localForageStorage } from "@/lib/localforage-storage";
 import { CANVAS_STORE_KEY } from "@/lib/storage-keys";
+import { loadCanvasProjectState, removeCanvasProjectStorage, seedCanvasProjectRefs, writeCanvasProjects } from "../utils/canvas-project-storage";
 import { deleteImagePreviews } from "@/services/image-storage";
-import { listCanvasProjects, saveCanvasProject, syncCanvasProjects } from "@/services/api/canvas-tasks";
+import { deleteCanvasPrefs } from "../utils/canvas-prefs";
+import { getCanvasProject, listCanvasProjects, saveCanvasProject, syncCanvasProjects, type CanvasProjectSummary } from "@/services/api/canvas-tasks";
 import { fetchUserConfig } from "@/services/api/user-config";
 import { useUserStore } from "@/stores/use-user-store";
 import type { CanvasBackgroundMode } from "@/lib/canvas-theme";
@@ -47,6 +47,10 @@ export type CanvasProject = {
     domain?: CanvasProjectDomain;
     film?: CanvasFilmMeta;
     comic?: CanvasComicMeta;
+    /** 列表接口下发的摘要；打开画布后再加载完整 nodes。 */
+    summary?: CanvasProjectSummary;
+    /** false 表示当前只有摘要，nodes/chatSessions 尚未加载。 */
+    loaded?: boolean;
 };
 
 type CanvasStore = {
@@ -58,8 +62,8 @@ type CanvasStore = {
     saveProjectNow: (id: string) => Promise<void>;
     createComicProject: (title?: string) => string;
     importProject: (project: Partial<CanvasProject>) => string;
-    openProject: (id: string) => CanvasProject | null;
-    renameProject: (id: string, title: string) => void;
+    loadProject: (id: string) => Promise<CanvasProject | null>;
+    renameProject: (id: string, title: string) => Promise<void>;
     deleteProjects: (ids: string[]) => void;
     updateProject: (id: string, patch: Partial<Pick<CanvasProject, "nodes" | "connections" | "chatSessions" | "activeChatId" | "agentConfig" | "autoTitlePending" | "backgroundMode" | "showImageInfo" | "showConnections" | "viewport" | "sidePanel" | "agentPanel" | "pendingAgentRequest" | "domain" | "film" | "comic">>) => void;
     syncWithRemote: (token: string, syncEnabled: boolean) => Promise<void>;
@@ -78,6 +82,10 @@ const pendingProjectSaves = new Map<string, { token: string; project: CanvasProj
 const savingProjects = new Set<string>();
 const projectSavePromises = new Map<string, Promise<void>>();
 const cloudSaveFailures = new Set<string>();
+// 本地比云端新的画布：等 store 初始化完成后补传，不能在 hydration 中直接调用 store。
+const pendingLocalProjectUploads = new Map<string, CanvasProject>();
+// 摘要加载失败的画布先记录，避免列表页每次渲染都重试同一个项目。
+const failedProjectLoads = new Set<string>();
 let cloudSaveInFlight = 0;
 let syncFailed = false;
 let localSaveStatus: CanvasSaveStatus = "idle";
@@ -85,6 +93,66 @@ let localSaveStatus: CanvasSaveStatus = "idle";
 function applySaveStatus() {
     const next: CanvasSaveStatus = cloudSaveFailures.size || syncFailed ? "error" : localSaveStatus === "error" ? "error" : cloudSaveInFlight > 0 ? "saving" : localSaveStatus;
     if (useCanvasStore.getState().saveStatus !== next) useCanvasStore.setState({ saveStatus: next });
+}
+
+function isLoadedProject(project: CanvasProject) {
+    return project.loaded !== false;
+}
+
+function flushPendingLocalProjectUploads() {
+    if (!pendingLocalProjectUploads.size) return;
+    const projects = Array.from(pendingLocalProjectUploads.values());
+    pendingLocalProjectUploads.clear();
+    projects.forEach((project) => queueProjectSave(project));
+}
+
+function stubCanvasProject(summary: CanvasProjectSummary): CanvasProject {
+    return {
+        id: summary.id,
+        title: summary.title,
+        createdAt: summary.createdAt,
+        updatedAt: summary.updatedAt,
+        nodes: [],
+        connections: [],
+        chatSessions: [],
+        activeChatId: null,
+        agentConfig: null,
+        autoTitlePending: false,
+        backgroundMode: "lines",
+        showImageInfo: false,
+        showConnections: true,
+        viewport: initialViewport,
+        sidePanel: DEFAULT_CANVAS_SIDE_PANEL,
+        agentPanel: DEFAULT_CANVAS_AGENT_PANEL,
+        domain: summary.domain,
+        summary,
+        loaded: false,
+    };
+}
+
+/**
+ * 摘要列表与本地完整数据合并：本地更新时间不早于云端时保留完整项目；
+ * 云端更新则退化为摘要，打开画布时再按 id 拉完整数据。
+ */
+export function mergeCanvasProjectSummaries(summaries: CanvasProjectSummary[], localProjects: CanvasProject[]): CanvasProject[] {
+    const localById = new Map(localProjects.map((project) => [project.id, project]));
+    const merged = summaries.map((summary) => {
+        const local = localById.get(summary.id);
+        localById.delete(summary.id);
+        if (local && isLoadedProject(local)) {
+            const localTime = Date.parse(local.updatedAt || "");
+            const remoteTime = Date.parse(summary.updatedAt || "");
+            if (localTime >= remoteTime) {
+                // 本地有未同步的更新，等 hydration 结束后补传。
+                if (localTime > remoteTime) pendingLocalProjectUploads.set(local.id, local);
+                return { ...local, summary };
+            }
+        }
+        return stubCanvasProject(summary);
+    });
+    // 云端还没有的本地画布保留完整数据；纯摘要不回填，避免把已删除画布带回来。
+    merged.push(...Array.from(localById.values()).filter(isLoadedProject));
+    return merged.sort((a, b) => Date.parse(b.updatedAt || "") - Date.parse(a.updatedAt || ""));
 }
 
 async function flushProjectSave(id: string) {
@@ -118,6 +186,8 @@ async function flushProjectSave(id: string) {
 }
 
 function queueProjectSave(project: CanvasProject) {
+    // 只有摘要的项目不能上传，否则会用空的 nodes 覆盖云端数据。
+    if (!isLoadedProject(project)) return;
     const token = useUserStore.getState().token;
     const previous = projectSaveTimers.get(project.id);
     if (previous) clearTimeout(previous);
@@ -150,104 +220,53 @@ function cancelProjectSaves(ids: string[]) {
     applySaveStatus();
 }
 
-async function reconcileCanvasProjects(
-    token: string,
-    remoteProjects: CanvasProject[],
-    localProjects: CanvasProject[],
-) {
-    const remoteById = new Map(
-        remoteProjects.map((project) => [project.id, project]),
-    );
-    const missingProjects = localProjects.filter(
-        (project) => !remoteById.has(project.id),
-    );
-    const existingLocalProjects = localProjects.filter((project) =>
-        remoteById.has(project.id),
-    );
-    const projects = missingProjects.length
-        ? await syncCanvasProjects(token, missingProjects)
-            .then((syncedProjects) =>
-                mergeCanvasProjects(
-                    syncedProjects,
-                    existingLocalProjects,
-                ),
-            )
-            .catch(() =>
-                mergeCanvasProjects(remoteProjects, localProjects),
-            )
-        : mergeCanvasProjects(remoteProjects, existingLocalProjects);
-
-    localProjects.forEach((project) => {
-        const remote = remoteById.get(project.id);
-        if (
-            remote &&
-            Date.parse(project.updatedAt || "") >
-            Date.parse(remote.updatedAt || "")
-        ) {
-            queueProjectSave(project);
-        }
-    });
-
-    return projects;
+function canvasState(projects: CanvasProject[]): StorageValue<CanvasStore> {
+    return { state: { projects }, version: 0 } as StorageValue<CanvasStore>;
 }
 
 const canvasStorage: PersistStorage<CanvasStore> = {
-    getItem: async (name) => {
-        const { key, value: localValue } = await readAccountStorage(name);
+    getItem: async () => {
+        const localProjects = (await loadCanvasProjectState()) ?? [];
+        const localHasData = localProjects.length > 0;
         const token = useUserStore.getState().token;
-        const localParsed = localValue
-            ? (JSON.parse(localValue) as StorageValue<CanvasStore>)
-            : null;
-        const localProjects =
-            (localParsed?.state as PersistedCanvasState)?.projects || [];
-        const localHasData =
-            Array.isArray(localProjects) && localProjects.length > 0;
 
         if (token) {
             try {
-                const [userConfig, remoteProjects] = await Promise.all([
+                const [userConfig, remoteSummaries] = await Promise.all([
                     fetchUserConfig(token),
                     listCanvasProjects(token),
                 ]);
                 accountCanvasSyncEnabled =
                     userConfig.syncCapabilities?.userData === true;
 
-                if (accountCanvasSyncEnabled && localHasData) {
-                    const projects = await reconcileCanvasProjects(
-                        token,
-                        remoteProjects,
-                        localProjects,
-                    );
-
-                    const nextState = { projects };
-                    const parsed = {
-                        state: nextState,
-                        version: 0,
-                    } as StorageValue<CanvasStore>;
-                    queuedPersistState = nextState;
-                    await localForageStorage.setItem(
-                        key,
-                        JSON.stringify(parsed),
-                    );
-                    return parsed;
+                // 账号同步关闭且本地已有画布时保持现状，不能用摘要覆盖本地完整项目。
+                if (!accountCanvasSyncEnabled && localHasData) {
+                    queuedPersistState = { projects: localProjects };
+                    return canvasState(localProjects);
                 }
 
-                if (
-                    remoteProjects.length > 0 &&
-                    (accountCanvasSyncEnabled || !localHasData)
-                ) {
-                    const nextState = { projects: remoteProjects };
-                    const parsed = {
-                        state: nextState,
-                        version: 0,
-                    } as StorageValue<CanvasStore>;
-                    queuedPersistState = nextState;
-                    await localForageStorage.setItem(
-                        key,
-                        JSON.stringify(parsed),
-                    );
-                    return parsed;
+                const remoteIds = new Set(remoteSummaries.map((summary) => summary.id));
+                const localOnly = localProjects.filter(
+                    (project) => !remoteIds.has(project.id) && isLoadedProject(project),
+                );
+                if (localOnly.length && accountCanvasSyncEnabled) {
+                    await syncCanvasProjects(token, localOnly).catch(() => undefined);
                 }
+
+                const projects = remoteSummaries.length
+                    ? mergeCanvasProjectSummaries(remoteSummaries, localProjects)
+                    : localProjects;
+                if (!projects.length) {
+                    if (!localHasData) return null;
+                    queuedPersistState = { projects: localProjects };
+                    return canvasState(localProjects);
+                }
+
+                seedCanvasProjectRefs(localProjects);
+                // 本地写入失败不应阻断远端摘要的加载。
+                await writeCanvasProjects(projects).catch(() => undefined);
+                queuedPersistState = { projects };
+                return canvasState(projects);
             } catch (error) {
                 console.error(
                     "Failed to hydrate canvas projects from remote",
@@ -256,12 +275,12 @@ const canvasStorage: PersistStorage<CanvasStore> = {
             }
         }
 
-        if (!localParsed) return null;
-        queuedPersistState = localParsed.state as PersistedCanvasState;
-        return localParsed;
+        if (!localHasData) return null;
+        queuedPersistState = { projects: localProjects };
+        return canvasState(localProjects);
     },
 
-    setItem: (name, value) => {
+    setItem: (_name, value) => {
         const nextState = value.state as PersistedCanvasState;
         if (
             queuedPersistState &&
@@ -270,15 +289,14 @@ const canvasStorage: PersistStorage<CanvasStore> = {
             return;
         }
         queuedPersistState = nextState;
+        const projects = nextState.projects;
         const sequence = ++saveSequence;
         if (saveTimer) clearTimeout(saveTimer);
         localSaveStatus = "saving";
         applySaveStatus();
-        // 落盘键在入队时定好：防抖期间切换账号也要写回原账号分区，不能串到新账号。
-        const key = accountStorageKey(name);
         saveTimer = setTimeout(() => {
             saveTimer = null;
-            void Promise.resolve(localForageStorage.setItem(key, JSON.stringify(value)))
+            void writeCanvasProjects(projects)
                 .then(() => {
                     if (sequence !== saveSequence) return;
                     localSaveStatus = "saved";
@@ -291,7 +309,7 @@ const canvasStorage: PersistStorage<CanvasStore> = {
                 });
         }, 400);
     },
-    removeItem: (name) => localForageStorage.removeItem(accountStorageKey(name)),
+    removeItem: () => removeCanvasProjectStorage(),
 };
 
 export const useCanvasStore = create<CanvasStore>()(
@@ -343,8 +361,7 @@ export const useCanvasStore = create<CanvasStore>()(
             },
             saveProjectNow: async (id) => {
                 const project = get().projects.find((item) => item.id === id);
-                if (!project) throw new Error("影视项目不存在");
-                const key = accountStorageKey(CANVAS_STORE_KEY);
+                if (!project || !isLoadedProject(project)) throw new Error("画布项目尚未加载");
                 const timer = projectSaveTimers.get(id);
                 if (timer) clearTimeout(timer);
                 projectSaveTimers.delete(id);
@@ -358,7 +375,7 @@ export const useCanvasStore = create<CanvasStore>()(
                 localSaveStatus = "saving";
                 applySaveStatus();
                 try {
-                    await localForageStorage.setItem(key, JSON.stringify({ state, version: 0 }));
+                    await writeCanvasProjects(state.projects);
                     if (sequence === saveSequence) localSaveStatus = "saved";
                 } catch (error) {
                     if (sequence === saveSequence) localSaveStatus = "error";
@@ -408,12 +425,28 @@ export const useCanvasStore = create<CanvasStore>()(
                 queueProjectSave(project);
                 return project.id;
             },
-            openProject: (id) =>
-                get().projects.find((item) => item.id === id) || null,
-            renameProject: (id, title) => {
-                const project = get().projects.find(
-                    (item) => item.id === id,
-                );
+            loadProject: async (id) => {
+                const existing = get().projects.find((item) => item.id === id) || null;
+                if (existing && isLoadedProject(existing)) return existing;
+                const token = useUserStore.getState().token;
+                if (!token || failedProjectLoads.has(id)) return existing;
+                try {
+                    const project = await getCanvasProject(token, id);
+                    failedProjectLoads.delete(id);
+                    const merged: CanvasProject = { ...project, summary: existing?.summary, loaded: true };
+                    set((state) => ({
+                        projects: state.projects.some((item) => item.id === id)
+                            ? state.projects.map((item) => (item.id === id ? merged : item))
+                            : [merged, ...state.projects],
+                    }));
+                    return merged;
+                } catch {
+                    failedProjectLoads.add(id);
+                    return existing;
+                }
+            },
+            renameProject: async (id, title) => {
+                const project = await get().loadProject(id);
                 if (!project) return;
                 const nextProject = {
                     ...project,
@@ -430,6 +463,7 @@ export const useCanvasStore = create<CanvasStore>()(
             },
             deleteProjects: (ids) => {
                 cancelProjectSaves(ids);
+                void deleteCanvasPrefs(ids);
                 void deleteImagePreviews(
                     get().projects
                         .filter((project) => ids.includes(project.id))
@@ -445,7 +479,8 @@ export const useCanvasStore = create<CanvasStore>()(
                 const project = get().projects.find(
                     (item) => item.id === id,
                 );
-                if (!project) return;
+                // 只有摘要的项目既没有可编辑内容，也不能覆盖云端数据。
+                if (!project || !isLoadedProject(project)) return;
                 const nextProject = {
                     ...project,
                     ...patch,
@@ -466,20 +501,26 @@ export const useCanvasStore = create<CanvasStore>()(
                     return;
                 }
                 const localProjects = get().projects;
-                const remoteProjects = await listCanvasProjects(token).catch(
+                const remoteSummaries = await listCanvasProjects(token).catch(
                     () => null,
                 );
-                if (!remoteProjects) {
+                if (!remoteSummaries) {
                     syncFailed = true;
                     applySaveStatus();
                     return;
                 }
                 syncFailed = false;
-                const projects = await reconcileCanvasProjects(
-                    token,
-                    remoteProjects,
-                    localProjects,
+                failedProjectLoads.clear();
+                const remoteIds = new Set(remoteSummaries.map((summary) => summary.id));
+                const localOnly = localProjects.filter(
+                    (project) => !remoteIds.has(project.id) && isLoadedProject(project),
                 );
+                if (localOnly.length) {
+                    await syncCanvasProjects(token, localOnly).catch(() => undefined);
+                }
+                const projects = remoteSummaries.length
+                    ? mergeCanvasProjectSummaries(remoteSummaries, localProjects)
+                    : localProjects;
                 if (saveTimer) {
                     clearTimeout(saveTimer);
                     saveTimer = null;
@@ -487,11 +528,9 @@ export const useCanvasStore = create<CanvasStore>()(
                 const nextState = { projects };
                 queuedPersistState = nextState;
                 set(nextState);
+                flushPendingLocalProjectUploads();
                 try {
-                    await localForageStorage.setItem(
-                        accountStorageKey(CANVAS_STORE_KEY),
-                        JSON.stringify({ state: nextState, version: 0 }),
-                    );
+                    await writeCanvasProjects(projects);
                     localSaveStatus = "saved";
                 } catch {
                     localSaveStatus = "error";
@@ -511,7 +550,7 @@ export const useCanvasStore = create<CanvasStore>()(
                 queuedPersistState = state;
                 localSaveStatus = "saving";
                 applySaveStatus();
-                void Promise.resolve(localForageStorage.setItem(accountStorageKey(CANVAS_STORE_KEY), JSON.stringify({ state, version: 0 })))
+                void writeCanvasProjects(state.projects)
                     .then(() => {
                         if (sequence !== saveSequence) return;
                         localSaveStatus = "saved";
@@ -551,6 +590,7 @@ export const useCanvasStore = create<CanvasStore>()(
                 }) as StorageValue<CanvasStore>["state"],
             onRehydrateStorage: () => () => {
                 useCanvasStore.setState({ hydrated: true });
+                flushPendingLocalProjectUploads();
             },
         },
     ),
@@ -562,26 +602,4 @@ export function nextCanvasProjectTitle() {
     let title = "矩灵画布";
     for (let i = 1; titles.has(title); i++) title = `矩灵画布 ${i}`;
     return title;
-}
-
-export function mergeCanvasProjects(
-    remoteProjects: CanvasProject[],
-    localProjects: CanvasProject[],
-): CanvasProject[] {
-    const projects = new Map<string, CanvasProject>();
-    [...localProjects, ...remoteProjects].forEach((project) => {
-        const previous = projects.get(project.id);
-        if (
-            !previous ||
-            Date.parse(project.updatedAt || "") >=
-            Date.parse(previous.updatedAt || "")
-        ) {
-            projects.set(project.id, project);
-        }
-    });
-    return Array.from(projects.values()).sort(
-        (a, b) =>
-            Date.parse(b.updatedAt || "") -
-            Date.parse(a.updatedAt || ""),
-    );
 }

@@ -11,12 +11,13 @@ description: 画布本地存储、节点结构、媒体文件与清理机制
 
 画布项目以浏览器本地为主存储，登录后再同步一份到后端：
 
-- 画布项目 JSON：`localForage`，数据库名 `infinite-canvas`，storeName `app_state`，基础键 `infinite-canvas:canvas_store`。
+- 画布项目 JSON：`localForage`，数据库名 `infinite-canvas`，storeName `canvas_projects`，每个项目一个键（`<accountId>:<projectId>`）；写入时只写引用发生变化的项目，删除项目时删除对应键。旧版整库 blob（`app_state` 的 `infinite-canvas:canvas_store:<accountId>`）在首次加载时拆分迁移，全部写成功后才删除旧 blob。
 - 我的素材 JSON：同一实例与 storeName，基础键 `infinite-canvas:asset_store`。
 - 图片 Blob：单独存到 `localForage` 实例，数据库名 `infinite-canvas`，storeName `image_files`。
 - 视频等媒体 Blob：单独存到 `localForage` 实例，数据库名 `infinite-canvas`，storeName `media_files`。
+- 画布视口与侧栏/助手面板偏好：同一数据库，storeName `canvas_prefs`，按项目 ID 存；只在本机保留，不参与云端同步。
 
-本地业务数据按账号分区：实际键是 `基础键:<accountId>`，未登录统一落在 `:guest`。登录后读账号分区，分区还没有数据时接管游客分区（先写账号分区再清游客分区），保住「先本地创作、登录后同步」，也避免同一浏览器换账号后读到上一个账号的内容。键名集中定义在 `web/src/lib/storage-keys.ts`，分区读写在 `web/src/lib/account-storage.ts`。
+本地业务数据按账号分区：实际键是 `基础键:<accountId>`，未登录统一落在 `:guest`。登录后读账号分区，分区还没有数据时接管游客分区（先写账号分区再清游客分区），保住「先本地创作、登录后同步」，也避免同一浏览器换账号后读到上一个账号的内容。画布项目按项目复制，其余 store 仍按整块 JSON 接管。键名集中定义在 `web/src/lib/storage-keys.ts`，分区读写在 `web/src/lib/account-storage.ts`。
 
 同一 `app_state` 下还有这些模块的基础键，媒体引用清理会一并扫描：
 
@@ -26,7 +27,7 @@ description: 画布本地存储、节点结构、媒体文件与清理机制
 
 画布 JSON 不直接长期保存大体积 base64 图片或视频。图片节点、视频节点、助手图片和素材媒体只保存展示 URL、`storageKey` 和元信息，真实 Blob 通过 `storageKey` 读取。
 
-登录且账号同步可用时，同一份画布 JSON 会同步到后端 `canvas_projects` 表：本地改动按短去抖写入，打开画布库时再按 `updatedAt` 与远端双向合并；未登录时只写本地。
+登录且账号同步可用时，同一份画布 JSON 会同步到后端 `canvas_projects` 表：本地改动按短去抖写入；打开画布库时只取服务端摘要（节点/连线数、预览、影视与漫画统计、项目引用到的 storageKey），点开画布再按 `GET /api/v1/canvas/projects/:id` 取完整 JSON。未登录时只写本地。
 
 ## 画布项目结构
 
@@ -67,8 +68,10 @@ type CanvasProject = {
 - `pendingAgentRequest`：从首页创作框带入画布、尚未执行的一次 Agent 请求。
 - `backgroundMode`：画布背景模式。
 - `showImageInfo`：是否显示节点图片信息。
-- `viewport`：视口变换，`x/y` 是屏幕平移，`k` 是缩放比例。
-- `sidePanel` / `agentPanel`：侧栏与助手面板的开合与宽度状态。
+- `viewport`：视口变换，`x/y` 是屏幕平移，`k` 是缩放比例。打开画布时以本机偏好存储 `canvas_prefs` 为准，项目 JSON 里的值只作首次兜底。
+- `sidePanel` / `agentPanel`：侧栏与助手面板的开合与宽度状态，同样以本机 `canvas_prefs` 为准。
+- 视口与面板不参与云端同步，也不再触发整份画布保存；换设备打开画布回到项目 JSON 里记录的旧值。
+- 列表中未打开的画布只有服务端摘要：本地项目对象带 `summary`（统计、预览、storageKeys）且 `loaded: false`，`nodes`/`chatSessions` 为空；打开画布时由 `loadProject` 拉取完整数据并置为 `loaded: true`。
 
 ## 节点结构
 

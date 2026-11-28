@@ -13,8 +13,6 @@ import (
 type UserConfigPayload struct {
 	ModelConfig      json.RawMessage       `json:"modelConfig,omitempty"`
 	StorageProvider  *UserStorageProviders `json:"storageProvider,omitempty"`
-	ImageHistory     json.RawMessage       `json:"imageHistory,omitempty"`
-	AssetData        json.RawMessage       `json:"assetData,omitempty"`
 	SyncCapabilities map[string]bool       `json:"syncCapabilities,omitempty"`
 }
 
@@ -184,12 +182,7 @@ func CurrentUserConfig(ctx context.Context) (UserConfigPayload, error) {
 			result.StorageProvider = &providers
 		}
 	}
-	if strings.TrimSpace(config.ImageHistory) != "" {
-		result.ImageHistory = json.RawMessage(config.ImageHistory)
-	}
-	if strings.TrimSpace(config.AssetData) != "" {
-		result.AssetData = json.RawMessage(config.AssetData)
-	}
+	// 素材与生图历史体积大且各有独立接口，配置接口不再重复下发。
 	return result, nil
 }
 

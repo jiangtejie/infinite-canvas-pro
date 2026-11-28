@@ -3,6 +3,61 @@ title: 待测试
 description: 当前版本已实现但仍需人工验证的变更项
 ---
 
+## 上传图片规范化与去重索引
+
+- 大于 1.5MB 的 JPEG / PNG / WebP 上传前统一压成 WebP（质量 0.92）：长边超过 4096 时等比缩小，同时去掉 EXIF；压缩结果反而更大时保留原图。GIF/SVG 等可能依赖动画或矢量结构的格式不处理。
+- 覆盖两条入口：本地选图/粘贴/画布导入（`uploadImage`）和远端结果转存（`uploadRemoteImageToServer`）；只处理图片，视频与音频路径不变。
+- `storage_objects` 增加 `(provider_id, created_by, sha256)` 复合索引，上传去重查询在对象量大时仍走索引。
+- 验证：`go test ./...` 全通过（AutoMigrate 会创建新索引）；`tsc --noEmit` 0 error；`bun test` 1022 pass（新增 2 条缩放/跳过用例）；`eslint . --max-warnings=0` 0 warning。
+- 未实测：真实手机大图（含 EXIF 旋转）压缩后的画质与体积、透明 PNG 转 WebP 的边缘表现、动图（APNG/动态 WebP）是否会被压成单帧、新索引在已有库上的创建耗时。
+
+## 画布本地存储按项目分键
+
+- 画布 JSON 从单个 `canvas_store` blob 改为 `canvas_projects` 里按 `<账号>:<项目>` 分键：持久化时只写引用变化的那一份，删除项目时删除对应键，任一改动不再序列化整个画布库。
+- 首次加载兼容旧整库 blob：读出后拆成单项目键，全部写成功再删除旧 blob；迁移失败保留旧数据，下次启动重试。
+- 登录接管游客分区改为按项目复制（新键优先，其次旧 blob），复制成功后清游客分区；读取与写入都会等待用户 store hydration 完成后再确定账号，避免登录后写进 guest 分区。
+- 写入按账号串行化，且只在写入成功后更新引用表；失败的项目下次仍会重试。IndexedDB 不可用时退回空列表，远端同步仍可工作。
+- 媒体清理扫描其他账号时改读分键存储，并兼容尚未迁移的旧 blob。
+- 验证：`tsc --noEmit` 0 error、`eslint . --max-warnings=0` 0 warning、`bun test` 1020 pass（新增 3 条写入 diff 用例）。
+- 未实测：真实浏览器首次迁移（旧 blob → 分键）、登录接管跨账号、多标签页同时写、删除后的键清理、IndexedDB 配额不足时的错误提示。
+
+## 画布列表摘要与按需加载
+
+- `GET /api/v1/canvas/projects` 改为只返回摘要：id/title/时间/domain、节点与连线数、最多 3 张预览、影视场镜与视频数、漫画页数/合成/缺页/阶段，以及项目引用到的全部 `storageKey`；不再返回 nodes/chatSessions。
+- 摘要由服务端解析项目 JSON 生成并按「用户 + 项目 + updatedAt」缓存（最多 1000 条）；列表查询只读 id/updated_at，缓存未命中时才按 id 取 project_data。
+- 新增 `GET /api/v1/canvas/projects/:id` 返回完整项目；前端打开画布时用 `loadProject` 拉取并回填 store。
+- 前端未打开的画布是 `loaded: false` 的摘要占位：卡片用摘要渲染预览与统计；打开编辑器、导出、重命名、影视/漫画母版库使用统计、胶片库选择弹窗时再加载完整数据。
+- 只有摘要的项目禁止入队保存与 `updateProject`，避免用空 nodes 覆盖云端；离线或读取失败时编辑器直接退回列表，不进入空白画布。
+- 摘要带上全部 `storageKey`，媒体引用清理仍按全站引用判断，不会因为画布未打开而误删文件。
+- `POST /api/v1/canvas/projects/sync` 只回同步成功的 id，不再回全量项目。
+- 验证：`go test ./...` 全通过（新增摘要构建的图片/影视/漫画用例）；`tsc --noEmit` 0 error；`bun test` 1017 pass（新增 4 条摘要合并用例）。
+- 未实测：真实多画布账号的首屏耗时与流量对比；打开画布时的加载态与失败回退；列表摘要与本地完整数据时间戳相同的合并；删除画布后的引用清理；影视/漫画库进页面自动补数据在大量项目下的请求量。
+
+## 资产与画布保存性能优化
+
+- 媒体读路径：`/api/files/:id/content` 不再整行读 `user_configs`，新增 `GetUserStorageProvider` 只取 `storage_provider` 列并做 30s 内存缓存（保存用户存储配置时失效）；媒体下载/删除与全局存储判断统一走缓存。
+- 配置接口瘦身：`/api/v1/user-config` 不再返回 `assetData` / `imageHistory`，素材走 `/api/v1/user-data/assets`、生图历史走独立接口，启动时不再重复下载素材 JSON。
+- 画布保存：`POST /api/v1/canvas/projects` 只回 `{ id, updatedAt }`，不再把整份项目回显一遍。
+- 画布视口/面板：新增 `utils/canvas-prefs.ts`，viewport、sidePanel、agentPanel 写入本机 localforage `canvas_prefs`（按账号分区）；平移、缩放、拖面板不再触发整份画布保存，也不再序列化全部项目；删除画布时一并清理。
+- 上传：`POST /api/v1/files` 改为 `ParseMultipartForm(8MB)` + 流式 PUT（S3 带 `Content-Length`、WebDAV 用 `WriteStreamWithLength`），超过 16MB 不再整块读进内存；≤16MB 仍缓冲一次算 sha256，同用户同 provider 命中已有对象时直接复用。
+- 上传配置：上传路径改用已缓存的 `GetPrivateStorageSetting()`，不再每次全量解码渠道与工作流设置。
+- S3/R2 直传：新增 `POST /api/v1/files/presign`（仅登录用户，且必须配置公开访问域名）；浏览器 PUT 后调用 `/api/v1/files/direct` 登记，登记接口现在同时支持 S3 与 WebDAV。直传失败（多为桶未配 CORS）会缓存不可用并回退服务端中转。启用条件：桶的 CORS 允许本站来源的 `PUT` 与 `Content-Type` 请求头。
+- 媒体缓存：`/api/files/:id/content` 增加 ETag（优先 `sha256`，否则对象 ID）与 `If-None-Match` 304；带 `Range` 的请求不返回 304。
+- 参考图：`imageToDataUrl` 增加最近 20 条 data URL 缓存，批量生成与重试不再重复下载同一张参考图。
+- 传输压缩：Next API 代理对 JSON / SVG / 文本响应做 gzip，跳过 SSE、媒体与已压缩响应；Go 侧压缩会被代理解码，所以压缩放在代理层。
+- 验证：`go build ./...` 通过；`go test ./...` 全通过（新增用户存储列、内容去重查询、预签名 URL、ETag 匹配用例）；`tsc --noEmit` 0 error；`bun test` 1013 pass；curl 经 3000 端口确认 `content-encoding: gzip`，解压结果与直连 8080 一致。
+- 未实测：真实 R2/S3 桶的预签名 PUT 与 CORS、直传后 `/api/files/:id/content` 的可读性；浏览器二次请求命中 304、视频拖动与 `If-Range` 组合；200MB 级视频流式上传的实际内存曲线；真实画布平移/缩放后刷新是否回到本机视口；跨设备打开画布视口回落到项目 JSON 旧值是否符合预期。
+- 暂缓：画布列表摘要/按需加载（卡片依赖 `nodes` 做预览与统计）、本地按项目分键存储、服务端图片转码与缩略图，见 [todo.md](todo.md)。
+
+## 画布连线建点沿用上游比例
+
+- 从图片 / 视频节点拉出新的图片 / 视频节点时，新节点直接沿用上游节点的画面尺寸（不再是 420×236 的固定基准），只在对上画幅档位时按该比例微调；超过 1600 边长时等比收缩，位置仍以落点为中心。此前一律用生成配置的比例与基准尺寸，链式创作时尺寸和比例都会突变。
+- 只在「图片 / 视频 → 图片 / 视频」之间生效；文本、生成配置、音频、全景、发布、素材源与影视节点保持原默认尺寸。上游比例超出 0.25–4 时回落为默认尺寸。
+- 生成尺寸跟着上游走：上游比例能对上当前可用的画幅档位时（图片取设置面板的完整列表、视频取当前清晰度下的画幅列表，相对误差 ≤ 1.2%），新节点的 `metadata.size` 一并切成该档位，节点外观与实际出图比例一致；对不上时保持当前配置，只沿用上游尺寸。
+- 修了两个自查发现的问题：画幅候选此前只解析像素值，把基础比例（如 `9:16`）过滤掉了，会误选到 2k/4k 档（等于悄悄提高出图档位）；尺寸此前按固定基准换算，竖图源会被缩成 138×236。
+- 验证：`tsc --noEmit` 0 error、`eslint . --max-warnings=0` 0 warning；新增 `canvas-node-size.test.ts` 5 条用例（16:9 沿用、竖图保边长、异常比例回落、16:9 / 3:2 / 9:16 命中、7:4 不应误判为 16:9），画布套件 587 pass。
+- 未实测：真实画布里的拖拽建点观感、链式生成的实际出图比例（未在浏览器实测）；不同渠道对切换后尺寸值的接受度、vquality 变化后视频候选的命中。
+
 ## 画布媒体节点三态视觉（空 / 生成中 / 失败）
 
 - 空图片节点（含全景图）与空视频节点改成毛玻璃底：无内容的媒体节点壳由实色改为 `color-mix` 半透明渐变 + `backdrop-filter: blur(14px) saturate(1.12)`；缩放低于 0.35 时自动关闭模糊，避免远景批量节点吃 GPU。

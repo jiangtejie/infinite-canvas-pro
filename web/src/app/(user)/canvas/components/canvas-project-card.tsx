@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { Check, Download, Pencil, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Button, Input } from "antd";
+import { App, Button, Input } from "antd";
 
+import type { CanvasProjectSummary } from "@/services/api/canvas-tasks";
 import { ensureImagePreview, previewUrlFor, resolveImageUrl } from "@/services/image-storage";
 import { CanvasNodeType, type CanvasNodeData } from "../types";
 import { useCanvasStore, type CanvasProject } from "../stores/use-canvas-store";
@@ -17,6 +18,7 @@ const COMIC_STAGE_LABELS: Record<string, string> = { concept: "企划", cast: "�
 
 export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", onExport }: { project: CanvasProject; index?: number; basePath?: string; onExport?: () => void }) {
     const router = useRouter();
+    const { message } = App.useApp();
     const renameProject = useCanvasStore((state) => state.renameProject);
     const selectedIds = useCanvasUiStore((state) => state.selectedProjectIds);
     const editingId = useCanvasUiStore((state) => state.editingProjectId);
@@ -28,24 +30,34 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
     const setDeleteIds = useCanvasUiStore((state) => state.setDeleteProjectIds);
     const editing = editingId === project.id;
     const selected = selectedIds.includes(project.id);
-    const comicSummary = isComicCanvasProject(project) ? comicProjectCardSummary(project) : null;
-    const previews = comicSummary
-        ? comicSummary.previews
-        : project.nodes.filter((node) => (node.type === CanvasNodeType.Image && node.metadata?.content) || (node.type === CanvasNodeType.FilmShot && (node.metadata?.filmShot?.imageUrl || node.metadata?.filmShot?.storageKey)) || (node.type === CanvasNodeType.ComicPage && Boolean(node.metadata?.comicPage?.pageImage))).slice(0, 3);
-    const filmStats = isFilmCanvasProject(project) ? {
-        scenes: project.nodes.filter((node) => node.type === CanvasNodeType.FilmScene).length,
-        shots: project.nodes.filter((node) => node.type === CanvasNodeType.FilmShot).length,
-        videos: project.nodes.filter((node) => node.type === CanvasNodeType.FilmShot && (node.metadata?.filmShot?.videoUrl || node.metadata?.filmShot?.videoStorageKey)).length,
-    } : null;
-    const comicStats = comicSummary ? {
-        pages: comicSummary.pageCount,
-        composed: comicSummary.composedCount,
-        missing: comicSummary.missingCount,
-        stage: project.comic?.stage || "concept",
-    } : null;
+    const loaded = project.loaded !== false;
+    const summary = project.summary;
+    const comicSummary = loaded && isComicCanvasProject(project) ? comicProjectCardSummary(project) : null;
+    const previews = loaded
+        ? (comicSummary
+            ? comicSummary.previews
+            : project.nodes.filter((node) => (node.type === CanvasNodeType.Image && node.metadata?.content) || (node.type === CanvasNodeType.FilmShot && (node.metadata?.filmShot?.imageUrl || node.metadata?.filmShot?.storageKey)) || (node.type === CanvasNodeType.ComicPage && Boolean(node.metadata?.comicPage?.pageImage))).slice(0, 3))
+        : (summary?.previews ?? []).map(summaryPreviewNode);
+    const filmStats = loaded
+        ? (isFilmCanvasProject(project) ? {
+            scenes: project.nodes.filter((node) => node.type === CanvasNodeType.FilmScene).length,
+            shots: project.nodes.filter((node) => node.type === CanvasNodeType.FilmShot).length,
+            videos: project.nodes.filter((node) => node.type === CanvasNodeType.FilmShot && (node.metadata?.filmShot?.videoUrl || node.metadata?.filmShot?.videoStorageKey)).length,
+        } : null)
+        : (summary?.film ?? null);
+    const comicStats = loaded
+        ? (comicSummary ? {
+            pages: comicSummary.pageCount,
+            composed: comicSummary.composedCount,
+            missing: comicSummary.missingCount,
+            stage: project.comic?.stage || "concept",
+        } : null)
+        : (summary?.comic ?? null);
+    const nodeCount = loaded ? project.nodes.length : summary?.nodeCount ?? 0;
+    const connectionCount = loaded ? project.connections.length : summary?.connectionCount ?? 0;
     const open = () => router.push(`${basePath}/${project.id}`);
     const saveTitle = () => {
-        renameProject(project.id, editingTitle);
+        void renameProject(project.id, editingTitle);
         stopEditing();
     };
 
@@ -108,8 +120,8 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
                                     </>
                                 ) : (
                                     <>
-                                        <span className="chip">{project.nodes.length} 节点</span>
-                                        <span className="chip">{project.connections.length} 连线</span>
+                                        <span className="chip">{nodeCount} 节点</span>
+                                        <span className="chip">{connectionCount} 连线</span>
                                     </>
                                 )}
                             </div>
@@ -129,7 +141,7 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
                             </>
                         ) : (
                             <>
-                                <Button type="text" size="small" shape="circle" className="!size-8 !min-w-8" icon={<Download className="size-4" />} onClick={() => onExport ? onExport() : void exportCanvasProjects([project], project.title || "矩灵画布")} aria-label="导出" />
+                                <Button type="text" size="small" shape="circle" className="!size-8 !min-w-8" icon={<Download className="size-4" />} onClick={() => onExport ? onExport() : void exportCanvasProjects([project], project.title || "矩灵画布").catch(() => message.error("导出失败，请重试"))} aria-label="导出" />
                                 <Button type="text" size="small" shape="circle" className="!size-8 !min-w-8" icon={<Pencil className="size-4" />} onClick={() => startEditing(project.id, project.title)} aria-label="重命名" />
                                 <Button type="text" size="small" shape="circle" className="!size-8 !min-w-8" icon={<Trash2 className="size-4" />} onClick={() => setDeleteIds([project.id])} aria-label="删除" />
                             </>
@@ -139,6 +151,18 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
             </div>
         </article>
     );
+}
+
+function summaryPreviewNode(preview: NonNullable<CanvasProjectSummary["previews"]>[number]): CanvasNodeData {
+    return {
+        id: preview.nodeId,
+        type: preview.nodeType as CanvasNodeType,
+        title: preview.title || "",
+        position: { x: 0, y: 0 },
+        width: 0,
+        height: 0,
+        metadata: { content: preview.content, storageKey: preview.storageKey },
+    };
 }
 
 function ProjectNodeThumb({ projectId, node }: { projectId: string; node: CanvasNodeData }) {

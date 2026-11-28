@@ -20,6 +20,32 @@ export function fitSourceNodeSize(width: number, height: number) {
     };
 }
 
+/**
+ * 连线建点时沿用上游尺寸：直接取上游节点的画面尺寸（已选画幅时按该比例微调），
+ * 只做过大时的等比收缩，不再缩到固定基准。
+ */
+export function inheritNodeSize(source: { width: number; height: number }, ratioSize?: string | null) {
+    const width = Math.round(source.width);
+    const height = Math.round(source.height);
+    if (!width || !height) return null;
+    const sized = ratioSize ? nodeSizeFromRatio(ratioSize, width, height) : null;
+    const fitted = fitNodeSize(sized?.width ?? width, sized?.height ?? height, 1600, 1600);
+    return { width: Math.round(fitted.width), height: Math.round(fitted.height) };
+}
+
+/** 在上游比例能对上某个画幅选项时返回该选项（相对误差内取最接近的），用于让生成比例跟上游一致。 */
+export function matchSizeOption(ratio: number, options: ReadonlyArray<{ value: string; width: number; height: number }>, tolerance = 0.012) {
+    if (!Number.isFinite(ratio) || ratio <= 0) return null;
+    let best: { value: string; diff: number } | null = null;
+    for (const option of options) {
+        if (!option.width || !option.height) continue;
+        const diff = Math.abs(option.width / option.height - ratio) / ratio;
+        if (diff > tolerance) continue;
+        if (!best || diff < best.diff) best = { value: option.value, diff };
+    }
+    return best?.value ?? null;
+}
+
 export function nodeSizeFromRatio(size: string, baseWidth: number, baseHeight: number) {
     const match = size?.match(/^(\d+)(?:x|:)(\d+)/);
     if (!match) return null;

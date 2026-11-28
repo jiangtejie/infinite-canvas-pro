@@ -10,8 +10,6 @@ export type UserConfigPayload = {
         s3?: Partial<UserS3StorageProvider>;
         webdav?: Partial<UserWebDAVStorageProvider>;
     };
-    imageHistory?: unknown;
-    assetData?: unknown;
     syncCapabilities?: {
         userData?: boolean;
         workflows?: boolean;

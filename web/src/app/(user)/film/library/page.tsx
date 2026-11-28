@@ -38,6 +38,13 @@ export default function FilmLibraryPage() {
     const updateAsset = useFilmCastStore((state) => state.updateAsset);
     const removeAsset = useFilmCastStore((state) => state.removeAsset);
     const projects = useCanvasStore((state) => state.projects);
+    const loadProject = useCanvasStore((state) => state.loadProject);
+    // 使用统计要读镜头与绑定，列表摘要不够；进页面时补齐影视画布的完整数据。
+    useEffect(() => {
+        projects.forEach((project) => {
+            if (project.domain === "film" && project.loaded === false) void loadProject(project.id);
+        });
+    }, [projects, loadProject]);
     const [tab, setTab] = useState<FilmAssetKind>("character");
     const [search, setSearch] = useState("");
     const [selectedId, setSelectedId] = useState("");

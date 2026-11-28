@@ -13,14 +13,16 @@ export function accountStorageKey(baseKey: string) {
     return `${baseKey}:${encodeURIComponent(currentAccountId())}`;
 }
 
-async function waitForUserStoreHydration() {
-    if (useUserStore.persist.hasHydrated()) return;
+export async function waitForUserStoreHydration() {
+    // 测试或非浏览器环境没有 localStorage 时 zustand 不会挂 persist API，直接按当前内存状态处理。
+    const persist = useUserStore.persist;
+    if (!persist || persist.hasHydrated()) return;
     await new Promise<void>((resolve) => {
-        const unsubscribe = useUserStore.persist.onFinishHydration(() => {
+        const unsubscribe = persist.onFinishHydration(() => {
             unsubscribe();
             resolve();
         });
-        if (useUserStore.persist.hasHydrated()) {
+        if (persist.hasHydrated()) {
             unsubscribe();
             resolve();
         }

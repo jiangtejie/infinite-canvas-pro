@@ -3,6 +3,7 @@ package repository
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jiangtejie/infinite-canvas-pro/model"
@@ -23,6 +24,28 @@ func GetUserConfig(userID string) (model.UserConfig, bool, error) {
 		return model.UserConfig{}, false, nil
 	}
 	return config, err == nil, err
+}
+
+// GetUserStorageProvider 只读取存储配置列；媒体下载是热路径，不加载整行大字段。
+func GetUserStorageProvider(userID string) (string, bool, error) {
+	db, err := DB()
+	if err != nil {
+		return "", false, err
+	}
+	var row struct {
+		StorageProvider string
+	}
+	err = db.Model(&model.UserConfig{}).
+		Select("storage_provider").
+		Where("user_id = ?", strings.TrimSpace(userID)).
+		Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return row.StorageProvider, true, nil
 }
 
 func ensureUserConfigRow(tx *gorm.DB, userID string) error {

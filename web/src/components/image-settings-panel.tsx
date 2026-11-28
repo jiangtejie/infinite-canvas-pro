@@ -47,6 +47,8 @@ const aspectOptions = [
 export const imageSizeOptions = aspectOptions.map((item) => ({
     value: item.size || item.value,
     label: item.label,
+    width: item.width,
+    height: item.height,
 }));
 
 type ImageSettingsPanelProps = {

@@ -1,6 +1,7 @@
 import { readOtherAccountStates } from "@/lib/account-storage";
 import { waitForStoreHydration } from "@/lib/store-hydration";
-import { ASSET_STORE_KEY, CANVAS_STORE_KEY, COMIC_CAST_STORE_KEY, FILM_CAST_STORE_KEY } from "@/lib/storage-keys";
+import { ASSET_STORE_KEY, COMIC_CAST_STORE_KEY, FILM_CAST_STORE_KEY } from "@/lib/storage-keys";
+import { readOtherAccountCanvasProjects } from "@/app/(user)/canvas/utils/canvas-project-storage";
 
 type GenerationLog = {
     images?: Array<{ storageKey?: string } | null>;
@@ -58,7 +59,7 @@ export async function collectStorageReferences({ assets, skills, extra }: { asse
         extra,
         logKeys: await collectGenerationLogKeys(),
         otherAccounts: [
-            ...(await readOtherAccountStates(CANVAS_STORE_KEY)),
+            ...(await readOtherAccountCanvasProjects()),
             ...(await readOtherAccountStates(ASSET_STORE_KEY)),
             ...(await readOtherAccountStates(FILM_CAST_STORE_KEY)),
             ...(await readOtherAccountStates(COMIC_CAST_STORE_KEY)),

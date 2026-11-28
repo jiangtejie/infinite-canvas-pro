@@ -8,12 +8,21 @@ import (
 )
 
 func UserCanvasProjects(w http.ResponseWriter, r *http.Request) {
-	projects, err := service.CurrentUserCanvasProjects(r.Context())
+	projects, err := service.CurrentUserCanvasProjectSummaries(r.Context())
 	if err != nil {
 		FailError(w, err)
 		return
 	}
 	OK(w, projects)
+}
+
+func UserCanvasProject(w http.ResponseWriter, r *http.Request, id string) {
+	project, err := service.CurrentUserCanvasProject(r.Context(), id)
+	if err != nil {
+		FailError(w, err)
+		return
+	}
+	OK(w, project)
 }
 
 func SaveUserCanvasProject(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +43,8 @@ func SaveUserCanvasProject(w http.ResponseWriter, r *http.Request) {
 		FailError(w, err)
 		return
 	}
-	OK(w, project)
+	// 前端已经持有整份项目，回显只会让保存往返再传一遍大 JSON。
+	OK(w, map[string]string{"id": project.ID, "updatedAt": project.UpdatedAt})
 }
 
 func SyncUserCanvasProjects(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +56,7 @@ func SyncUserCanvasProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	projects, err := service.SyncCurrentUserCanvasProjects(
+	ids, err := service.SyncCurrentUserCanvasProjects(
 		r.Context(),
 		request.Projects,
 	)
@@ -54,5 +64,5 @@ func SyncUserCanvasProjects(w http.ResponseWriter, r *http.Request) {
 		FailError(w, err)
 		return
 	}
-	OK(w, projects)
+	OK(w, map[string][]string{"ids": ids})
 }

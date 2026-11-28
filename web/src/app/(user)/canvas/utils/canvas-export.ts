@@ -4,12 +4,21 @@ import { createZip } from "@/lib/zip";
 import { getMediaBlob } from "@/services/file-storage";
 import { getImageBlob } from "@/services/image-storage";
 import type { CanvasExportAsset, CanvasExportFile } from "../export-types";
-import type { CanvasProject } from "../stores/use-canvas-store";
+import { useCanvasStore, type CanvasProject } from "../stores/use-canvas-store";
 
 export async function exportCanvasProjects(projects: CanvasProject[], fileName = "矩灵画布") {
     const zipFiles: { name: string; data: BlobPart }[] = [];
-    const exportedProjects = await Promise.all(
+    // 列表里只有摘要的画布导出前先取完整数据，避免导出空节点。
+    const fullProjects = await Promise.all(
         projects.map(async (project) => {
+            if (project.loaded !== false) return project;
+            const loaded = await useCanvasStore.getState().loadProject(project.id);
+            if (!loaded || loaded.loaded === false) throw new Error(`画布「${project.title || project.id}」加载失败`);
+            return loaded;
+        }),
+    );
+    const exportedProjects = await Promise.all(
+        fullProjects.map(async (project) => {
             const files: CanvasExportAsset[] = [];
             await Promise.all(
                 collectStorageKeys(project).map(async (storageKey) => {

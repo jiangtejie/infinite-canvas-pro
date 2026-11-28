@@ -88,6 +88,52 @@ var (
 	storageCapacityMu   sync.Mutex
 )
 
+const userStorageProviderCacheTTL = 30 * time.Second
+
+type cachedUserStorageProvider struct {
+	value    string
+	found    bool
+	expireAt time.Time
+}
+
+// userStorageProviderCache 缓存用户存储配置列：媒体下载每个请求都要解析 provider，不能每个请求读整行大字段。
+var userStorageProviderCache = struct {
+	sync.Mutex
+	items map[string]cachedUserStorageProvider
+}{items: map[string]cachedUserStorageProvider{}}
+
+func userStorageProviderForOwner(userID string) (string, bool) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return "", false
+	}
+	nowTime := time.Now()
+	userStorageProviderCache.Lock()
+	item, ok := userStorageProviderCache.items[userID]
+	userStorageProviderCache.Unlock()
+	if ok && nowTime.Before(item.expireAt) {
+		return item.value, item.found
+	}
+	raw, found, err := repository.GetUserStorageProvider(userID)
+	if err != nil {
+		return "", false
+	}
+	userStorageProviderCache.Lock()
+	userStorageProviderCache.items[userID] = cachedUserStorageProvider{value: raw, found: found, expireAt: nowTime.Add(userStorageProviderCacheTTL)}
+	userStorageProviderCache.Unlock()
+	return raw, found
+}
+
+func invalidateUserStorageProviderCache(userID string) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return
+	}
+	userStorageProviderCache.Lock()
+	delete(userStorageProviderCache.items, userID)
+	userStorageProviderCache.Unlock()
+}
+
 // HasAdminStorageProvider 检查管理员是否配置了有效的对象存储。
 func HasAdminStorageProvider(storage model.PrivateStorageSetting) bool {
 	for _, provider := range storage.Providers {
@@ -120,9 +166,8 @@ func HasActiveCloudStorage(ctx context.Context) (bool, error) {
 	if storage.AllowUserProvider {
 		user, ok := UserFromContext(ctx)
 		if ok && user.ID != "" {
-			config, found, err := repository.GetUserConfig(user.ID)
-			if err == nil && found {
-				for _, provider := range userStorageProvidersForOwner(config.StorageProvider, user.ID) {
+			if raw, found := userStorageProviderForOwner(user.ID); found {
+				for _, provider := range userStorageProvidersForOwner(raw, user.ID) {
 					if provider.Enabled && storageProviderConfigured(provider) {
 						return true, nil
 					}
@@ -195,23 +240,46 @@ func SaveCurrentUserStorageProvider(ctx context.Context, incoming UserStoragePro
 	if _, err := repository.SaveUserConfig(config); err != nil {
 		return UserConfigPayload{}, err
 	}
+	invalidateUserStorageProviderCache(user.ID)
 	return CurrentUserConfig(ctx)
 }
+
+const maxStorageDedupeBytes int64 = 16 << 20
 
 // UploadStorageObject 上传对象到存储。
 func UploadStorageObject(ctx context.Context, filename string, contentType string, data []byte) (UploadedStorageObject, error) {
 	return UploadStorageObjectWithProvider(ctx, filename, contentType, data, nil)
 }
 
-// UploadStorageObjectWithProvider 上传对象到存储（可选用户自定义 Provider）。
+// UploadStorageObjectWithProvider 上传内存对象到存储（可选用户自定义 Provider）。
 func UploadStorageObjectWithProvider(ctx context.Context, filename string, contentType string, data []byte, providerInput *StorageObjectProviderInput) (UploadedStorageObject, error) {
-	settings, err := repository.GetSettings()
-	if err != nil {
-		return UploadedStorageObject{}, err
+	sum := sha256.Sum256(data)
+	return uploadStorageObject(ctx, filename, contentType, int64(len(data)), bytes.NewReader(data), providerInput, hex.EncodeToString(sum[:]))
+}
+
+// UploadStorageObjectStream 流式上传对象：小文件先缓冲以支持内容去重，大文件直接流到存储，避免整块读进内存。
+func UploadStorageObjectStream(ctx context.Context, filename string, contentType string, size int64, body io.Reader, providerInput *StorageObjectProviderInput) (UploadedStorageObject, error) {
+	if size <= 0 {
+		return UploadedStorageObject{}, errors.New("缺少文件大小")
 	}
-	storage := normalizePrivateStorageSetting(settings.Private.Storage)
+	if size <= maxStorageDedupeBytes {
+		data, err := io.ReadAll(io.LimitReader(body, size))
+		if err != nil {
+			return UploadedStorageObject{}, err
+		}
+		if int64(len(data)) != size {
+			return UploadedStorageObject{}, errors.New("上传内容不完整")
+		}
+		return UploadStorageObjectWithProvider(ctx, filename, contentType, data, providerInput)
+	}
+	return uploadStorageObject(ctx, filename, contentType, size, body, providerInput, "")
+}
+
+func uploadStorageObject(ctx context.Context, filename string, contentType string, size int64, body io.Reader, providerInput *StorageObjectProviderInput, knownSHA string) (UploadedStorageObject, error) {
+	storage := normalizePrivateStorageSetting(repository.GetPrivateStorageSetting())
 	usingUserProvider := providerInput != nil && storage.AllowUserProvider
 	var provider model.StorageProvider
+	var err error
 	if usingUserProvider {
 		provider = normalizeUserStorageProvider(*providerInput, ctx)
 		if !provider.Enabled || !storageProviderConfigured(provider) {
@@ -226,31 +294,36 @@ func UploadStorageObjectWithProvider(ctx context.Context, filename string, conte
 			return UploadedStorageObject{}, errors.New("服务端对象存储未启用")
 		}
 	}
-	objectID := uuid.NewString()
-	ext := path.Ext(filename)
-	if ext == "" {
-		ext = extensionForContentType(contentType)
-	}
-	if provider.Type == model.StorageProviderTypeWebDAV && ext == ".bin" && strings.HasPrefix(strings.ToLower(contentType), "video/mp4") {
-		ext = ".mp4"
-	}
 	userID := "anonymous"
 	if user, ok := UserFromContext(ctx); ok && user.ID != "" {
 		userID = user.ID
 	}
-	nowTime := time.Now()
-	objectKey := strings.Trim(strings.Trim(provider.PathPrefix, "/")+"/"+userID+"/"+nowTime.Format("2006/01/02")+"/"+objectID+ext, "/")
+	objectID := uuid.NewString()
+	objectKey := storageObjectKey(provider, userID, filename, contentType, objectID)
 	if err := validateStorageObjectKey(objectKey); err != nil {
 		return UploadedStorageObject{}, err
 	}
-	sum := sha256.Sum256(data)
-	if err := putStorageObject(provider, objectKey, contentType, data); err != nil {
+	if knownSHA != "" {
+		if existing, ok := dedupedStorageObject(provider, userID, knownSHA); ok {
+			return existing, nil
+		}
+	}
+	reader := body
+	hasher := sha256.New()
+	if knownSHA == "" {
+		reader = io.TeeReader(body, hasher)
+	}
+	if err := putStorageObject(provider, objectKey, contentType, reader, size); err != nil {
 		return UploadedStorageObject{}, err
+	}
+	sum := knownSHA
+	if sum == "" {
+		sum = hex.EncodeToString(hasher.Sum(nil))
 	}
 	publicURL := objectURL(provider, objectKey)
 	object := model.StorageObject{
 		ID: objectID, ProviderID: provider.ID, Bucket: provider.Bucket, ObjectKey: objectKey, PublicURL: publicURL,
-		MimeType: contentType, Bytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:]), CreatedBy: userID, CreatedAt: now(),
+		MimeType: contentType, Bytes: size, SHA256: sum, CreatedBy: userID, CreatedAt: now(),
 	}
 	if _, err := repository.SaveStorageObject(object); err != nil {
 		return UploadedStorageObject{}, err
@@ -259,7 +332,33 @@ func UploadStorageObjectWithProvider(ctx context.Context, filename string, conte
 	if publicURL != "" {
 		url = publicURL
 	}
-	return UploadedStorageObject{ID: objectID, URL: url, StorageKey: "server:" + objectID, Bytes: int64(len(data)), MimeType: contentType}, nil
+	return UploadedStorageObject{ID: objectID, URL: url, StorageKey: "server:" + objectID, Bytes: size, MimeType: contentType}, nil
+}
+
+func storageObjectKey(provider model.StorageProvider, userID string, filename string, contentType string, objectID string) string {
+	ext := path.Ext(filename)
+	if ext == "" {
+		ext = extensionForContentType(contentType)
+	}
+	if provider.Type == model.StorageProviderTypeWebDAV && ext == ".bin" && strings.HasPrefix(strings.ToLower(contentType), "video/mp4") {
+		ext = ".mp4"
+	}
+	return strings.Trim(strings.Trim(provider.PathPrefix, "/")+"/"+userID+"/"+time.Now().Format("2006/01/02")+"/"+objectID+ext, "/")
+}
+
+func dedupedStorageObject(provider model.StorageProvider, userID string, checksum string) (UploadedStorageObject, bool) {
+	if provider.ID == "" || checksum == "" || userID == "" || userID == "anonymous" {
+		return UploadedStorageObject{}, false
+	}
+	object, found, err := repository.FindStorageObjectByChecksum(provider.ID, userID, checksum)
+	if err != nil || !found {
+		return UploadedStorageObject{}, false
+	}
+	url := "/api/files/" + object.ID + "/content"
+	if object.PublicURL != "" {
+		url = object.PublicURL
+	}
+	return UploadedStorageObject{ID: object.ID, URL: url, StorageKey: "server:" + object.ID, Bytes: object.Bytes, MimeType: object.MimeType}, true
 }
 
 // RegisterDirectStorageObject 登记浏览器已直传至用户 WebDAV 的对象。
@@ -268,13 +367,9 @@ func RegisterDirectStorageObject(ctx context.Context, input DirectStorageObjectI
 	if !ok || user.ID == "" || user.Role == model.UserRoleGuest {
 		return UploadedStorageObject{}, errors.New("请先登录")
 	}
-	settings, err := repository.GetSettings()
-	if err != nil {
-		return UploadedStorageObject{}, err
-	}
-	storage := normalizePrivateStorageSetting(settings.Private.Storage)
-	if !storage.AllowUserProvider || input.Provider.Type != model.StorageProviderTypeWebDAV {
-		return UploadedStorageObject{}, errors.New("用户 WebDAV 未启用")
+	storage := normalizePrivateStorageSetting(repository.GetPrivateStorageSetting())
+	if !storage.AllowUserProvider || (input.Provider.Type != model.StorageProviderTypeWebDAV && input.Provider.Type != model.StorageProviderTypeS3) {
+		return UploadedStorageObject{}, errors.New("用户对象存储未启用")
 	}
 	provider := normalizeUserStorageProvider(input.Provider, ctx)
 	if !provider.Enabled || !storageProviderConfigured(provider) {
@@ -299,16 +394,72 @@ func RegisterDirectStorageObject(ctx context.Context, input DirectStorageObjectI
 		return UploadedStorageObject{}, errors.New("文件大小无效")
 	}
 	objectID := uuid.NewString()
+	publicURL := objectURL(provider, objectKey)
 	object := model.StorageObject{
-		ID: objectID, ProviderID: provider.ID, ObjectKey: objectKey, MimeType: contentType,
+		ID: objectID, ProviderID: provider.ID, Bucket: provider.Bucket, ObjectKey: objectKey, PublicURL: publicURL, MimeType: contentType,
 		Bytes: input.Bytes, Direct: true, CreatedBy: user.ID, CreatedAt: now(),
 	}
 	if _, err := repository.SaveStorageObject(object); err != nil {
 		return UploadedStorageObject{}, err
 	}
+	url := "/api/files/" + objectID + "/content"
+	if provider.Type == model.StorageProviderTypeWebDAV {
+		url += "?direct=1"
+	}
+	if publicURL != "" {
+		url = publicURL
+	}
 	return UploadedStorageObject{
-		ID: objectID, URL: "/api/files/" + objectID + "/content?direct=1", StorageKey: "server:" + objectID,
+		ID: objectID, URL: url, StorageKey: "server:" + objectID,
 		Bytes: input.Bytes, MimeType: contentType,
+	}, nil
+}
+
+const presignedUploadExpires = 15 * time.Minute
+
+// PresignedStorageUpload 浏览器直传对象存储所需的预签名信息。
+type PresignedStorageUpload struct {
+	URL       string            `json:"url"`
+	Method    string            `json:"method"`
+	Headers   map[string]string `json:"headers"`
+	ObjectKey string            `json:"objectKey"`
+	ExpiresIn int               `json:"expiresIn"`
+}
+
+// PresignUserStorageUpload 为登录用户签发 S3/R2 直传地址；直传成功后仍需调用直传登记接口建索引。
+func PresignUserStorageUpload(ctx context.Context, filename string, contentType string, size int64, providerInput StorageObjectProviderInput) (PresignedStorageUpload, error) {
+	user, ok := UserFromContext(ctx)
+	if !ok || user.ID == "" || user.Role == model.UserRoleGuest {
+		return PresignedStorageUpload{}, errors.New("请先登录")
+	}
+	storage := normalizePrivateStorageSetting(repository.GetPrivateStorageSetting())
+	if !storage.AllowUserProvider || providerInput.Type != model.StorageProviderTypeS3 {
+		return PresignedStorageUpload{}, errors.New("用户 S3 直传未启用")
+	}
+	provider := normalizeUserStorageProvider(providerInput, ctx)
+	if !provider.Enabled || !storageProviderConfigured(provider) {
+		return PresignedStorageUpload{}, errors.New("用户对象存储配置不完整")
+	}
+	if size < 0 {
+		return PresignedStorageUpload{}, errors.New("文件大小无效")
+	}
+	if strings.TrimSpace(provider.PublicBaseURL) == "" {
+		return PresignedStorageUpload{}, errors.New("请先配置对象存储公开访问域名")
+	}
+	if strings.TrimSpace(contentType) == "" {
+		contentType = "application/octet-stream"
+	}
+	objectKey := storageObjectKey(provider, user.ID, filename, contentType, uuid.NewString())
+	if err := validateStorageObjectKey(objectKey); err != nil {
+		return PresignedStorageUpload{}, err
+	}
+	uploadURL, err := presignS3URL(provider, objectKey, presignedUploadExpires)
+	if err != nil {
+		return PresignedStorageUpload{}, err
+	}
+	return PresignedStorageUpload{
+		URL: uploadURL, Method: http.MethodPut, Headers: map[string]string{"Content-Type": contentType},
+		ObjectKey: objectKey, ExpiresIn: int(presignedUploadExpires.Seconds()),
 	}, nil
 }
 
@@ -331,8 +482,8 @@ func DeleteStorageObject(ctx context.Context, id string, providerInput *StorageO
 	storage := normalizePrivateStorageSetting(settings.Private.Storage)
 	providers := storage.Providers
 	if object.CreatedBy != "" && object.CreatedBy != "anonymous" {
-		if config, found, loadErr := repository.GetUserConfig(object.CreatedBy); loadErr == nil && found {
-			providers = append(userStorageProvidersForOwner(config.StorageProvider, object.CreatedBy), providers...)
+		if raw, found := userStorageProviderForOwner(object.CreatedBy); found {
+			providers = append(userStorageProvidersForOwner(raw, object.CreatedBy), providers...)
 		}
 	}
 	if providerInput != nil && storage.AllowUserProvider {
@@ -499,8 +650,8 @@ func DownloadStorageObject(id string, rangeHeader string) (DownloadedStorageObje
 
 	providers := []model.StorageProvider{}
 	if object.CreatedBy != "" && object.CreatedBy != "anonymous" {
-		if config, found, loadErr := repository.GetUserConfig(object.CreatedBy); loadErr == nil && found {
-			providers = append(providers, userStorageProvidersForOwner(config.StorageProvider, object.CreatedBy)...)
+		if raw, found := userStorageProviderForOwner(object.CreatedBy); found {
+			providers = append(providers, userStorageProvidersForOwner(raw, object.CreatedBy)...)
 		}
 	}
 	providers = append(providers, normalizePrivateStorageSetting(repository.GetPrivateStorageSetting()).Providers...)
@@ -634,12 +785,12 @@ func storageProviderConfigured(provider model.StorageProvider) bool {
 	}
 }
 
-func putStorageObject(provider model.StorageProvider, objectKey string, contentType string, data []byte) error {
+func putStorageObject(provider model.StorageProvider, objectKey string, contentType string, body io.Reader, size int64) error {
 	switch provider.Type {
 	case model.StorageProviderTypeS3:
-		return putS3Object(provider, objectKey, contentType, data)
+		return putS3Object(provider, objectKey, contentType, body, size)
 	case model.StorageProviderTypeWebDAV:
-		return putWebDAVObject(provider, objectKey, data)
+		return putWebDAVObject(provider, objectKey, body, size)
 	default:
 		return errors.New("存储类型不支持")
 	}
@@ -668,8 +819,8 @@ func measureStorageProvider(provider model.StorageProvider) (int64, error) {
 }
 
 // putS3Object 上传对象到 S3 兼容存储。
-func putS3Object(provider model.StorageProvider, objectKey string, contentType string, data []byte) error {
-	request, err := newS3Request(http.MethodPut, provider, objectKey, bytes.NewReader(data), int64(len(data)))
+func putS3Object(provider model.StorageProvider, objectKey string, contentType string, body io.Reader, size int64) error {
+	request, err := newS3Request(http.MethodPut, provider, objectKey, body, size)
 	if err != nil {
 		return err
 	}
@@ -812,6 +963,37 @@ func signS3Request(request *http.Request, provider model.StorageProvider, object
 	stringToSign := "AWS4-HMAC-SHA256\n" + amzDate + "\n" + scope + "\n" + sha256Hex([]byte(canonicalRequest))
 	signature := hex.EncodeToString(hmacSHA256(signingKey(provider.SecretAccessKey, dateStamp, region), []byte(stringToSign)))
 	request.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential="+provider.AccessKeyID+"/"+scope+", SignedHeaders="+signedHeaders+", Signature="+signature)
+}
+
+// presignS3URL 生成查询参数签名的 PUT 地址；只签 host，载荷用 UNSIGNED-PAYLOAD。
+func presignS3URL(provider model.StorageProvider, objectKey string, expires time.Duration) (string, error) {
+	endpoint, err := url.Parse(strings.TrimRight(provider.Endpoint, "/"))
+	if err != nil || endpoint.Host == "" {
+		return "", errors.New("对象存储地址无效")
+	}
+	key := strings.TrimLeft(objectKey, "/")
+	endpoint.Path = strings.TrimRight(endpoint.Path, "/") + "/" + provider.Bucket + "/" + key
+	nowTime := time.Now().UTC()
+	amzDate := nowTime.Format("20060102T150405Z")
+	dateStamp := nowTime.Format("20060102")
+	region := provider.Region
+	if region == "" {
+		region = "auto"
+	}
+	scope := dateStamp + "/" + region + "/s3/aws4_request"
+	query := url.Values{}
+	query.Set("X-Amz-Algorithm", "AWS4-HMAC-SHA256")
+	query.Set("X-Amz-Credential", provider.AccessKeyID+"/"+scope)
+	query.Set("X-Amz-Date", amzDate)
+	query.Set("X-Amz-Expires", strconv.Itoa(int(expires.Seconds())))
+	query.Set("X-Amz-SignedHeaders", "host")
+	endpoint.RawQuery = query.Encode()
+	canonicalURI := "/" + provider.Bucket + "/" + strings.ReplaceAll(url.PathEscape(key), "%2F", "/")
+	canonicalRequest := http.MethodPut + "\n" + canonicalURI + "\n" + endpoint.RawQuery + "\n" + "host:" + endpoint.Host + "\n\n" + "host\nUNSIGNED-PAYLOAD"
+	stringToSign := "AWS4-HMAC-SHA256\n" + amzDate + "\n" + scope + "\n" + sha256Hex([]byte(canonicalRequest))
+	signature := hex.EncodeToString(hmacSHA256(signingKey(provider.SecretAccessKey, dateStamp, region), []byte(stringToSign)))
+	endpoint.RawQuery = endpoint.RawQuery + "&X-Amz-Signature=" + signature
+	return endpoint.String(), nil
 }
 
 func signingKey(secret string, dateStamp string, region string) []byte {

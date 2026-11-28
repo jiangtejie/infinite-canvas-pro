@@ -5,8 +5,8 @@ import { nanoid } from "nanoid";
 
 import { collectStorageReferenceKeys } from "@/lib/storage-reference-keys";
 import { deleteAnonymousStorageFile, uploadAnonymousStorageFile } from "@/services/anonymous-storage";
-import { autoSyncToCloud, canUseGlobalStorage, clearAutoSyncCache, getProxyUrl, loadUserStorageProvider, toProviderPayload, type UserWebDAVStorageProvider } from "@/services/image-storage";
-import { deleteServerObject, deleteWebDAVDirect, postServerFile, uploadWebDAVDirect } from "@/services/server-file";
+import { autoSyncToCloud, canUseGlobalStorage, clearAutoSyncCache, getProxyUrl, loadUserStorageProvider, toProviderPayload, type UserS3StorageProvider, type UserWebDAVStorageProvider } from "@/services/image-storage";
+import { deleteServerObject, deleteWebDAVDirect, postServerFile, uploadS3Direct, uploadWebDAVDirect } from "@/services/server-file";
 import { loadStorageConfig } from "@/services/storage-config";
 import { isStorageFallbackAllowed, StorageNotConfiguredError } from "@/services/storage-errors";
 import { useUserStore } from "@/stores/use-user-store";
@@ -82,6 +82,10 @@ async function uploadMediaBlobToServer(blob: Blob, filename: string, metadataUrl
         const directUpload = await uploadWebDAVMediaDirect(blob, filename, userProvider);
         if (directUpload) return directUpload;
     }
+    if (userProvider?.type === "s3" && token) {
+        const directUpload = await uploadS3DirectMedia(blob, filename, userProvider, metadataUrl);
+        if (directUpload) return directUpload;
+    }
     if (!token) {
         if (!userProvider) throw new Error("请先登录后再同步媒体");
         const uploaded = await uploadAnonymousStorageFile<UploadedFile>(blob, filename, toProviderPayload(userProvider));
@@ -95,6 +99,13 @@ async function uploadMediaBlobToServer(blob: Blob, filename: string, metadataUrl
 async function uploadWebDAVMediaDirect(blob: Blob, filename: string, provider: UserWebDAVStorageProvider): Promise<UploadedFile | null> {
     const uploaded = await uploadWebDAVDirect<UploadedFile>(provider, blob, filename);
     return uploaded ? cacheAnonymousMedia(uploaded, blob) : null;
+}
+
+async function uploadS3DirectMedia(blob: Blob, filename: string, provider: UserS3StorageProvider, metadataUrl?: string): Promise<UploadedFile | null> {
+    const uploaded = await uploadS3Direct<UploadedFile>(provider, blob, filename);
+    if (!uploaded) return null;
+    const meta = metadataUrl || uploaded.mimeType?.startsWith("video/") ? await readVideoMeta(metadataUrl || uploaded.url) : {};
+    return { ...uploaded, bytes: uploaded.bytes || blob.size, mimeType: uploaded.mimeType || blob.type || "application/octet-stream", ...meta };
 }
 
 async function cacheAnonymousMedia(uploaded: UploadedFile, blob: Blob) {

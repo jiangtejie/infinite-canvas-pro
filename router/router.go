@@ -120,6 +120,7 @@ func New() *gin.Engine {
 		handler.DeleteScriptProjectVersion(c.Writer, c.Request, c.Param("id"), c.Param("versionId"))
 	})
 	v1.POST("/files", gin.WrapF(handler.UploadFile))
+	v1.POST("/files/presign", gin.WrapF(handler.PresignUpload))
 	v1.POST("/files/direct", gin.WrapF(handler.RegisterDirectFile))
 	v1.DELETE("/files/:id", func(c *gin.Context) {
 		handler.DeleteFile(c.Writer, c.Request, c.Param("id"))
@@ -148,6 +149,9 @@ func New() *gin.Engine {
 	v1.DELETE("/comfy-bridges/:id", func(c *gin.Context) { handler.UserDeleteComfyBridge(c.Writer, c.Request, c.Param("id")) })
 	v1.POST("/user-config/storage", gin.WrapF(handler.SaveUserStorageProvider))
 	v1.GET("/canvas/projects", gin.WrapF(handler.UserCanvasProjects))
+	v1.GET("/canvas/projects/:id", func(c *gin.Context) {
+		handler.UserCanvasProject(c.Writer, c.Request, c.Param("id"))
+	})
 	v1.POST("/canvas/projects", gin.WrapF(handler.SaveUserCanvasProject))
 	v1.POST("/canvas/projects/sync", gin.WrapF(handler.SyncUserCanvasProjects))
 	v1.POST("/canvas/projects/delete", gin.WrapF(handler.DeleteUserCanvasProjects))

@@ -27,8 +27,13 @@ export default function ComicListPage() {
         const id = createComicProject();
         router.push(`/comic/studio/${id}`);
     };
-    const exportComic = (project: CanvasProject) => {
-        saveAs(new Blob([serializeComicCanvasProject(project)], { type: "application/json" }), `${project.title || "漫画项目"}.json`);
+    const exportComic = async (project: CanvasProject) => {
+        const full = project.loaded === false ? await useCanvasStore.getState().loadProject(project.id) : project;
+        if (!full || full.loaded === false) {
+            message.error("漫画项目加载失败，请重试");
+            return;
+        }
+        saveAs(new Blob([serializeComicCanvasProject(full)], { type: "application/json" }), `${full.title || "漫画项目"}.json`);
         message.success("漫画项目备份已导出");
     };
     const importComic = async (file: File) => {
