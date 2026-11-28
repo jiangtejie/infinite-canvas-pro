@@ -3,6 +3,20 @@ title: 待测试
 description: 当前版本已实现但仍需人工验证的变更项
 ---
 
+## 画布媒体节点三态视觉（空 / 生成中 / 失败）
+
+- 空图片节点（含全景图）与空视频节点改成毛玻璃底：无内容的媒体节点壳由实色改为 `color-mix` 半透明渐变 + `backdrop-filter: blur(14px) saturate(1.12)`；缩放低于 0.35 时自动关闭模糊，避免远景批量节点吃 GPU。
+- 空态内容抽成 `EmptyMediaContent`：四角取景角标（1.5px L 形，`node.muted` 55%）、图标背后的圆形柔光、68px 玻璃图标牌（渐变底 + 1px 描边 + 顶部内高光 + 微投影），图标 28px、描边宽 1.6，文案 12px / 字距 .14em / `node.text` 74%。
+- 玻璃表面：由 `node.panel` 88% → `canvas.background` 62% 的斜向渐变，配 `muted` 20% 内描边与 32% 顶部高光；早先的斜向高光带、虚线框与点阵已去掉（实测像网格噪声）。
+- 颜色全部取 `canvasThemes` 的 node / canvas token，深浅主题同一套；暗色下靠边缘光而不是填充色立起来。
+- 验证：`tsc --noEmit` 0 error、`eslint . --max-warnings=0` 0 warning、`bun test src/app/(user)/canvas` 582 pass。
+- 空音频节点并入同一套空态（`EmptyMediaContent` + Music2），不再是一行裸图标 + 实色底。
+- 生成中：原来的 `border-2` 圆环换成同一块玻璃牌（68px），外面套一圈 86px 的 conic 进度弧（1.4s，`motion-reduce` 下停止旋转）；百分比、计时胶囊与底部进度条保留，视频分支同样替换。
+- 失败：顶部补一块玻璃牌 + `colorError` 三角图标，标题、摘要、查看详情/重试按钮保持不变。
+- 三态共用 `GlassBadge`，底色、描边、内高光、投影只有一处定义。
+- 验证：用 ego-browser 打开逐像素复刻同一套 CSS 的本地 HTML，深/浅两套主题各截一张，确认取景角标、玻璃牌、进度弧与错误态在两种底色下都成立（进度弧迭代过两轮：第一版太粗太重，第二版太淡几乎看不到，最终 86px / 80%–85% 遮罩 / 0.8 透明度）；真机画布内未截图。
+- 未实测：真实画布里的观感（含 `theme.canvas.ambient` 光晕叠加）、生成中进度弧在真实任务下的动效观感、缩放与拖动时 backdrop-filter 的开销（未做 Profiler）。
+
 ## 画布性能收尾：拉伸直写与缩略图回收
 
 - 节点拉伸改为直写：拖边角时只改该节点自身的 `transform` / `width` / `height`（`canvas-live-drag` 新增 `applyLiveResize`），松手才 `onResize` 提交一次；中途出现其它重渲染也不会回弹（节点 render 会读实时宽高）。取消/失焦由 `handleResizeUp` 统一收尾。

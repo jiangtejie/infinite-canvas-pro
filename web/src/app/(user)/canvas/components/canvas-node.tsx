@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { Modal, theme as antdTheme } from "antd";
-import { ChevronRight, Image as ImageIcon, Maximize2, Music2, Pause, Play, Plus, RefreshCw, Star, Video } from "lucide-react";
+import { ChevronRight, Image as ImageIcon, Maximize2, Music2, Pause, Play, Plus, RefreshCw, Star, TriangleAlert, Video } from "lucide-react";
 
 import { canvasThemes } from "@/lib/canvas-theme";
 import { pickImageSource } from "@/lib/image-thumbnail";
@@ -208,6 +208,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     const [isEditingTitle, setIsEditingTitle] = useState(false);
     const [titleDraft, setTitleDraft] = useState(data.title || "");
     const isGroup = data.type === CanvasNodeType.Group;
+    const isEmptyMedia = !data.metadata?.content && (isCanvasImageNodeType(data.type) || data.type === CanvasNodeType.Video);
     const livePosition = liveDragPosition(data.id);
     const liveSize = liveNodeSize(data.id);
     const hasImageContent = isCanvasImageNodeType(data.type) && Boolean(data.metadata?.content);
@@ -498,7 +499,7 @@ export const CanvasNode = React.memo(function CanvasNode({
             <div
                 className={`relative h-full w-full overflow-visible border ${isGroup ? "rounded-xl" : "rounded-2xl border-2"}`}
                 style={{
-                    background: isGroup ? theme.node.panel : hasImageContent || hasVideoContent ? "transparent" : theme.node.fill,
+                    background: isGroup ? theme.node.panel : hasImageContent || hasVideoContent || isEmptyMedia ? "transparent" : theme.node.fill,
                     borderColor: isGroup ? isGroupDropTarget || isActive ? theme.canvas.selectionStroke : theme.node.stroke : hasImageContent ? imageBorderColor : isActive ? theme.canvas.selectionStroke : isRelated ? theme.node.muted : theme.node.stroke,
                     boxShadow: isGroupDropTarget ? `0 0 0 2px ${theme.canvas.selectionSoft}` : isGroup && isSelected ? `0 0 0 1px ${theme.canvas.selectionSoft}` : isActive ? `0 0 0 1px ${theme.canvas.selectionSoft}, 0 0 24px ${theme.canvas.selectionStroke}2b` : isRelated && !isBatchChild ? `0 0 0 1px ${theme.node.muted}55, ${theme.shadow.nodeRelated}` : hovered && !isGroup && !isBatchChild ? theme.shadow.nodeHover : undefined,
                     transform: hovered && !isGroup ? "translateY(-2px)" : undefined,
@@ -538,7 +539,15 @@ export const CanvasNode = React.memo(function CanvasNode({
                     className={`relative flex h-full w-full items-center justify-center rounded-[inherit] ${isBatchRoot ? "overflow-visible" : "overflow-hidden"}`}
                     style={
                         {
-                            background: isGroup ? "transparent" : hasImageContent || hasVideoContent ? "transparent" : theme.node.fill,
+                            // 空图片/视频节点：半透明玻璃 + 背景模糊，远景（缩得小）时省掉模糊。
+                            background: isGroup || hasImageContent || hasVideoContent
+                                ? "transparent"
+                                : isEmptyMedia
+                                    ? `linear-gradient(160deg, color-mix(in srgb, ${theme.node.panel} 88%, transparent), color-mix(in srgb, ${theme.canvas.background} 62%, transparent))`
+                                    : theme.node.fill,
+                            backdropFilter: isEmptyMedia && scale >= 0.35 ? "blur(16px) saturate(1.15)" : undefined,
+                            WebkitBackdropFilter: isEmptyMedia && scale >= 0.35 ? "blur(16px) saturate(1.15)" : undefined,
+                            boxShadow: isEmptyMedia ? `inset 0 0 0 1px color-mix(in srgb, ${theme.node.muted} 20%, transparent), inset 0 1px 0 color-mix(in srgb, ${theme.node.muted} 32%, transparent), inset 0 -56px 90px -66px ${theme.canvas.vignette}` : undefined,
                             "--batch-from-x": `${batchMotion?.x || 0}px`,
                             "--batch-from-y": `${batchMotion?.y || 0}px`,
                             "--batch-from-rotate": `${6 + (batchMotion?.index || 0) * 4}deg`,
@@ -698,7 +707,9 @@ function LoadingContent({ node, theme, now }: Pick<NodeContentRendererProps, "no
         return (
             <div className="flex h-full w-full flex-col justify-between overflow-hidden p-4" style={{ color: theme.node.text }}>
                 <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-                    <div className="size-10 animate-spin rounded-full border-2" style={{ borderColor: theme.node.stroke, borderTopColor: theme.node.activeStroke }} />
+                    <GlassBadge ring>
+                        <Video className="size-7" strokeWidth={1.6} />
+                    </GlassBadge>
                     <div className="text-sm font-semibold" style={{ color: theme.node.activeStroke }}>
                         {stopLabel || (progress > 0 ? `正在创作 ${progress}%` : "处理中")}
                     </div>
@@ -722,9 +733,11 @@ function LoadingContent({ node, theme, now }: Pick<NodeContentRendererProps, "no
     }
 
     return (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-3" style={{ color: theme.node.activeStroke }}>
-            <div className="size-10 animate-spin rounded-full border-2" style={{ borderColor: theme.node.stroke, borderTopColor: theme.node.activeStroke }} />
-            <span className="text-[10px] tracking-[0.2em]">{stopLabel || (progress > 0 ? `生成中 ${progress}%` : "处理中")}</span>
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3.5">
+            <GlassBadge ring>
+                <ImageIcon className="size-7" strokeWidth={1.6} />
+            </GlassBadge>
+            <span className="text-[10px] tracking-[0.2em]" style={{ color: `color-mix(in srgb, ${theme.node.text} 74%, transparent)` }}>{stopLabel || (progress > 0 ? `生成中 ${progress}%` : "处理中")}</span>
             <span className="rounded-full border px-2 py-1 text-xs tracking-normal" style={{ borderColor: theme.node.stroke, color: theme.node.text }}>
                 {formatDuration(elapsedMs)}
             </span>
@@ -746,6 +759,9 @@ function ErrorContent({ node, theme, onRetry }: Pick<NodeContentRendererProps, "
 
     return (
         <div className="flex w-full max-w-[260px] flex-col items-center gap-3 px-5 text-center">
+            <GlassBadge tone={token.colorError}>
+                <TriangleAlert className="size-7" strokeWidth={1.6} />
+            </GlassBadge>
             <div className="text-sm font-medium" style={{ color: token.colorError }}>生成失败</div>
             <div className="line-clamp-2 w-full break-all text-xs leading-5" style={{ color: theme.node.muted }}>
                 {summary.length > 80 ? `${summary.slice(0, 80)}…` : summary}
@@ -907,15 +923,71 @@ function PanoramaNodeContent(props: NodeContentRendererProps) {
     );
 }
 
-function EmptyImageContent({ node, theme, isBatchRoot, batchCount, batchExpanded, batchOpening, batchRecovering, onToggleBatch }: NodeContentRendererProps) {
-    const content = (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-3" style={{ color: theme.node.placeholder }}>
-            <div className="flex size-14 items-center justify-center rounded-2xl" style={{ background: theme.toolbar.activeBg }}>
-                <ImageIcon className="size-6 opacity-45" />
-            </div>
-            <span className="text-[10px] tracking-[0.18em] opacity-65">{node.type === CanvasNodeType.Panorama ? "空全景图节点" : "空图片节点"}</span>
+const EMPTY_MEDIA_TICKS: React.CSSProperties[] = [
+    { left: 0, top: 0, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderTopLeftRadius: 4 },
+    { right: 0, top: 0, borderTopWidth: 1.5, borderRightWidth: 1.5, borderTopRightRadius: 4 },
+    { left: 0, bottom: 0, borderBottomWidth: 1.5, borderLeftWidth: 1.5, borderBottomLeftRadius: 4 },
+    { right: 0, bottom: 0, borderBottomWidth: 1.5, borderRightWidth: 1.5, borderBottomRightRadius: 4 },
+];
+
+/** 空 / 生成中 / 失败三态共用的玻璃图标牌；`ring` 时外面套一圈旋转进度弧。 */
+function GlassBadge({ children, ring = false, tone }: { children: ReactNode; ring?: boolean; tone?: string }) {
+    const theme = canvasThemes[useThemeStore((state) => state.theme)];
+    return (
+        <span className="relative flex size-[68px] shrink-0 items-center justify-center">
+            {ring ? (
+                <span
+                    aria-hidden
+                    className="pointer-events-none absolute size-[86px] animate-spin rounded-full [animation-duration:1.4s] motion-reduce:animate-none"
+                    style={{
+                        background: `conic-gradient(from 90deg, transparent 0deg, ${theme.node.activeStroke} 150deg, transparent 220deg)`,
+                        maskImage: "radial-gradient(closest-side, transparent 80%, #000 85%)",
+                        WebkitMaskImage: "radial-gradient(closest-side, transparent 80%, #000 85%)",
+                        opacity: 0.8,
+                    }}
+                />
+            ) : null}
+            <span
+                className="relative flex size-full items-center justify-center rounded-[22px]"
+                style={{
+                    background: `linear-gradient(158deg, color-mix(in srgb, ${theme.node.panel} 98%, transparent), color-mix(in srgb, ${theme.canvas.background} 82%, transparent))`,
+                    border: `1px solid color-mix(in srgb, ${theme.node.muted} 26%, transparent)`,
+                    boxShadow: `inset 0 1px 0 color-mix(in srgb, ${theme.node.panel} 95%, transparent), 0 10px 24px -18px ${theme.canvas.vignette}`,
+                    color: tone ?? `color-mix(in srgb, ${theme.node.text} 80%, transparent)`,
+                }}
+            >
+                {children}
+            </span>
+        </span>
+    );
+}
+
+/** 空媒体节点：取景角标 + 玻璃图标牌，所有层都跟着节点圆角裁切。 */
+function EmptyMediaContent({ icon, label }: { icon: ReactNode; label: string }) {
+    const theme = canvasThemes[useThemeStore((state) => state.theme)];
+    const tickColor = `color-mix(in srgb, ${theme.node.muted} 55%, transparent)`;
+    return (
+        <div className="relative flex h-full w-full flex-col items-center justify-center gap-3.5 overflow-hidden rounded-[inherit]">
+            {/* 四角取景标 */}
+            <span aria-hidden className="pointer-events-none absolute inset-3.5">
+                {EMPTY_MEDIA_TICKS.map((corner, index) => (
+                    <span key={index} className="absolute size-3" style={{ ...corner, borderStyle: "solid", borderColor: tickColor }} />
+                ))}
+            </span>
+            {/* 图标背后的柔光 */}
+            <span
+                aria-hidden
+                className="pointer-events-none absolute left-1/2 top-1/2 size-52 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                style={{ background: `radial-gradient(circle, color-mix(in srgb, ${theme.node.panel} 60%, transparent) 0%, transparent 68%)` }}
+            />
+            <GlassBadge>{icon}</GlassBadge>
+            <span className="relative text-xs font-medium tracking-[0.14em]" style={{ color: `color-mix(in srgb, ${theme.node.text} 74%, transparent)` }}>{label}</span>
         </div>
     );
+}
+
+function EmptyImageContent({ node, isBatchRoot, batchCount, batchExpanded, batchOpening, batchRecovering, onToggleBatch }: NodeContentRendererProps) {
+    const content = <EmptyMediaContent icon={<ImageIcon className="size-7" strokeWidth={1.6} />} label={node.type === CanvasNodeType.Panorama ? "空全景图节点" : "空图片节点"} />;
     if (isBatchRoot)
         return (
             <BatchFrame batchCount={batchCount} batchExpanded={batchExpanded} batchOpening={batchOpening} batchRecovering={batchRecovering} onToggleBatch={onToggleBatch}>
@@ -942,13 +1014,7 @@ function VideoNodeContent({ node, scale, theme, isSelected, onViewImage, onResiz
         if (isSelected) videoRef.current?.focus({ preventScroll: true });
         else if (document.activeElement === videoRef.current) videoRef.current?.blur();
     }, [isSelected, node.metadata?.content]);
-    if (!node.metadata?.content)
-        return (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-3" style={{ color: theme.node.placeholder }}>
-                <Video className="size-7 opacity-35" />
-                <span className="text-sm">空视频节点</span>
-            </div>
-        );
+    if (!node.metadata?.content) return <EmptyMediaContent icon={<Video className="size-7" strokeWidth={1.6} />} label="空视频节点" />;
     // 远景不挂真实 <video>：解码器数量有限，屏幕上不足 96px 时只保留占位。
     if (!isSelected && Math.max(node.width, node.height) * scale < 96)
         return (
@@ -999,13 +1065,7 @@ function VideoNodeContent({ node, scale, theme, isSelected, onViewImage, onResiz
 }
 
 function AudioNodeContent({ node, theme }: NodeContentRendererProps) {
-    if (!node.metadata?.content)
-        return (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2" style={{ color: theme.node.placeholder }}>
-                <Music2 className="size-7 opacity-35" />
-                <span className="text-sm">空音频节点</span>
-            </div>
-        );
+    if (!node.metadata?.content) return <EmptyMediaContent icon={<Music2 className="size-7" strokeWidth={1.6} />} label="空音频节点" />;
     return (
         <div className="thin-scrollbar flex h-full w-full flex-col overflow-y-auto px-4" onWheel={stopCanvasZoomWheel} style={{ background: theme.node.fill, color: theme.node.text }}>
             <div className="m-auto flex w-full flex-col gap-3">
