@@ -17,7 +17,7 @@ import { isCanvasImageNodeType } from "../../utils/canvas-panorama";
 import { buildGenerationConfig } from "../lib/canvas-generation-config";
 import { NODE_STATUS_LOADING } from "../lib/canvas-node-constants";
 import { canvasVideoTaskFromMetadata, canvasVideoTaskId } from "../lib/canvas-task-helpers";
-import { applyCanvasAudioTaskUpdate, applyCanvasImageTaskConnections, applyCanvasImageTaskUpdate, applyCanvasVideoTaskUpdate } from "../lib/canvas-task-updates";
+import { applyCanvasAudioTaskUpdate, applyCanvasImageTaskConnections, applyCanvasImageTaskUpdate, applyCanvasVideoTaskPollError, applyCanvasVideoTaskUpdate } from "../lib/canvas-task-updates";
 import { applyFilmShotImageTaskUpdate, selectFilmShotImageTaskTargets } from "../lib/film-shot-task-updates";
 import { applyFilmAssetImageTaskUpdate, selectFilmAssetImageTaskTargets } from "../lib/film-asset-task-updates";
 import { filmContextAsset } from "../lib/film-node-patch";
@@ -66,7 +66,10 @@ export function useCanvasTaskPolling({ projectLoaded, nodesRef, effectiveConfig,
                         if (!isNodeTaskActive(node.id, node.metadata?.clientTaskId)) return;
                         setNodes((prev) => applyCanvasVideoTaskUpdate(prev, node.id, task, generationConfig, node.metadata?.startedAt || Date.now(), { width: node.width, height: node.height }, node.metadata?.clientTaskId));
                     })
-                    .catch(() => undefined)
+                    .catch((error) => {
+                        if (controller.signal.aborted || !isNodeTaskActive(node.id, node.metadata?.clientTaskId)) return;
+                        setNodes((prev) => applyCanvasVideoTaskPollError(prev, node.id, taskId, error, generationConfig, node.metadata?.startedAt || Date.now(), { width: node.width, height: node.height }, node.metadata?.clientTaskId));
+                    })
                     .finally(() => {
                         pollingVideoNodeIdsRef.current.delete(node.id);
                     });

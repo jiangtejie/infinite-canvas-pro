@@ -21,6 +21,8 @@ import { isCompletedVideoStatus, isFailedVideoStatus, normalizeVideoResponse, un
 import { VIDEO_POLL_INTERVAL_MS, VideoRequestError } from "./types";
 import type { ApiVideoEnvelope, ApiVideoResponse, CreatedVideoGenerationTask, VideoGenerationResult, VideoProgressHandler, VideoReferenceInput, VideoResponse, VideoTaskCreateOptions } from "./types";
 
+export const VIDEO_POLL_TIMEOUT_MS = 5 * 60_000;
+
 
 export async function requestVideoGeneration(config: AiConfig, prompt: string, references: ReferenceImage[] | VideoReferenceInput = [], videoReferencesOrProgress?: ReferenceVideo[] | ((progress: number) => void), audioReferences: ReferenceAudio[] = []) {
     const legacyVideoReferences = Array.isArray(videoReferencesOrProgress) ? videoReferencesOrProgress : undefined;
@@ -202,7 +204,7 @@ export async function pollCreatedVideoGenerationTask(config: AiConfig, task: Vid
     let currentTask = task;
     const pollOnce = task.translationSnapshot ? async () => { currentTask = await pollLocalTranslatedVideo(requestConfig,currentTask,signal); return currentTask; } : task.parameter_translation && isCompletedVideoStatus(task.status) ? async () => task : directProvider && directPoll
         ? () => directPoll(requestConfig, directProvider, pollId, signal)
-        : async () => unwrapVideoResponseForConfig(requestConfig, model, (await axios.get<ApiVideoResponse>(aiVideoPollUrl(requestConfig, model, pollId), { headers: aiHeaders(requestConfig), params: usesAccountProxy(requestConfig) ? { model } : undefined, signal })).data);
+        : async () => unwrapVideoResponseForConfig(requestConfig, model, (await axios.get<ApiVideoResponse>(aiVideoPollUrl(requestConfig, model, pollId), { headers: aiHeaders(requestConfig), params: usesAccountProxy(requestConfig) ? { model } : undefined, signal, timeout: VIDEO_POLL_TIMEOUT_MS })).data);
     let completed: VideoResponse | null = null;
     try {
         signal?.throwIfAborted();
@@ -243,7 +245,7 @@ export async function pollVideoGenerationTaskStatus(config: AiConfig, task: Vide
     const directProvider = !usesAccountProxy(requestConfig) && !isTeamoVideoConfig(requestConfig) ? directAIProviderForConfig(requestConfig) : null;
     const result: VideoResponse = directProvider && !task.parameter_translation
         ? await (await import("@/services/api/direct-ai")).pollDirectVideoTask(requestConfig, directProvider, pollId, signal)
-        : unwrapVideoResponseForConfig(requestConfig, model, (await axios.get<ApiVideoResponse>(aiVideoPollUrl(requestConfig, model, pollId), { headers: aiHeaders(requestConfig), params: usesAccountProxy(requestConfig) ? { model } : undefined, signal })).data);
+        : unwrapVideoResponseForConfig(requestConfig, model, (await axios.get<ApiVideoResponse>(aiVideoPollUrl(requestConfig, model, pollId), { headers: aiHeaders(requestConfig), params: usesAccountProxy(requestConfig) ? { model } : undefined, signal, timeout: VIDEO_POLL_TIMEOUT_MS })).data);
     return syncGeneratedVideo(result.parameter_translation ? result : await cacheProtectedGeminiVideo(requestConfig, model, await cacheProtectedVideo(requestConfig, model, result)), requestConfig, true);
 }
 

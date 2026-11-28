@@ -4,10 +4,13 @@ import { uploadMediaFile, uploadRemoteMediaToServer } from "@/services/file-stor
 import { autoSyncToCloud } from "@/services/image-storage";
 import { channelIdForActiveModel, localChannelForActiveModel, type AiConfig } from "@/stores/use-config-store";
 import { aiApiUrl, aiHeaders, usesAccountProxy } from "../ai-request";
+import { withRequestTimeout } from "@/services/request-timeout";
 
 import { isCompletedVideoStatus, isFailedVideoStatus } from "./response";
 import { VideoRequestError } from "./types";
 import type { VideoResponse } from "./types";
+
+export const VIDEO_CONTENT_TIMEOUT_MS = 5 * 60_000;
 
 
 function videoSyncKey(config: AiConfig, task: VideoResponse) {
@@ -38,7 +41,7 @@ export async function cacheProtectedVideo(config: AiConfig, model: string, task:
     const needsContentURL = /\/videos\/[^/?]+\/content(?:[?#]|$)/.test(contentRequest ? new URL(url).pathname : url);
     if (!isCompletedVideoStatus(task.status) || task.storageKey || (!needsTaskContent && !needsContentURL)) return task;
     const taskId = task.task_id || task.id || task.video_id || "";
-    const response = contentResponse ?? await fetch(contentRequest ? url : `${aiApiUrl(requestConfig, `/videos/${encodeURIComponent(taskId)}/content`)}?model=${encodeURIComponent(model)}`, contentRequest || { headers: aiHeaders(requestConfig) });
+    const response: Response = contentResponse ?? await withRequestTimeout(VIDEO_CONTENT_TIMEOUT_MS, contentRequest?.signal ?? undefined, (signal) => fetch(contentRequest ? url : `${aiApiUrl(requestConfig, `/videos/${encodeURIComponent(taskId)}/content`)}?model=${encodeURIComponent(model)}`, { ...(contentRequest || { headers: aiHeaders(requestConfig) }), signal }));
     if (!response.ok) throw new VideoRequestError(`视频内容下载失败：${response.status}`, task);
     const blob = await response.blob();
     const translatedContent = task.parameter_translation && !url;

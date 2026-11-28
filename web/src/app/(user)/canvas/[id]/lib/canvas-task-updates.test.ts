@@ -8,7 +8,7 @@ import type { AiConfig } from "@/stores/use-config-store";
 
 import { CanvasNodeType, type CanvasConnection, type CanvasNodeData } from "../../types";
 import { canvasImageTaskRetryBlockReason } from "./canvas-task-helpers";
-import { applyCanvasAudioTaskUpdate, applyCanvasImageTaskConnections, applyCanvasImageTaskUpdate, applyCanvasVideoTaskUpdate, fitCanvasMediaNode, prepareCanvasImageTaskMetadata, resetInterruptedGeneration } from "./canvas-task-updates";
+import { applyCanvasAudioTaskUpdate, applyCanvasImageTaskConnections, applyCanvasImageTaskUpdate, applyCanvasVideoTaskPollError, applyCanvasVideoTaskUpdate, fitCanvasMediaNode, prepareCanvasImageTaskMetadata, resetInterruptedGeneration } from "./canvas-task-updates";
 
 const config = {
     model: "test-model",
@@ -61,6 +61,29 @@ test("completed video without a URL is reported as an error", () => {
     const next = applyCanvasVideoTaskUpdate([node()], "n1", videoTask({ status: "completed", video_url: "" }), config, 1_000, { width: 300, height: 200 });
     assert.equal(next[0].metadata?.status, "error");
     assert.equal(next[0].metadata?.errorDetails, "视频生成完成但没有返回视频地址");
+});
+
+test("video polling errors are written to the node", () => {
+    const current = node({ metadata: { status: "loading", clientTaskId: "client-1", videoTaskId: "task-1" } });
+    const next = applyCanvasVideoTaskPollError([current], "n1", "task-1", new Error("请求超时"), config, 1_000, { width: 300, height: 200 }, "client-1");
+    assert.equal(next[0].metadata?.status, "error");
+    assert.equal(next[0].metadata?.errorDetails, "请求超时");
+    assert.equal(next[0].metadata?.videoTaskId, "task-1");
+});
+
+test("video polling timeouts use an explicit message", () => {
+    const current = node({ metadata: { status: "loading", clientTaskId: "client-1", videoTaskId: "task-1" } });
+    const error = new Error("请求超时");
+    error.name = "TimeoutError";
+    const next = applyCanvasVideoTaskPollError([current], "n1", "task-1", error, config, 1_000, { width: 300, height: 200 }, "client-1");
+    assert.equal(next[0].metadata?.errorDetails, "视频状态更新超时");
+});
+
+test("aborted video polling does not fail the node", () => {
+    const nodes = [node({ metadata: { status: "loading", clientTaskId: "client-1", videoTaskId: "task-1" } })];
+    const error = new Error("stopped");
+    error.name = "AbortError";
+    assert.equal(applyCanvasVideoTaskPollError(nodes, "n1", "task-1", error, config, 1_000, { width: 300, height: 200 }, "client-1"), nodes);
 });
 
 test("audio task completion fills the audio metadata", () => {

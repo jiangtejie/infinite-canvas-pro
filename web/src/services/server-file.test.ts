@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { deleteServerObject, postServerFile } from "./server-file";
+import { deleteServerObject, postServerFile, SERVER_FILE_UPLOAD_TIMEOUT_MS } from "./server-file";
 
 function mockFetch(handler: (url: string, init: RequestInit | undefined) => Response) {
     const original = globalThis.fetch;
@@ -35,6 +35,31 @@ test("postServerFile 失败时优先使用服务端消息", async () => {
         await assert.rejects(() => postServerFile(new Blob(["x"]), "a.png", null, "token-1", "上传失败"), /存储空间已满/);
     } finally {
         mocked.restore();
+    }
+});
+
+test("postServerFile 超时终止挂起的上传", async () => {
+    const originalFetch = globalThis.fetch;
+    const originalSetTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = ((callback: (...args: unknown[]) => void, delay?: number, ...args: unknown[]) => (
+        originalSetTimeout(callback, delay === SERVER_FILE_UPLOAD_TIMEOUT_MS ? 10 : delay, ...args)
+    )) as typeof setTimeout;
+    globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        if (!signal) {
+            reject(new Error("missing abort signal"));
+            return;
+        }
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    })) as typeof fetch;
+    try {
+        await assert.rejects(
+            () => postServerFile(new Blob(["x"]), "a.mp4", null, "token-1", "上传失败"),
+            (error: unknown) => error instanceof Error && error.name === "TimeoutError",
+        );
+    } finally {
+        globalThis.fetch = originalFetch;
+        globalThis.setTimeout = originalSetTimeout;
     }
 });
 

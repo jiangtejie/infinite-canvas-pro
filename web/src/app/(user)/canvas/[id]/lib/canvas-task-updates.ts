@@ -1,4 +1,5 @@
 import { isKIESeedreamLayerDecompositionModel } from "@/lib/kie-models";
+import { errorMessage } from "@/lib/utils";
 import type { CanvasAudioTask } from "@/services/api/audio";
 import type { CanvasImageTask } from "@/services/api/image";
 import type { VideoResponse } from "@/services/api/video";
@@ -79,6 +80,12 @@ export function applyCanvasVideoTaskUpdate(nodes: CanvasNodeData[], nodeId: stri
             },
         };
     });
+}
+
+export function applyCanvasVideoTaskPollError(nodes: CanvasNodeData[], nodeId: string, taskId: string, error: unknown, config: AiConfig, startedAt: number, fallbackSize: { width: number; height: number }, clientTaskId?: string) {
+    if (error instanceof Error && error.name === "AbortError") return nodes;
+    const timedOut = error instanceof Error && (error.name === "TimeoutError" || (error as Error & { code?: string }).code === "ECONNABORTED");
+    return applyCanvasVideoTaskUpdate(nodes, nodeId, { id: taskId, task_id: taskId, status: "failed", error: { message: timedOut ? "视频状态更新超时" : errorMessage(error, "视频状态更新失败") } }, config, startedAt, fallbackSize, clientTaskId);
 }
 
 export function applyCanvasAudioTaskUpdate(nodes: CanvasNodeData[], nodeId: string, task: CanvasAudioTask, startedAt: number, clientTaskId?: string) {
