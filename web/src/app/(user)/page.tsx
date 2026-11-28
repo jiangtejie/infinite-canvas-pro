@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, Clapperboard, ExternalLink, ImageIcon, Maximize2, PenLine } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ExternalLink, Maximize2 } from "lucide-react";
 import Link from "next/link";
 import { type CSSProperties, type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App, Button, Image, Tag } from "antd";
@@ -10,8 +10,6 @@ import { useRouter } from "next/navigation";
 import { navigationTools } from "@/constant/navigation-tools";
 import { EmptyState, ErrorState } from "@/components/ui/state-panel";
 import { fetchPrompts, type Prompt } from "@/services/api/prompts";
-import { TypewriterText } from "@/components/ui/typewriter-text";
-import { PunkAura } from "@/components/ui/punk-aura";
 import { cn, errorMessage } from "@/lib/utils";
 import { uploadAssetMediaFile } from "@/services/file-storage";
 import { uploadImage } from "@/services/image-storage";
@@ -32,8 +30,6 @@ import {
 } from "./canvas/types";
 
 
-const HOME_HERO_TITLES = ["从一个想法开始创作", "从一张参考图开始创作", "从一段视频开始创作", "从一句提示词开始创作"];
-
 const HOME_BANNERS: HomeBanner[] = [
     { imageUrl: "/banners/88-anim-480.webp", imageSrcSet: "/banners/88-anim-480.webp 480w", videoUrl: "", linkUrl: "https://88api.ai/sign-up?aff=25ty", alt: "88API 创作服务" },
     { imageUrl: "/banners/metaso-anim-480.webp", imageSrcSet: "/banners/metaso-anim-480.webp 480w", videoUrl: "", linkUrl: "https://metaso.cn/minimax-h3/?s=tt", alt: "秘塔搜索创作服务" },
@@ -44,9 +40,9 @@ const HOME_BANNERS: HomeBanner[] = [
 ];
 
 const HOME_STARTERS = [
-    { label: "设计一张封面", icon: ImageIcon, prompt: "帮我设计一张自媒体封面，先和我确认主题、标题与视觉风格，再整理画面方案。" },
-    { label: "策划视频分镜", icon: Clapperboard, prompt: "帮我策划一条 30 秒短视频，先确认主题和受众，再整理脚本、镜头与画面提示词。" },
-    { label: "梳理创作灵感", icon: PenLine, prompt: "帮我梳理一个内容选题，先询问我的创作方向，再给出三个不同角度的创意方案。" },
+    { label: "设计一张封面", prompt: "帮我设计一张自媒体封面，先和我确认主题、标题与视觉风格，再整理画面方案。" },
+    { label: "策划视频分镜", prompt: "帮我策划一条 30 秒短视频，先确认主题和受众，再整理脚本、镜头与画面提示词。" },
+    { label: "梳理创作灵感", prompt: "帮我梳理一个内容选题，先询问我的创作方向，再给出三个不同角度的创意方案。" },
 ];
 
 const HOME_TOOL_COPY: Record<string, string> = {
@@ -189,31 +185,23 @@ export default function IndexPage() {
         <main className="relative h-full overflow-x-hidden overflow-y-auto bg-transparent text-foreground">
             <link rel="preload" as="image" href="/banners/88-anim-480.webp" imageSrcSet="/banners/88-anim-480.webp 480w" imageSizes="(max-width: 639px) calc(100vw - 2rem), 460px" fetchPriority="high" />
             <div className="page-shell relative">
-                <section className="relative isolate flex flex-col items-center pb-8 pt-12 sm:pt-16 lg:pt-20" aria-labelledby="home-title">
-                    <div aria-hidden className="neon-bloom-a left-[2%] top-24 h-[260px] w-[38%] max-w-[480px] opacity-70" />
-                    <div aria-hidden className="neon-bloom-b right-[2%] top-16 h-[240px] w-[34%] max-w-[440px] opacity-60" />
-                    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[600px] overflow-hidden">
-                        <PunkAura className="punk-aura" />
-                    </div>
-                    <span aria-hidden className="absolute left-0 top-28 hidden font-mono text-[10px] tracking-[0.3em] text-muted-foreground/35 [writing-mode:vertical-rl] lg:block">INIT / SIGNAL 001</span>
-                    <span aria-hidden className="absolute right-0 top-32 hidden font-mono text-[10px] tracking-[0.3em] text-muted-foreground/35 [writing-mode:vertical-rl] lg:block">ACID / LIVE 24</span>
+                <section className="relative flex flex-col items-center pb-8 pt-12 sm:pt-16 lg:pt-20" aria-labelledby="home-title">
                     <div className="relative flex max-w-3xl flex-col items-center text-center">
-                        <span className="eyebrow inline-flex items-center gap-2"><span className="punk-signal" aria-hidden />AI 创作工作台</span>
-                        <h1 id="home-title" aria-label="从一个想法开始创作" className="neon-title mt-5 text-[clamp(2rem,4.4vw,3.35rem)] font-semibold leading-[1.1] tracking-[-0.035em] text-foreground">
-                            <TypewriterText text={HOME_HERO_TITLES} />
+                        <span className="eyebrow">AI 创作</span>
+                        <h1 id="home-title" className="mt-5 text-4xl font-semibold leading-[1.1] text-foreground sm:text-5xl">
+                            从一个想法开始创作
                         </h1>
                         <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-muted-foreground sm:text-[15px]">描述目标、添加参考，让灵感在无限画布上成形。</p>
                     </div>
                     <div className="relative mt-9 w-full max-w-[860px]">
-                        <div aria-hidden className="neon-glow" />
-                        <div ref={composerRef} className="neon-ring neon-panel relative rounded-3xl bg-muted/25 px-1 pb-1 pt-3 transition-colors focus-within:bg-muted/40 motion-reduce:transition-none dark:bg-card/55">
-                            <span aria-hidden className="neon-laser" />
+                        <div ref={composerRef} className="relative">
                             <CanvasAssistantComposer
                                 prompt={prompt}
                                 isRunning={false}
                                 references={pendingAssets.map((asset) => asset.reference)}
                                 selectedSkills={selectedSkills}
                                 agentConfig={agentConfig}
+                                homeMode
                                 onAgentConfigChange={(patch) => setAgentConfig((current) => ({ ...current, ...patch }))}
                                 onPromptChange={setPrompt}
                                 onReferenceIdsChange={(ids) => setPendingAssets((current) => current.filter((asset) => ids.includes(asset.nodeId)))}
@@ -226,25 +214,22 @@ export default function IndexPage() {
                             />
                         </div>
                     </div>
-                    <div className="mt-5 flex w-full max-w-[860px] flex-wrap items-center justify-center gap-2" role="group" aria-label="创作示例，点击填入输入框">
-                        {HOME_STARTERS.map(({ label, icon: Icon, prompt: starterPrompt }, index) => (
-                            <button
-                                key={label}
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => applyStarter(starterPrompt)}
-                                className="enter-up group inline-flex min-h-10 items-center gap-2 rounded-[6px] border border-border bg-card/50 px-3 text-xs text-muted-foreground transition-[border-color,color,transform,background-color] hover:-translate-y-0.5 hover:border-acid/45 hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-4 sm:text-[13px] disabled:cursor-not-allowed disabled:opacity-50"
-                                style={{ "--enter-index": index + 2 } as CSSProperties}
-                            >
-                                <span className="grid size-5 shrink-0 place-items-center rounded-[3px] bg-acid/12 text-acid transition-colors group-hover:bg-acid/20" aria-hidden="true">
-                                    <Icon className="size-3" />
-                                </span>
-                                {label}
-                                <span aria-hidden className="font-mono text-[9px] tabular-nums text-muted-foreground/35">0{index + 1}</span>
-                            </button>
+                    <div className="mt-4 flex w-full max-w-[860px] flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground" role="group" aria-label="创作示例，点击填入输入框">
+                        <span className="text-muted-foreground/65">试试</span>
+                        {HOME_STARTERS.map(({ label, prompt: starterPrompt }, index) => (
+                            <span key={label} className="inline-flex items-center">
+                                <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() => applyStarter(starterPrompt)}
+                                    className="rounded-sm px-1 py-0.5 text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-acid focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {label}
+                                </button>
+                                {index < HOME_STARTERS.length - 1 ? <span aria-hidden className="text-border">·</span> : null}
+                            </span>
                         ))}
                     </div>
-                    <p className="mt-6 font-mono text-[10px] tracking-[0.18em] text-muted-foreground/80">发送后进入画布继续创作 · 支持 @ 引用素材</p>
                     {hydrated && recentProjects.length ? (
                         <div className="mt-5 flex w-full max-w-[860px] min-w-0 items-center gap-2 sm:gap-3" role="group" aria-label="继续最近画布">
                             <span className="shrink-0 text-xs text-muted-foreground">继续创作</span>

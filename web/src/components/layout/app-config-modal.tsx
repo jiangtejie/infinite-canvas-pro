@@ -1,9 +1,10 @@
 "use client";
 
-import { App, Button, Form, Input, Modal, Radio, Segmented, Select, Switch } from "antd";
+import { App, Button, Form, Input, Modal, Segmented, Select, Switch } from "antd";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FileImage, Terminal, Volume2, Waves } from "lucide-react";
 
 import { ChannelModelSelectorModal } from "@/components/channel-model-selector-modal";
 import { CreditSymbol } from "@/constant/credits";
@@ -60,6 +61,7 @@ const CONFIG_SECTIONS = [
 
 export function AppConfigModal() {
     const { message } = App.useApp();
+    const [activeSection, setActiveSection] = useState(CONFIG_SECTIONS[0].id);
     const [loadingModels, setLoadingModels] = useState(false);
     const [savingConfig, setSavingConfig] = useState(false);
     const [modelSelectChannelId, setModelSelectChannelId] = useState("");
@@ -437,13 +439,18 @@ export function AppConfigModal() {
         }
     };
 
+    const scrollToSection = (id: string) => {
+        setActiveSection(id);
+        document.getElementById("config-section-" + id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
     return (
         <>
             <Modal
             title={
                 <div>
-                    <div className="text-lg font-semibold">配置与用户偏好</div>
-                    <div className="mt-1 text-xs font-normal text-muted-foreground">模型、渠道和画布默认行为</div>
+                    <div className="text-lg font-semibold tracking-tight">设置</div>
+                    <div className="mt-0.5 text-xs font-normal text-muted-foreground">模型、生成默认与高级选项</div>
                 </div>
             }
             open={isConfigOpen}
@@ -453,57 +460,85 @@ export function AppConfigModal() {
                 setConfigDialogOpen(false);
                 clearPromptContinue();
             }}
-            styles={{ body: { maxHeight: "72vh", overflowY: "auto", paddingRight: 18 } }}
+            styles={{
+                header: { borderBottom: "1px solid var(--ant-color-border-secondary)", paddingBottom: 14 },
+                body: { maxHeight: "72vh", overflowY: "auto", paddingRight: 18 },
+                footer: { borderTop: "1px solid var(--ant-color-border-secondary)" },
+            }}
             footer={
                 <Button type="primary" loading={savingConfig} onClick={() => void finishConfig()}>
-                    完成
+                    保存
                 </Button>
             }
         >
             <div className="pt-1">
                 <Form layout="vertical" requiredMark={false}>
                     {shouldPromptContinue ? (
-                        <div className="mb-4 rounded-lg border border-acid/40 bg-acid/[0.06] px-3 py-2.5">
-                            <div className="text-sm font-medium text-foreground">还差一步就能开始生成</div>
-                            <div className="mt-1 text-xs leading-5 text-muted-foreground">在「渠道与模型」填写 Base URL 与 API Key，点「拉取全部渠道」，再点右下角「完成」。保存后会自动继续刚才的请求。</div>
+                        <div className="mb-4 border-l-2 border-acid/45 pl-3">
+                            <div className="text-sm font-medium">还差一步即可生成</div>
+                            <div className="mt-0.5 text-xs leading-5 text-muted-foreground">在「渠道与模型」填写 Base URL 与 API Key；保存后自动继续。</div>
                         </div>
                     ) : null}
                     {!isLoggedIn ? (
-                        <div className="mb-4 rounded-lg border border-border bg-muted/25 px-3 py-2.5">
+                        <div className="mb-4 border-l-2 border-border pl-3">
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full border border-border/70 bg-background/60 px-2 py-0.5 font-mono text-[10px] tracking-wide text-muted-foreground">游客模式</span>
-                                <span className="text-xs font-medium text-foreground">本地直连 · 不消耗算力点</span>
-                                <Button size="small" className="ml-auto" href={loginHref}>登录 / 注册</Button>
+                                <span className="font-mono text-[10px] tracking-[0.12em] text-muted-foreground">游客模式</span>
+                                <span className="text-xs font-medium">本地直连 · 不消耗算力点</span>
+                                <Button size="small" type="text" className="ml-auto !h-7 !px-2" href={loginHref}>登录</Button>
                             </div>
-                            <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">配置与项目保存在本机浏览器；登录后可切换云端渠道（按算力点计费）、云同步项目与素材。</p>
+                            <p className="mt-1 text-[11px] leading-5 text-muted-foreground">配置保存在本机；登录后可使用云端渠道与同步。</p>
                         </div>
                     ) : null}
                     {isLoggedIn && publicSettings && !canUseRemoteChannel ? (
-                        <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-5 text-amber-700 dark:text-amber-300">
-                            <div className="font-medium">当前账号未开放云端渠道</div>
-                            <div className="mt-0.5 opacity-90">只能使用本地直连。请联系管理员开启「允许普通用户使用云端渠道」并保存设置。</div>
+                        <div className="mb-4 border-l-2 border-amber-500/40 pl-3 text-xs leading-5 text-amber-700 dark:text-amber-300">
+                            <div className="font-medium">当前账号仅支持本地直连</div>
+                            <div className="mt-0.5 text-muted-foreground">联系管理员开启云端渠道。</div>
                         </div>
                     ) : null}
                     {isLoggedIn && publicSettings && canUseRemoteChannel && Number(user?.credits || 0) <= 0 ? (
-                        <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-5 text-amber-700 dark:text-amber-300">
-                            <div className="font-medium">当前算力点为 0</div>
-                            <div className="mt-0.5 opacity-90">云端渠道按算力点计费，生成前请先充值或联系管理员调整算力点。</div>
+                        <div className="mb-4 border-l-2 border-amber-500/40 pl-3 text-xs leading-5 text-amber-700 dark:text-amber-300">
+                            <div className="font-medium">算力点不足</div>
+                            <div className="mt-0.5 text-muted-foreground">云端渠道按量扣点，请先充值。</div>
                         </div>
                     ) : null}
                     {isLoggedIn && publicSettings && canUseRemoteChannel && allowCustomChannel && effectiveMode === "local" ? (
-                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/25 px-3 py-2.5 text-xs">
-                            <span className="text-muted-foreground">云端渠道已开放，当前仍在本地直连模式。</span>
-                            <Button size="small" onClick={() => updateConfig("channelMode", "remote")}>切换到云端渠道</Button>
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-l-2 border-border pl-3 text-xs">
+                            <span className="text-muted-foreground">当前为本地直连。</span>
+                            <Button size="small" type="text" className="!h-7 !px-2" onClick={() => updateConfig("channelMode", "remote")}>切换云端</Button>
                         </div>
                     ) : null}
-                    <div className="sticky top-0 z-10 -mx-1 mb-4 flex flex-wrap gap-1 rounded-lg border border-border bg-background/95 p-1 backdrop-blur">
-                        {CONFIG_SECTIONS.map((item) => (
-                            <Button key={item.id} size="small" type="text" onClick={() => document.getElementById("config-section-" + item.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-                                {item.label}
-                            </Button>
-                        ))}
-                    </div>
-                    <div id="config-section-channel" className="scroll-mt-16">
+                    <div className="grid gap-6 lg:grid-cols-[148px_minmax(0,1fr)]">
+                        <nav className="hidden lg:block" aria-label="设置目录">
+                            <div className="sticky top-0 space-y-0.5">
+                                {CONFIG_SECTIONS.map((item, index) => (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => scrollToSection(item.id)}
+                                        className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${activeSection === item.id ? "bg-muted/60 text-foreground" : "text-muted-foreground hover:bg-muted/35 hover:text-foreground"}`}
+                                        aria-current={activeSection === item.id ? "true" : undefined}
+                                    >
+                                        <span className={`font-mono text-[9px] tracking-[0.16em] ${activeSection === item.id ? "text-acid" : "text-muted-foreground/45"}`}>{String(index + 1).padStart(2, "0")}</span>
+                                        <span>{item.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </nav>
+                        <div className="min-w-0">
+                            <div className="sticky top-0 z-10 -mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-border/50 pb-2 lg:hidden">
+                                {CONFIG_SECTIONS.map((item) => (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => scrollToSection(item.id)}
+                                        className={`shrink-0 rounded-full px-3 py-1.5 text-xs transition-colors ${activeSection === item.id ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/35 hover:text-foreground"}`}
+                                    >
+                                        {item.label}
+                                    </button>
+                                ))}
+                            </div>
+                            <div id="config-section-channel" className="scroll-mt-16">
+                                <SectionHeading index="01" title="渠道与模型" />
                     {allowCustomChannel && canUseRemoteChannel ? (
                         <Form.Item label="渠道模式" className="mb-5">
                             <Segmented
@@ -524,7 +559,7 @@ export function AppConfigModal() {
                                 <div className="flex items-center justify-between gap-3">
                                     <div>
                                         <div className="text-sm font-medium">本地模型渠道</div>
-                                        <div className="mt-1 text-xs text-muted-foreground">可为生图、视频、文本、音频分别选择不同渠道的模型。</div>
+                                        <div className="mt-1 text-xs text-muted-foreground">按能力选择不同渠道的模型。</div>
                                     </div>
                                     <Button size="small" onClick={addLocalChannel}>
                                         新增渠道
@@ -582,10 +617,10 @@ export function AppConfigModal() {
                     ) : (
                         <div className="mb-5 rounded-lg border border-border p-3 text-sm text-muted-foreground">
                             <div className="font-medium text-foreground">云端渠道</div>
-                            <div className="mt-1">由系统后台渠道转发请求，当前可用 {modelChannel?.availableModels.length || 0} 个模型。</div>
+                            <div className="mt-1">后台转发请求，可用 {modelChannel?.availableModels.length || 0} 个模型。</div>
                             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                                 <CreditSymbol className="text-acid" />
-                                <span>按后台模型单价 × 请求数量 / 视频秒数扣算力点；当前余额 {user?.credits?.toLocaleString() ?? 0}。</span>
+                                <span>按模型单价扣点，余额 {user?.credits?.toLocaleString() ?? 0}。</span>
                                 <a href="/account?tab=recharge" className="text-acid underline-offset-2 hover:underline">充值</a>
                             </div>
                         </div>
@@ -599,8 +634,9 @@ export function AppConfigModal() {
                     </div>
                     </div>
                     <div id="config-section-defaults" className="scroll-mt-16">
+                    <SectionHeading index="02" title="生成默认" />
                     <div className="grid gap-4 md:grid-cols-4">
-                        <Form.Item label="画布默认生图张数" extra="新建画布生图和配置节点默认使用，单个节点仍可单独覆盖。" className="mb-4">
+                        <Form.Item label="画布默认生图张数" extra="新建画布与生成节点默认使用，单节点可覆盖。" className="mb-4">
                             <Input
                                 type="number"
                                 min={1}
@@ -651,40 +687,58 @@ export function AppConfigModal() {
                             </Form.Item>
                         ) : null}
                     </div>
-                    <Form.Item label="已有内容的节点再次生成时" className="mb-4">
-                        <Radio.Group value={config.nodeRegenerateBehavior} onChange={(event) => updateConfig("nodeRegenerateBehavior", event.target.value)} style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", width: "100%", gap: 8 }}>
-                            <Radio value="overwrite">
-                                <span className="block text-sm font-medium">覆盖当前节点</span>
-                                <span className="mt-0.5 block text-xs opacity-60">直接替换该节点的内容和参数，想保留旧结果时，先复制或切换节点模式</span>
-                            </Radio>
-                            <Radio value="new-node">
-                                <span className="block text-sm font-medium">新建衍生节点</span>
-                                <span className="mt-0.5 block text-xs opacity-60">保留当前节点，新建一个节点承接生成结果，适合做变体或分支</span>
-                            </Radio>
-                        </Radio.Group>
-                    </Form.Item>
-                    <div className="mb-4 grid gap-3 md:grid-cols-4">
-                        <FeatureSwitch title="流式传输" description="开启后请求中追加 stream，支持读取中间图片并避免长时间无数据。" checked={Boolean(config.streamImages)} onChange={(checked) => updateConfig("streamImages", checked ? "1" : "")} />
-                        <FeatureSwitch title="返回 Base64 图片" description="开启后 Image API 请求会追加 response_format: b64_json。" checked={Boolean(config.responseFormatB64Json)} onChange={(checked) => updateConfig("responseFormatB64Json", checked ? "1" : "")} />
-                        <FeatureSwitch title="Codex CLI 兼容模式" description="开启后减少不兼容参数，并追加防提示词改写前缀。" checked={Boolean(config.codexCli)} onChange={(checked) => updateConfig("codexCli", checked ? "1" : "")} />
-                        <FeatureSwitch title="视频音频生成" description="视频默认生成同步音频。" checked={config.videoGenerateAudio === "true"} onChange={(checked) => updateConfig("videoGenerateAudio", String(checked))} />
+                    <div className="mb-5">
+                        <div className="mb-2 text-sm font-medium">再次生成时</div>
+                        <div role="radiogroup" aria-label="再次生成时" className="grid gap-2 sm:grid-cols-2">
+                            {([
+                                { value: "overwrite", title: "覆盖当前节点", description: "替换现有内容与参数。" },
+                                { value: "new-node", title: "新建衍生节点", description: "保留原节点，结果写入新节点。" },
+                            ] as const).map((option) => {
+                                const active = config.nodeRegenerateBehavior === option.value;
+                                return (
+                                    <button
+                                        key={option.value}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        onClick={() => updateConfig("nodeRegenerateBehavior", option.value)}
+                                        className={`group flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${active ? "border-acid/40 bg-acid/[0.04]" : "border-border/60 bg-muted/10 hover:bg-muted/25"}`}
+                                    >
+                                        <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${active ? "border-acid" : "border-border"}`}>
+                                            {active ? <span className="size-1.5 rounded-full bg-acid" /> : null}
+                                        </span>
+                                        <span className="min-w-0">
+                                            <span className="block text-sm font-medium">{option.title}</span>
+                                            <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{option.description}</span>
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <div className="mb-5 divide-y divide-border/50 overflow-hidden rounded-xl border border-border/60 bg-muted/10">
+                        <FeatureSwitch icon={<Waves className="size-4" />} title="流式传输" description="请求追加 stream，边生成边返回。" checked={Boolean(config.streamImages)} onChange={(checked) => updateConfig("streamImages", checked ? "1" : "")} />
+                        <FeatureSwitch icon={<FileImage className="size-4" />} title="Base64 图片" description="要求 API 返回 b64_json。" checked={Boolean(config.responseFormatB64Json)} onChange={(checked) => updateConfig("responseFormatB64Json", checked ? "1" : "")} />
+                        <FeatureSwitch icon={<Terminal className="size-4" />} title="Codex CLI 兼容" description="减少不兼容参数，防止提示词被改写。" checked={Boolean(config.codexCli)} onChange={(checked) => updateConfig("codexCli", checked ? "1" : "")} />
+                        <FeatureSwitch icon={<Volume2 className="size-4" />} title="视频附带音频" description="视频同时生成音频。" checked={config.videoGenerateAudio === "true"} onChange={(checked) => updateConfig("videoGenerateAudio", String(checked))} />
                     </div>
                     </div>
                     <div id="config-section-storage" className="scroll-mt-16">
+                    <SectionHeading index="03" title="存储与同步" />
                     {canUseUserStorageProvider ? (
                         <>
-                            <section className="mb-5 mt-4 rounded-xl border border-border bg-muted/50 p-3">
+                            <section className="mb-5 mt-4 rounded-xl border border-border/60 bg-muted/15 p-3.5">
                                 <div className="flex items-center justify-between gap-3">
                                     <div>
-                                        <div className="text-sm font-medium">用户 S3/R2 存储</div>
+                                        <div className="text-sm font-medium">S3 / R2</div>
                                         <div className="mt-1 text-xs text-muted-foreground">
-                                            开启后，新生成图片和媒体文件会优先保存到你的 S3 兼容对象存储。
-                                            {storageUsageText ? <>当前容量：{storageUsageText}</> : null}
+                                            新生成的图片与媒体优先保存到 S3/R2。
+                                            {storageUsageText ? <> 当前容量：{storageUsageText}</> : null}
                                         </div>
                                     </div>
                                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                                         <Button size="small" loading={measuringStorageType === "s3"} onClick={() => void measureStorage(userStorage)}>
-                                            统计容量
+                                            容量
                                         </Button>
                                         <span className="text-xs text-muted-foreground">自动同步</span>
                                         <Switch size="small" checked={config.syncStorageConfig} onChange={(checked) => updateConfig("syncStorageConfig", checked)} />
@@ -704,18 +758,18 @@ export function AppConfigModal() {
                                     </div>
                                 ) : null}
                             </section>
-                            <section className="mb-5 mt-4 rounded-xl border border-border bg-muted/50 p-3">
+                            <section className="mb-5 mt-4 rounded-xl border border-border/60 bg-muted/15 p-3.5">
                                 <div className="flex items-center justify-between gap-3">
                                     <div>
-                                        <div className="text-sm font-medium">WebDAV 存储</div>
+                                        <div className="text-sm font-medium">WebDAV</div>
                                         <div className="mt-1 text-xs text-muted-foreground">
-                                            开启后，新生成图片和媒体文件会优先保存到你的 WebDAV。
-                                            {webDAVStorageUsageText ? <>当前容量：{webDAVStorageUsageText}</> : null}
+                                            新生成的图片与媒体优先保存到 WebDAV。
+                                            {webDAVStorageUsageText ? <> 当前容量：{webDAVStorageUsageText}</> : null}
                                         </div>
                                     </div>
                                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                                         <Button size="small" loading={measuringStorageType === "webdav"} onClick={() => void measureStorage(userWebDAVStorage)}>
-                                            统计容量
+                                            容量
                                         </Button>
                                         <span className="text-xs text-muted-foreground">自动同步</span>
                                         <Switch size="small" checked={config.syncWebDAVStorageConfig} onChange={(checked) => updateConfig("syncWebDAVStorageConfig", checked)} />
@@ -736,6 +790,7 @@ export function AppConfigModal() {
                     ) : null}
                     </div>
                     <div id="config-section-advanced" className="scroll-mt-16">
+                    <SectionHeading index="04" title="高级" />
                     {(!isMimoTtsModel(config.audioModel) || isMimoPresetTtsModel(config.audioModel) || isMimoVoiceCloneModel(config.audioModel)) && !glmTts && !grokTts && !miniMaxTts ? (
                         <Form.Item label="默认音频指令" className="mb-4">
                             <Input.TextArea rows={2} value={config.audioInstructions} placeholder="例如：自然、温暖、适合旁白。" onChange={(event) => updateConfig("audioInstructions", event.target.value)} />
@@ -746,6 +801,8 @@ export function AppConfigModal() {
                             <Input.TextArea rows={3} value={config.systemPrompt} placeholder="例如：你是一位擅长电影感写实摄影的视觉导演。" onChange={(event) => updateConfig("systemPrompt", event.target.value)} />
                         </Form.Item>
                     ) : null}
+                    </div>
+                        </div>
                     </div>
                 </Form>
             </div>
@@ -772,14 +829,31 @@ export function AppConfigModal() {
     );
 }
 
-function FeatureSwitch({ title, description, checked, onChange }: { title: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
+function SectionHeading({ index, title }: { index: string; title: string }) {
     return (
-        <div className="rounded-lg border border-border px-3 py-2">
-            <div className="flex items-center justify-between gap-3">
-                <div className="text-sm font-medium">{title}</div>
-                <Switch checked={checked} onChange={onChange} />
+        <div className="mb-4 flex items-center gap-3">
+            <span className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground/45">{index}</span>
+            <h3 className="text-sm font-medium">{title}</h3>
+            <span className="h-px flex-1 bg-border/50" />
+        </div>
+    );
+}
+
+function FeatureSwitch({ icon, title, description, checked, onChange }: { icon: ReactNode; title: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
+    return (
+        <div className="group flex cursor-pointer items-start gap-3 px-3.5 py-3 transition-colors hover:bg-muted/25" onClick={() => onChange(!checked)}>
+            <div className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border transition-colors ${checked ? "border-acid/30 bg-acid/[0.06] text-acid" : "border-border/60 bg-background/40 text-muted-foreground"}`}>
+                {icon}
             </div>
-            <div className="mt-1 text-xs leading-5 text-muted-foreground">{description}</div>
+            <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-3">
+                    <div className="text-sm font-medium">{title}</div>
+                    <span onClick={(event) => event.stopPropagation()}>
+                        <Switch checked={checked} onChange={onChange} />
+                    </span>
+                </div>
+                <div className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</div>
+            </div>
         </div>
     );
 }
