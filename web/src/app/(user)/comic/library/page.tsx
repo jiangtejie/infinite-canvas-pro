@@ -155,5 +155,10 @@ function UsageLine({ usage, bindings }: { usage?: { projects: number; copies: nu
 
 function LibraryImage({ image, name }: { image?: ComicImageRef; name: string }) {
     const src = useComicImageSrc(image);
-    return <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-border/60 bg-background/40 text-muted-foreground">{src ? <img src={src} alt={name} className="size-full object-cover" /> : <ImagePlus className="size-5" />}</span>;
+    return (
+        <span className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-border/60 bg-background/40 text-muted-foreground shadow-[0_0_24px_-10px_var(--brand)]">
+            {src ? <img src={src} alt={name} className="size-full object-cover" /> : <ImagePlus className="size-5" />}
+            <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,var(--brand-soft),transparent_70%)]" />
+        </span>
+    );
 }

@@ -5,6 +5,8 @@ import { App, Alert, Button, Empty, Select, Spin, Tag } from "antd";
 import { Building2, MapPin, Package, Pencil, Plus, RefreshCw, Store, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { RingProgress } from "@/components/ui/ring-progress";
+import { StatusDot } from "@/components/ui/status-dot";
 import { createMarketingBrand, createMarketingLocation, createMarketingOffering, createMarketingWorkspace, isMarketingFactValid, summarizeMarketingWorkspace, type MarketingListing, type MarketingWorkspace } from "@/lib/marketing";
 import { errorMessage } from "@/lib/utils";
 import { useMarketingStore } from "@/stores/use-marketing-store";
@@ -31,7 +33,7 @@ export default function MarketingPage() {
     const [error, setError] = useState("");
     const [detailError, setDetailError] = useState("");
     const [busy, setBusy] = useState(false);
-    const [now, setNow] = useState(0);
+    const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         setNow(Date.now());
         const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -42,6 +44,8 @@ export default function MarketingPage() {
     const detailLoaded = Boolean(detail);
     const brand = detail?.brands.find((item) => item.id === brandId) || detail?.brands[0];
     const readiness = detail && now ? summarizeMarketingWorkspace(detail, now) : [];
+    const readinessDone = readiness.filter((item) => !item.suggestions.length).length;
+    const readinessPercent = readiness.length ? Math.round((readinessDone / readiness.length) * 100) : 100;
     const refresh = async () => { setError(""); try { await load(true); } catch (err) { setError(errorMessage(err, "资料加载失败")); } };
     useEffect(() => { void load().catch((err) => setError(errorMessage(err, "资料加载失败"))); }, [load]);
     const workspaceToLoad = workspace?.id || "";
@@ -110,8 +114,13 @@ export default function MarketingPage() {
         {loading && !workspaces.length ? <div className="py-20 text-center"><Spin /></div> : !workspace ? <Empty description="先创建一个资料空间，填写经营主体与行业，再添加品牌、门店和商品。"><div className="flex flex-wrap justify-center gap-2"><Button type="primary" onClick={createWorkspace}>创建第一份资料</Button><Button icon={<Store className="size-4" />} onClick={() => setQuickOpen(true)}>快速创建单店</Button></div></Empty> : <>
             <div className="flex flex-wrap items-center gap-3 border-b border-border pb-5"><Building2 className="size-5 text-muted-foreground" /><Select className="min-w-48 flex-1 sm:max-w-sm" aria-label="选择营销资料空间" showSearch optionFilterProp="label" value={workspace.id} options={workspaces.map((item) => ({ value: item.id, label: item.name }))} onChange={(id) => { setWorkspaceId(id); setBrandId(""); }} /><Tag>{workspace.industry || "未指定行业"}</Tag><span className="text-xs text-muted-foreground">版本 {workspace.revision}</span><Button type="text" disabled={!detail} icon={<Pencil className="size-4" />} onClick={() => detail && setEditing({ kind: "workspace", item: detail })}>企业资料</Button><Button type="text" danger disabled={busy} aria-label="删除资料空间" icon={<Trash2 className="size-4" />} onClick={() => void deleteItem("workspace", workspace.id, workspace.name)} /></div>
             {detail ? <section className="space-y-3 rounded-xl border border-border/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">可用于复刻的资料</h2><span className="text-xs text-muted-foreground">建议仅用于提示，不阻止保存</span></div>
-                <div className="flex flex-wrap gap-2">{readiness.map((item) => <Tag key={`${item.scope}:${item.id}`} color={item.suggestions.length ? "default" : "green"}>{item.name || "未命名"} · {item.suggestions.length ? "建议补充" : "资料完整"}</Tag>)}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">可用于复刻的资料</h2><span className="text-xs text-muted-foreground">{readinessDone}/{readiness.length} 项完整 · 建议仅用于提示，不阻止保存</span></div>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                    <RingProgress value={readinessPercent} label="资料完整度" className="mx-auto shrink-0 sm:mx-0" />
+                    <div className="flex flex-1 flex-wrap gap-2">
+                        {readiness.map((item) => <span key={`${item.scope}:${item.id}`} className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/40 px-2.5 py-1 text-[11px] text-muted-foreground"><StatusDot tone={item.suggestions.length ? "brand" : "green"} />{item.name || "未命名"} · {item.suggestions.length ? "建议补充" : "资料完整"}</span>)}
+                    </div>
+                </div>
                 {readiness.some((item) => item.suggestions.length) ? <Alert type="info" showIcon title="部分主体仍可补充" description={readiness.flatMap((item) => item.suggestions.map((suggestion) => `${item.name || "未命名"}：${suggestion}`)).join("；")} /> : null}
             </section> : null}
             {!detailLoaded ? detailError ? <Alert type="error" showIcon title={detailError} action={<Button size="small" onClick={() => { setDetailError(""); void ensureDetail(workspace.id).catch((err) => setDetailError(errorMessage(err, "资料加载失败"))); }}>重试</Button>} /> : <div className="py-20 text-center"><Spin /></div> : <>

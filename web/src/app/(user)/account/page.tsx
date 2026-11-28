@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CreditCard, FileText, LockKeyhole, ReceiptText, Wallet } from "lucide-react";
 
+import { StatusDot } from "@/components/ui/status-dot";
 import { cn, errorMessage } from "@/lib/utils";
 import { useUserStore } from "@/stores/use-user-store";
 import {
@@ -45,6 +46,7 @@ export default function AccountPage() {
     const [orderTotal, setOrderTotal] = useState(0);
     const [orderPage, setOrderPage] = useState(1);
     const [logs, setLogs] = useState<CreditLog[]>([]);
+    const [recentLogs, setRecentLogs] = useState<CreditLog[]>([]);
     const [logTotal, setLogTotal] = useState(0);
     const [logPage, setLogPage] = useState(1);
     const [invoices, setInvoices] = useState<InvoiceRequest[]>([]);
@@ -66,6 +68,7 @@ export default function AccountPage() {
                 setOrders(os.items);
                 setOrderTotal(os.total);
                 setLogs(ls.items);
+                setRecentLogs(ls.items);
                 setLogTotal(ls.total);
                 setInvoices(inv);
             })
@@ -85,6 +88,7 @@ export default function AccountPage() {
                     setOrderTotal(os.total);
                     setOrderPage(1);
                     setLogs(ls.items);
+                    setRecentLogs(ls.items);
                     setLogTotal(ls.total);
                     setLogPage(1);
                     message.success("充值成功");
@@ -247,29 +251,53 @@ export default function AccountPage() {
 
                 <div id="acct-tabpanel" role="tabpanel" aria-labelledby={`acct-tab-${activeTabIndex}`} className="mt-8 pb-16">
                     {tab === "概览" ? (
-                        <div className="grid gap-5 sm:grid-cols-3">
-                            <div className={cn(CARD, "acct-stat flex min-h-[112px] items-center gap-5 p-6")}>
-                                <span className="grid size-12 shrink-0 place-items-center rounded-[8px] border border-border bg-background text-foreground/70"><CreditCard className="size-5" /></span>
-                                <div className="min-w-0">
-                                    <div className={LABEL}>充值订单</div>
-                                    <div className="mt-1 font-mono text-3xl font-semibold tabular-nums">{orderTotal} <span className="text-sm font-normal text-foreground/55">笔</span></div>
+                        <>
+                            <div className="grid gap-5 sm:grid-cols-3">
+                                <div className={cn(CARD, "acct-stat flex min-h-[112px] items-center gap-5 p-6")}>
+                                    <span className="grid size-12 shrink-0 place-items-center rounded-[8px] border border-border bg-background text-foreground/70"><CreditCard className="size-5" /></span>
+                                    <div className="min-w-0">
+                                        <div className={LABEL}>充值订单</div>
+                                        <div className="mt-1 font-mono text-3xl font-semibold tabular-nums">{orderTotal} <span className="text-sm font-normal text-foreground/55">笔</span></div>
+                                    </div>
+                                </div>
+                                <div className={cn(CARD, "acct-stat flex min-h-[112px] items-center gap-5 p-6")}>
+                                    <span className="grid size-12 shrink-0 place-items-center rounded-[8px] border border-border bg-background text-foreground/70"><FileText className="size-5" /></span>
+                                    <div className="min-w-0">
+                                        <div className={LABEL}>积分流水</div>
+                                        <div className="mt-1 font-mono text-3xl font-semibold tabular-nums">{logTotal} <span className="text-sm font-normal text-foreground/55">条</span></div>
+                                    </div>
+                                </div>
+                                <div className={cn(CARD, "acct-stat flex min-h-[112px] items-center gap-5 p-6")}>
+                                    <span className="grid size-12 shrink-0 place-items-center rounded-[8px] border border-border bg-background text-foreground/70"><ReceiptText className="size-5" /></span>
+                                    <div className="min-w-0">
+                                        <div className={LABEL}>开票申请</div>
+                                        <div className="mt-1 font-mono text-3xl font-semibold tabular-nums">{invoices.length} <span className="text-sm font-normal text-foreground/55">单</span></div>
+                                    </div>
                                 </div>
                             </div>
-                            <div className={cn(CARD, "acct-stat flex min-h-[112px] items-center gap-5 p-6")}>
-                                <span className="grid size-12 shrink-0 place-items-center rounded-[8px] border border-border bg-background text-foreground/70"><FileText className="size-5" /></span>
-                                <div className="min-w-0">
-                                    <div className={LABEL}>积分流水</div>
-                                    <div className="mt-1 font-mono text-3xl font-semibold tabular-nums">{logTotal} <span className="text-sm font-normal text-foreground/55">条</span></div>
+                            <div className={cn(CARD, "mt-5 p-6")}>
+                                <div className="flex items-center justify-between gap-2">
+                                    <h2 className="text-base font-semibold">最近算力活动</h2>
+                                    <span className="text-xs text-muted-foreground">最近 {Math.min(recentLogs.length, 5)} 条</span>
+                                </div>
+                                <div className="mt-4 space-y-3">
+                                    {recentLogs.slice(0, 5).map((log) => (
+                                        <div key={log.id} className="flex items-center gap-3 border-b border-border/50 pb-3 last:border-0 last:pb-0">
+                                            <StatusDot tone={log.type === "recharge" ? "green" : log.type === "ai_refund" ? "cyan" : log.type === "ai_consume" ? "rose" : "brand"} />
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-sm">{CREDIT_TYPE_LABELS[log.type] || log.type}</p>
+                                                <p className="text-[11px] text-muted-foreground">{new Date(log.createdAt).toLocaleString("zh-CN", { hour12: false })}</p>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className={cn("text-sm tabular-nums", log.amount >= 0 ? "text-green-ink" : "text-rose-ink")}>{log.amount >= 0 ? "+" : ""}{Number(log.amount).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</p>
+                                                <p className="text-[10px] text-muted-foreground">余额 {Number(log.balance).toLocaleString("zh-CN", { maximumFractionDigits: 2 })}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {!recentLogs.length ? <p className="text-xs text-muted-foreground">暂无算力活动</p> : null}
                                 </div>
                             </div>
-                            <div className={cn(CARD, "acct-stat flex min-h-[112px] items-center gap-5 p-6")}>
-                                <span className="grid size-12 shrink-0 place-items-center rounded-[8px] border border-border bg-background text-foreground/70"><ReceiptText className="size-5" /></span>
-                                <div className="min-w-0">
-                                    <div className={LABEL}>开票申请</div>
-                                    <div className="mt-1 font-mono text-3xl font-semibold tabular-nums">{invoices.length} <span className="text-sm font-normal text-foreground/55">单</span></div>
-                                </div>
-                            </div>
-                        </div>
+                        </>
                     ) : null}
 
                     {tab === "账户资料" ? (
