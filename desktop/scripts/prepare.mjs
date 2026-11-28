@@ -33,9 +33,13 @@ execFileSync("go", ["build", "-trimpath", "-ldflags", "-s -w", "-o", serverPath,
 });
 
 console.log("复制 Next 静态资源到 standalone");
-fs.cpSync(staticDir, path.join(standaloneDir, ".next", "static"), { recursive: true, force: true });
+const staticDest = path.join(standaloneDir, ".next", "static");
+fs.rmSync(staticDest, { recursive: true, force: true });
+fs.cpSync(staticDir, staticDest, { recursive: true });
 if (fs.existsSync(publicDir)) {
-    fs.cpSync(publicDir, path.join(standaloneDir, "public"), { recursive: true, force: true });
+    const publicDest = path.join(standaloneDir, "public");
+    fs.rmSync(publicDest, { recursive: true, force: true });
+    fs.cpSync(publicDir, publicDest, { recursive: true });
 }
 
 const sizeOf = (target) => {

@@ -8,6 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
+import { DesktopWindowControls } from "@/components/layout/desktop-window-controls";
 import { UserStatusActions } from "@/components/layout/user-status-actions";
 import { useLogout } from "@/hooks/use-logout";
 import { cn } from "@/lib/utils";
@@ -124,7 +125,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
     if (!isReady || !token || user?.role !== "admin") {
         return (
-            <div className="grid h-screen place-items-center bg-transparent">
+            <div data-desktop-drag="admin-loading" className="relative grid h-screen place-items-center bg-transparent">
+                <DesktopWindowControls className="absolute right-2 top-2" />
                 <p className="font-mono text-[10px] tracking-[0.22em] text-muted-foreground/60 uppercase">正在校验管理员权限</p>
             </div>
         );
@@ -138,7 +140,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 </aside>
 
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <header className="admin-header flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-5">
+                    <header data-desktop-drag="admin" className="admin-header flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-5">
                         <div className="flex min-w-0 items-center gap-2">
                             <button
                                 type="button"
@@ -167,6 +169,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                                 返回前台
                             </Link>
                             <UserStatusActions showConfig={false} />
+                            <DesktopWindowControls className="ml-1 border-l border-[var(--admin-line)] pl-2" />
                         </div>
                     </header>
 

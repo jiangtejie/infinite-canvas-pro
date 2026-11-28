@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { navigationSections, navigationSectionTools, type NavigationToolSlug } from "@/constant/navigation-tools";
 import { AnnouncementBanner } from "@/components/layout/announcement-banner";
+import { DesktopWindowControls } from "@/components/layout/desktop-window-controls";
 import { MobileNavDrawer } from "@/components/layout/mobile-nav-drawer";
 import { UserStatusActions } from "@/components/layout/user-status-actions";
 import { cn } from "@/lib/utils";
@@ -123,8 +124,9 @@ export function AppTopNav() {
         <>
             {!hideHeader && <AnnouncementBanner />}
             {!hideHeader ? (
-                <header className="sticky top-0 z-30 h-[60px] shrink-0 border-b border-border/80 bg-background/72 backdrop-blur-2xl">
-                    <div className="mx-auto flex h-full max-w-[1240px] items-stretch justify-between gap-6 px-5 sm:px-8">
+                <header data-desktop-drag="nav" className="sticky top-0 z-30 h-[60px] shrink-0 border-b border-border/80 bg-background/72 backdrop-blur-2xl">
+                    <DesktopWindowControls className="absolute right-2 top-3.5 z-10" />
+                    <div className="desktop-nav-inner mx-auto flex h-full max-w-[1240px] items-stretch justify-between gap-6 px-5 sm:px-8">
                         <div className="flex min-w-0 items-center">
                             <Link href="/" className="group flex h-full shrink-0 items-center gap-2.5" aria-label="矩灵画布首页">
                                 <span className="grid size-7 shrink-0 place-items-center rounded-[3px] bg-acid shadow-[0_0_20px_-8px_var(--acid)] transition-transform duration-300 group-hover:-rotate-6">
@@ -204,7 +206,7 @@ export function AppTopNav() {
                                                     <ChevronDown className={cn("size-3 shrink-0 transition-transform duration-200", isOpen && "rotate-180")} />
                                                 </button>
                                                 {isOpen ? (
-                                                    <div id={panelId} className="nav-panel-enter absolute left-0 top-[calc(100%+6px)] z-40 w-[280px] rounded-2xl border border-border/70 bg-popover/95 p-1.5 shadow-[0_28px_60px_-30px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
+                                                    <div id={panelId} data-no-drag className="nav-panel-enter absolute left-0 top-[calc(100%+6px)] z-40 w-[280px] rounded-2xl border border-border/70 bg-popover/95 p-1.5 shadow-[0_28px_60px_-30px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
                                                         {section.groups.map((group, groupIndex) => {
                                                             const groupActive = group.items.some((item) => item.slug === activeToolSlug);
                                                             return (

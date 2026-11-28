@@ -17,6 +17,10 @@ export type TokenDanceOAuthState = TokenDanceOAuthContext & {
 };
 
 export async function startTokenDanceOAuth(context: TokenDanceOAuthContext) {
+    // 桌面版没有浏览器页签/回调页，顶层跳转会把整个应用窗口带到外部站点，暂时禁用一键登录。
+    if (typeof window !== "undefined" && window.desktopWindow) {
+        throw new Error("桌面版暂不支持 TokenDance 一键登录，请在浏览器完成授权后手动填入 API Key");
+    }
     const flow = crypto.randomUUID();
     const verifier = `${crypto.randomUUID().replaceAll("-", "")}${crypto.randomUUID().replaceAll("-", "")}`;
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));

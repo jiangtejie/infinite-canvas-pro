@@ -1,15 +1,59 @@
 {
   "name": "infinite-canvas-desktop",
   "productName": "矩灵画布",
-  "version": "0.0.0",
+  "version": "0.8.4",
   "private": true,
   "description": "Infinite Canvas desktop shell (POC)",
+  "author": "jiangtejie",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "prepare:app": "node scripts/prepare.mjs"
+    "prepare:app": "node scripts/prepare.mjs",
+    "build:dir": "electron-builder --dir",
+    "build:win": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "44.10.0"
+    "electron": "44.10.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.jiangtejie.infinitecanvas",
+    "productName": "矩灵画布",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "afterPack": "scripts/after-pack.cjs",
+    "extraResources": [
+      {
+        "from": "bin/server.exe",
+        "to": "server.exe"
+      },
+      {
+        "from": "../web/.next/standalone",
+        "to": "web"
+      },
+      {
+        "from": "watchdog.cjs",
+        "to": "watchdog.cjs"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "shortcutName": "矩灵画布"
+    }
   }
 }

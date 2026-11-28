@@ -1237,6 +1237,42 @@ html[data-announcement="visible"] {
     }
 }
 
+/* ───────────────── 桌面版无边框窗口 ───────────────── */
+/* preload 在 Electron 里给 <html> 加 data-desktop-shell；浏览器访问不会命中这些规则。 */
+html[data-desktop-shell] [data-desktop-drag] {
+    -webkit-app-region: drag;
+}
+
+/* 前台顶栏内容居中，窗口三键固定在窗口右上角，给内容留出避让空间。 */
+html[data-desktop-shell] .desktop-nav-inner {
+    padding-right: 7.5rem;
+}
+
+/* 拖拽区里的交互控件要还原成可点击，否则按钮和输入框会被窗口拖动吞掉。 */
+html[data-desktop-shell] [data-desktop-drag] :is(a, button, input, textarea, select, [role], [data-no-drag], .ant-select, .ant-dropdown-trigger) {
+    -webkit-app-region: no-drag;
+}
+
+/* 没有顶栏的页面（404 / 错误 / 画布加载）用固定拖动条 + 三键兜底。 */
+.desktop-window-drag-strip,
+.desktop-window-fallback {
+    display: none;
+}
+
+html[data-desktop-shell] .desktop-window-drag-strip {
+    display: block;
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    height: 10px;
+    z-index: 2147483000;
+    -webkit-app-region: drag;
+}
+
+html[data-desktop-shell] .desktop-window-fallback {
+    display: flex;
+}
+
 /* 浮层里的输入控件：边框更清晰，和面板分离 */
 .ant-modal .ant-input,
 .ant-modal .ant-input-affix-wrapper,

@@ -1,11 +1,13 @@
 import { Home, LogIn } from "lucide-react";
 import Link from "next/link";
 import { AnnouncementBanner } from "@/components/layout/announcement-banner";
+import { DesktopWindowFallback } from "@/components/layout/desktop-window-fallback";
 import { PunkAura } from "@/components/ui/punk-aura";
 
 export default function NotFound() {
     return (
         <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+            <DesktopWindowFallback />
             <AnnouncementBanner />
             <main className="flex h-full min-h-0 items-center justify-center overflow-y-auto bg-transparent px-5 py-10 text-foreground">
                 <section className="relative isolate w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card/70 px-7 py-10 text-center backdrop-blur-xl sm:px-10">
