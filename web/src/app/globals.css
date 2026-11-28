@@ -29,6 +29,9 @@
     --color-lavender-ink: var(--lavender-ink);
     --color-cyan: var(--cyan);
     --color-cyan-ink: var(--cyan-ink);
+    --color-silver: var(--silver);
+    --color-silver-ink: var(--silver-ink);
+    --color-faint: var(--faint);
     --color-red: var(--red);
     --color-red-ink: var(--red-ink);
     --color-green: var(--green);
@@ -132,6 +135,9 @@
     --red-ink: #b23a4d;
     --green: #8fcbae;
     --green-ink: #287a58;
+    --silver: #57534e;
+    --silver-ink: #44403c;
+    --faint: #969086;
 
     --background: #f2f1ec;
     --background-2: #eae9e3;
@@ -189,6 +195,9 @@
     --red-ink: #ff7385;
     --green: #6be3ad;
     --green-ink: #6be3ad;
+    --silver: #d9dad6;
+    --silver-ink: #ecece9;
+    --faint: #75766f;
 
     --background: #0d0e0e;
     --background-2: #131414;
@@ -286,6 +295,7 @@
             animation: none;
         }
         .enter-up,
+        .stage-halo,
         .neon-bloom-a,
         .neon-bloom-b {
             animation: none !important;
@@ -498,6 +508,14 @@
             opacity: 0.62;
             box-shadow: 0 0 0 5px transparent;
         }
+    }
+
+    @keyframes stage-breathe {
+        50% { transform: scale(1.08); opacity: 0.72; }
+    }
+
+    .stage-halo {
+        animation: stage-breathe 5.5s ease-in-out infinite;
     }
 
     /* 表格统一：表头弱化、行悬停用语义底色、外框圆角 */

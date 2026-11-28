@@ -6,7 +6,7 @@ import { Check } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
-import { PunkAura } from "@/components/ui/punk-aura";
+import { NeuralField } from "@/components/ui/neural-field";
 import { useConfigStore } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { errorMessage, safeInternalRedirect } from "@/lib/utils";
@@ -69,14 +69,13 @@ function LoginContent() {
     return (
         <main className="flex h-full min-h-0 items-center justify-center overflow-y-auto bg-transparent px-4 py-8 sm:px-6 sm:py-12">
             <div className="relative grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-border bg-card/60 shadow-[0_40px_90px_-60px_rgba(0,0,0,0.8)] backdrop-blur-xl lg:grid-cols-[1.08fr_1fr]">
-                <aside className="relative isolate hidden flex-col justify-between overflow-hidden border-r border-border/70 p-10 lg:flex">
-                    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><PunkAura className="punk-aura opacity-70" /></div>
-                    <div aria-hidden className="neon-bloom-a -left-10 top-10 h-[240px] w-[300px] opacity-70" />
-                    <div aria-hidden className="neon-bloom-b -bottom-16 right-0 h-[220px] w-[280px] opacity-50" />
-                    <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle,var(--grid-dot)_1px,transparent_1.2px)] [background-size:16px_16px] opacity-50" />
+                <aside className="dark relative isolate hidden flex-col justify-between overflow-hidden border-r border-border/70 bg-background p-10 lg:flex">
+                    <NeuralField className="absolute inset-0 h-full w-full opacity-70" density={34} interactive />
+                    <div aria-hidden className="stage-halo pointer-events-none absolute -left-16 top-1/4 size-[360px] rounded-full bg-[radial-gradient(circle,var(--brand-soft),transparent_70%)] blur-2xl" />
+                    <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,transparent_15%,var(--background)_92%)]" />
                     <div className="relative">
                         <span className="eyebrow">矩灵画布 / STUDIO</span>
-                        <h2 className="mt-7 text-[2.6rem] font-semibold leading-[1.06] tracking-[-0.045em] text-foreground">
+                        <h2 className="mt-7 bg-gradient-to-br from-foreground via-silver to-brand bg-clip-text text-[2.6rem] font-semibold leading-[1.06] tracking-[-0.045em] text-transparent">
                             登录，
                             <br />
                             让灵感继续。

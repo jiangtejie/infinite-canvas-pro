@@ -7,12 +7,15 @@ import { App, Button, Image, Tag } from "antd";
 import { nanoid } from "nanoid";
 import { useRouter } from "next/navigation";
 
-import { navigationTools } from "@/constant/navigation-tools";
+import { navigationTools, type NavigationToolSlug } from "@/constant/navigation-tools";
 import { EmptyState, ErrorState } from "@/components/ui/state-panel";
+import { CountUp } from "@/components/ui/count-up";
+import { NeuralField } from "@/components/ui/neural-field";
 import { fetchPrompts, type Prompt } from "@/services/api/prompts";
 import { cn, errorMessage } from "@/lib/utils";
 import { uploadAssetMediaFile } from "@/services/file-storage";
 import { uploadImage } from "@/services/image-storage";
+import { useAssetStore } from "@/stores/use-asset-store";
 import { useEffectiveConfig } from "@/stores/use-config-store";
 import { AssetPickerModal } from "@/components/assets/asset-picker-modal";
 import { CanvasAssistantComposer } from "./canvas/components/canvas-assistant-composer";
@@ -58,6 +61,20 @@ const HOME_TOOL_COPY: Record<string, string> = {
     script: "从想法到分场、人物和对白，先写出一版可拍的剧本。",
 };
 
+const HOME_TOOL_TONES: Record<NavigationToolSlug, { line: string; ink: string }> = {
+    canvas: { line: "var(--silver)", ink: "var(--silver-ink)" },
+    image: { line: "var(--lavender)", ink: "var(--lavender-ink)" },
+    video: { line: "var(--cyan)", ink: "var(--cyan-ink)" },
+    comic: { line: "var(--rose)", ink: "var(--rose-ink)" },
+    workflows: { line: "var(--brand)", ink: "var(--brand-ink)" },
+    film: { line: "var(--cyan)", ink: "var(--cyan-ink)" },
+    script: { line: "var(--mint)", ink: "var(--mint-ink)" },
+    assets: { line: "var(--rose)", ink: "var(--rose-ink)" },
+    asset-library: { line: "var(--silver)", ink: "var(--silver-ink)" },
+    marketing: { line: "var(--brand)", ink: "var(--brand-ink)" },
+    prompts: { line: "var(--mint)", ink: "var(--mint-ink)" },
+};
+
 function toPendingAgentAsset(payload: InsertAssetPayload, label: string): PendingAgentAsset {
     const nodeId = nanoid();
     let reference: CanvasAssistantReference;
@@ -79,8 +96,10 @@ export default function IndexPage() {
     const createProject = useCanvasStore((state) => state.createProject);
     const hydrated = useCanvasStore((state) => state.hydrated);
     const projects = useCanvasStore((state) => state.projects);
+    const assetCount = useAssetStore((state) => state.assets.length);
     const [promptShowcase, setPromptShowcase] = useState<Prompt[]>([]);
     const [promptShowcaseStatus, setPromptShowcaseStatus] = useState<"loading" | "success" | "error">("loading");
+    const [promptTotal, setPromptTotal] = useState(0);
     const [previewIndex, setPreviewIndex] = useState(0);
     const [previewOpen, setPreviewOpen] = useState(false);
     const [prompt, setPrompt] = useState("");
@@ -106,6 +125,7 @@ export default function IndexPage() {
         void fetchPrompts({ pageSize: 12 })
             .then((data) => {
                 setPromptShowcase(data.items);
+                setPromptTotal(data.total);
                 setPromptShowcaseStatus("success");
             })
             .catch(() => setPromptShowcaseStatus("error"));
@@ -185,7 +205,10 @@ export default function IndexPage() {
         <main className="relative h-full overflow-x-hidden overflow-y-auto bg-transparent text-foreground">
             <link rel="preload" as="image" href="/banners/88-anim-480.webp" imageSrcSet="/banners/88-anim-480.webp 480w" imageSizes="(max-width: 639px) calc(100vw - 2rem), 460px" fetchPriority="high" />
             <div className="page-shell relative">
-                <section className="relative flex flex-col items-center pb-8 pt-12 sm:pt-16 lg:pt-20" aria-labelledby="home-title">
+                <section className="relative isolate flex flex-col items-center pb-8 pt-12 sm:pt-16 lg:pt-20" aria-labelledby="home-title">
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[560px] overflow-hidden [mask-image:radial-gradient(ellipse_70%_60%_at_50%_20%,#000_20%,transparent_80%)]">
+                        <NeuralField className="absolute inset-0 h-full w-full opacity-60" density={30} interactive />
+                    </div>
                     <div className="relative flex max-w-3xl flex-col items-center text-center">
                         <span className="eyebrow">AI 创作</span>
                         <h1 id="home-title" className="mt-5 text-4xl font-semibold leading-[1.1] text-foreground sm:text-5xl">
@@ -193,7 +216,8 @@ export default function IndexPage() {
                         </h1>
                         <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-muted-foreground sm:text-[15px]">描述目标、添加参考，让灵感在无限画布上成形。</p>
                     </div>
-                    <div className="relative mt-9 w-full max-w-[860px]">
+                    <div className="relative isolate mt-9 w-full max-w-[860px]">
+                        <div aria-hidden className="stage-halo pointer-events-none absolute -inset-8 -z-10 rounded-[40px] bg-[radial-gradient(ellipse_at_center,var(--brand-soft),transparent_70%)] blur-2xl" />
                         <div ref={composerRef} className="relative">
                             <CanvasAssistantComposer
                                 prompt={prompt}
@@ -245,6 +269,24 @@ export default function IndexPage() {
                     <input ref={uploadInputRef} hidden type="file" accept="image/*,video/*,audio/*" onChange={onUploadInputChange} />
                 </section>
 
+                <section className="relative mx-auto mt-10 w-full max-w-[860px]" aria-label="创作概览">
+                    <div className="grid grid-cols-2 border-y border-border/60 sm:grid-cols-4">
+                        {[
+                            { label: "画布", value: projects.length, pending: !hydrated },
+                            { label: "工具入口", value: navigationTools.length },
+                            { label: "提示词库", value: promptTotal, pending: promptShowcaseStatus !== "success", accent: true },
+                            { label: "素材", value: assetCount },
+                        ].map((item, index) => (
+                            <div key={item.label} className={cn("px-4 py-5 text-center", index > 0 && "border-l border-border/60", index === 2 && "max-sm:border-l-0 max-sm:border-t max-sm:border-border/60", index === 3 && "max-sm:border-t max-sm:border-border/60")}>
+                                <p className={cn("text-[32px] font-semibold tabular-nums", item.accent ? "text-acid-ink" : "text-foreground")}>
+                                    {item.pending ? "—" : <CountUp value={item.value} />}
+                                </p>
+                                <p className="mt-1 text-xs text-muted-foreground">{item.label}</p>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
                 <section className="relative mt-10 sm:mt-12" aria-labelledby="home-tools-title">
                     <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                         <div>
@@ -258,19 +300,27 @@ export default function IndexPage() {
                             <Link
                                 key={slug}
                                 href={`/${slug}`}
-                                className="punk-card enter-up group relative flex min-h-[112px] items-start gap-4 overflow-hidden rounded-xl border border-border bg-card/60 p-5"
-                                style={{ "--enter-index": index + 4 } as CSSProperties}
+                                className="enter-up group relative flex min-h-[112px] items-start gap-4 overflow-hidden rounded-xl border border-border bg-card/60 p-5 transition-[translate,border-color,background-color,box-shadow] duration-300 before:absolute before:left-0 before:top-5 before:bottom-5 before:w-px before:bg-[var(--tool)] before:opacity-30 before:transition-opacity before:content-[''] hover:-translate-y-[3px] hover:border-[color-mix(in_oklch,var(--tool)_45%,var(--border))] hover:shadow-[0_16px_36px_-28px_rgba(28,25,23,0.4)] hover:before:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:shadow-[0_20px_48px_rgba(0,0,0,0.35)]"
+                                style={{ "--enter-index": index + 4, "--tool": HOME_TOOL_TONES[slug].line, "--tool-ink": HOME_TOOL_TONES[slug].ink } as CSSProperties}
                             >
                                 <span aria-hidden className="absolute right-3.5 top-3 font-mono text-[10px] tracking-[0.16em] text-muted-foreground/35 tabular-nums">
                                     {String(index + 1).padStart(2, "0")}
                                 </span>
-                                <span className="grid size-10 shrink-0 place-items-center rounded-[6px] border border-border bg-background text-foreground/70 transition-colors group-hover:border-acid/45 group-hover:text-acid">
+                                <span
+                                    className="relative grid size-10 shrink-0 place-items-center rounded-[6px] border transition-colors"
+                                    style={{
+                                        borderColor: "color-mix(in oklch, var(--tool) 40%, var(--border))",
+                                        backgroundColor: "color-mix(in oklch, var(--tool) 10%, transparent)",
+                                        color: "var(--tool-ink)",
+                                    }}
+                                >
                                     <Icon className="size-[18px]" />
+                                    <span aria-hidden className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-[var(--tool)] shadow-[0_0_10px_var(--tool)]" />
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                    <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                                    <span className="flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors group-hover:text-[var(--tool-ink)]">
                                         {label}
-                                        <ArrowUpRight className="size-3.5 -translate-y-px text-muted-foreground/0 transition group-hover:text-acid" aria-hidden />
+                                        <ArrowUpRight className="size-3.5 -translate-y-px text-muted-foreground/0 transition group-hover:text-[var(--tool-ink)]" aria-hidden />
                                     </span>
                                     <span className="mt-1.5 block text-xs leading-6 text-muted-foreground">{HOME_TOOL_COPY[slug]}</span>
                                 </span>
