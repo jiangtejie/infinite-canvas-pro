@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight, ChevronUp, PenLine, Plus, Trash2 } from "luc
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Field } from "@/components/ui/field";
 import { EmptyState } from "@/components/ui/state-panel";
+import { StatusDot } from "@/components/ui/status-dot";
 import type { ScriptProjectDocument, ScriptScene } from "../types";
 import { collectScriptCharacterNames, normalizeScriptCharacters, scriptSceneCompleteness, scriptSceneHeading, scriptSceneMissingFields } from "../utils/script-project";
 import type { ScenePatch } from "../stores/use-script-store";
@@ -43,6 +44,23 @@ export function ScriptScenesPanel({ project, episodeId, onUpdateScene, onAddScen
                 {incomplete ? <span className="chip border-hot/35 text-hot/80">{incomplete} 场待补全</span> : null}
                 <Button size="small" type="primary" className="ml-auto" icon={<Plus className="size-3.5" />} onClick={addScene}>添加场景</Button>
             </div>
+
+            {scenes.length ? (
+                <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label="场次泳道">
+                    {scenes.map((scene) => (
+                        <button
+                            key={scene.id}
+                            type="button"
+                            onClick={() => onOpenEditor(scene.id)}
+                            className="flex shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-card/40 px-2.5 py-1 text-[10px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                        >
+                            <StatusDot tone={scriptSceneCompleteness(scene) >= 100 ? "green" : "brand"} />
+                            <span className="font-mono">{String(scene.no).padStart(2, "0")}</span>
+                            <span className="max-w-28 truncate">{scriptSceneHeading(scene)}</span>
+                        </button>
+                    ))}
+                </div>
+            ) : null}
 
             {scenes.length === 0 ? (
                 <EmptyState

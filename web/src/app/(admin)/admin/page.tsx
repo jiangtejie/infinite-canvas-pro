@@ -180,7 +180,7 @@ export default function AdminOverviewPage() {
                                         </p>
                                     </div>
                                     <div className="shrink-0 text-right">
-                                        <p className={cn("text-[12px] tabular-nums", log.amount >= 0 ? "text-[var(--acid-ink)]" : "text-[var(--hot)]")}>
+                                        <p className={cn("text-[12px] tabular-nums", log.amount >= 0 ? "text-green-ink" : "text-rose-ink")}>
                                             {log.amount > 0 ? `+${formatCredits(log.amount)}` : formatCredits(log.amount)}
                                         </p>
                                         <p className="mt-0.5 text-[10px] text-muted-foreground">余额 {formatCredits(log.balance)}</p>
