@@ -11,6 +11,7 @@ import { FilterTagGroup } from "@/components/ui/filter-tag-group";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state-panel";
+import { StatBand } from "@/components/ui/stat-band";
 import { useCopyText } from "@/hooks/use-copy-text";
 import { useAssetStore } from "@/stores/use-asset-store";
 import { ALL_PROMPTS_OPTION, type Prompt } from "@/services/api/prompts";
@@ -26,6 +27,8 @@ export default function PromptsPage() {
     const addAsset = useAssetStore((state) => state.addAsset);
     const copyText = useCopyText();
     const { query, items: promptItems, tags: promptTags, categories: promptCategoryOptions, total: totalPrompts } = usePromptList({ keyword: titleKeyword, tags: selectedTags, category: selectedCategory });
+    const categoryCount = promptCategoryOptions.filter((item) => item !== ALL_PROMPTS_OPTION).length;
+    const tagCount = promptTags.filter((item) => item !== ALL_PROMPTS_OPTION).length;
 
     const toggleTag = (tag: string) => {
         if (tag === ALL_PROMPTS_OPTION) return setSelectedTags([]);
@@ -66,7 +69,7 @@ export default function PromptsPage() {
                         meta={
                             <>
                                 <span className="chip chip-acid">{totalPrompts} 条提示词</span>
-                                <span className="chip">{promptCategoryOptions.length} 个分类</span>
+                                <span className="chip">{categoryCount} 个分类</span>
                             </>
                         }
                         actions={
@@ -74,6 +77,15 @@ export default function PromptsPage() {
                                 外部提示词仓库
                             </Button>
                         }
+                    />
+
+                    <StatBand
+                        items={[
+                            { label: "提示词", value: totalPrompts, pending: query.isLoading || query.isError },
+                            { label: "分类", value: categoryCount, pending: query.isLoading || query.isError },
+                            { label: "标签", value: tagCount, pending: query.isLoading || query.isError },
+                            { label: "当前结果", value: promptItems.length, pending: query.isLoading || query.isError, accent: true },
+                        ]}
                     />
 
                     <section className="flex flex-col gap-4">
@@ -121,6 +133,7 @@ export default function PromptsPage() {
                                     <div key={item.id} className="enter-up" style={{ "--enter-index": Math.min(index, 10) } as React.CSSProperties}>
                                         <PromptCard
                                             item={item}
+                                            index={index}
                                             onOpen={() => setSelectedPrompt(item)}
                                             onCopy={() => copyText(item.prompt, "提示词已复制")}
                                             extraAction={

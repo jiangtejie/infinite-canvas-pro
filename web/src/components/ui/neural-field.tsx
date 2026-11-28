@@ -11,6 +11,21 @@ function seeded(seed: number) {
     return () => ((state = (state * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
+const makeGlowSprite = (color: string) => {
+    const sprite = document.createElement("canvas");
+    sprite.width = 64;
+    sprite.height = 64;
+    const context = sprite.getContext("2d");
+    if (context) {
+        const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gradient.addColorStop(0, color);
+        gradient.addColorStop(1, "transparent");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 64, 64);
+    }
+    return sprite;
+};
+
 export function NeuralField({ className, density = 28, interactive = false }: { className?: string; density?: number; interactive?: boolean }) {
     const ref = useRef<HTMLCanvasElement>(null);
 
@@ -25,6 +40,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
         const style = getComputedStyle(canvas);
         const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
         let palette: string[] = [];
+        let sprites: HTMLCanvasElement[] = [];
         let linkColor = "";
         const readPalette = () => {
             palette = [
@@ -34,6 +50,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
                 read("--lavender", FALLBACK[3]),
                 read("--cyan", FALLBACK[4]),
             ];
+            sprites = palette.map(makeGlowSprite);
             linkColor = read("--muted-foreground", "#a5a6a1");
         };
         readPalette();
@@ -47,7 +64,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
         let pointerY = 0;
         let offsetX = 0;
         let offsetY = 0;
-        let nodes: { x: number; y: number; r: number; color: string; seed: number }[] = [];
+        let nodes: { x: number; y: number; r: number; color: string; sprite: HTMLCanvasElement; seed: number }[] = [];
         let links: [number, number][] = [];
 
         const resize = () => {
@@ -63,6 +80,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
                 y: 0.1 + random() * 0.8,
                 r: 1.2 + random() * 2.2,
                 color: palette[index % palette.length],
+                sprite: sprites[index % sprites.length],
                 seed: random() * Math.PI * 2,
             }));
             links = [];
@@ -97,14 +115,8 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
             for (const node of nodes) {
                 const [x, y] = position(node);
                 const sway = reduced.matches || mobile.matches ? 0 : Math.sin(t * 0.4 + node.seed) * 2;
-                const glow = ctx.createRadialGradient(x + sway, y, 0, x + sway, y, node.r * 4.5);
-                glow.addColorStop(0, node.color);
-                glow.addColorStop(1, "transparent");
                 ctx.globalAlpha = 0.4;
-                ctx.fillStyle = glow;
-                ctx.beginPath();
-                ctx.arc(x + sway, y, node.r * 4.5, 0, Math.PI * 2);
-                ctx.fill();
+                ctx.drawImage(node.sprite, x + sway - node.r * 4.5, y - node.r * 4.5, node.r * 9, node.r * 9);
                 ctx.globalAlpha = 0.8;
                 ctx.fillStyle = node.color;
                 ctx.beginPath();
@@ -120,14 +132,8 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
                     const u = (t * 0.12 + index * 0.07) % 1;
                     const x = x1 + (x2 - x1) * u;
                     const y = y1 + (y2 - y1) * u;
-                    const pulse = ctx.createRadialGradient(x, y, 0, x, y, 7);
-                    pulse.addColorStop(0, palette[0]);
-                    pulse.addColorStop(1, "transparent");
                     ctx.globalAlpha = 0.75;
-                    ctx.fillStyle = pulse;
-                    ctx.beginPath();
-                    ctx.arc(x, y, 7, 0, Math.PI * 2);
-                    ctx.fill();
+                    ctx.drawImage(sprites[0], x - 7, y - 7, 14, 14);
                 }
             }
 

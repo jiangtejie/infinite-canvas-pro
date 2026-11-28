@@ -3,6 +3,13 @@ title: 待测试
 description: 当前版本已实现但仍需人工验证的变更项
 ---
 
+## 石墨 + 香槟金视觉重构（P2-B 画廊与性能）
+
+- 提示词库、我的素材、公共素材库：编号、kind/分类语义色、石墨遮罩、桌面 hover 操作浮层（触摸常显）；三页新增 KPI 带。
+- 浅色静态 text-acid → text-acid-ink 共 26 处 / 18 文件；保留公告条 1、hover/group-hover 9、text-acid/NN 17。
+- 神经场光晕改离屏 sprite，draw 内不再每帧 createRadialGradient。
+- 未实测，待人工验收：浅/深色、375/768/1280、卡片 hover/操作浮层、kind 色对比、KPI 数据、sprite 视觉与帧率。
+
 ## 石墨 + 香槟金视觉重构（P2-A 列表与入口）
 
 - 抽取 StatBand，画布/影视/漫画/剧本列表新增 KPI 带；画布/影视/漫画的本地项目按已加载节点统计，云端 stub 回退 summary，剧本走 summaries。
@@ -43,7 +50,7 @@ description: 当前版本已实现但仍需人工验证的变更项
   - 公告条深色底与页面底色的接近程度。
 
 已知项与后续：
-- 浅色 `text-acid` 静态文字对比度约 2.07:1（约 38 处，含脚本/画布/影视/图片页）；公告条为深底保留 `text-acid`。P2-B 逐页改为 `text-acid-ink`。
+- 浅色静态 text-acid 已替换 26 处；剩余 hover 9 + 半透明 17 处浅色仍低对比，P4 处理；公告条深底保留。
 - `--silver` / `--silver-ink` / `--faint` 已定义。
 - reduced-motion 与 1440 档未纳入本轮人工验收。
 - popover 箭头与公告条深色底的观感待目视。

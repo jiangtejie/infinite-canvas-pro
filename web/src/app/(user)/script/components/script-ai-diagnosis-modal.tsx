@@ -48,7 +48,7 @@ export function ScriptAiDiagnosisModal({ open, project, scene, onClose }: Script
             <div className="grid gap-3 py-1">
                 {!diagnosis ? (
                     <div className="grid justify-items-center gap-3 px-4 py-10 text-center">
-                        <span className="grid size-11 place-items-center rounded-xl border border-acid/30 bg-acid/[0.06] text-acid"><Sparkles className="size-5" /></span>
+                        <span className="grid size-11 place-items-center rounded-xl border border-acid/30 bg-acid/[0.06] text-acid-ink"><Sparkles className="size-5" /></span>
                         <p className="text-sm font-medium text-foreground">检查这场戏是否成立</p>
                         <p className="max-w-sm text-[11px] leading-5 text-muted-foreground">用文本模型读这场戏的目标、冲突、转折和对白，给出场次成立度、问题和改法；只给建议，不会自动修改正文。</p>
                         <span className="font-mono text-[9px] tracking-[0.14em] text-muted-foreground/50 uppercase">模型 · {textModel || "未选择"}</span>
@@ -58,7 +58,7 @@ export function ScriptAiDiagnosisModal({ open, project, scene, onClose }: Script
                 ) : (
                     <>
                         <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/40 p-3">
-                            <span className="grid size-12 shrink-0 place-items-center rounded-full border border-acid/35 bg-acid/10 font-mono text-sm font-semibold text-acid">{diagnosis.score}</span>
+                            <span className="grid size-12 shrink-0 place-items-center rounded-full border border-acid/35 bg-acid/10 font-mono text-sm font-semibold text-acid-ink">{diagnosis.score}</span>
                             <div className="min-w-0">
                                 <p className="text-[10px] tracking-[0.14em] text-muted-foreground/60 uppercase">场次成立度</p>
                                 <p className="mt-1 text-xs leading-5 text-foreground/85">{diagnosis.summary || "AI 没有给出总结。"}</p>

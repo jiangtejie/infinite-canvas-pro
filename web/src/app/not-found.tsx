@@ -15,7 +15,7 @@ export default function NotFound() {
                     <div aria-hidden className="neon-bloom-a -left-8 top-0 h-[180px] w-[240px] opacity-60" />
                     <span className="eyebrow relative inline-flex items-center gap-2"><span className="punk-signal" aria-hidden />404 / NOT FOUND</span>
                     <div className="relative mt-6 font-mono text-6xl font-semibold tracking-tight text-foreground/90">
-                        4<span className="text-acid">0</span>4
+                        4<span className="text-acid-ink">0</span>4
                     </div>
                     <h1 className="mt-5 text-2xl font-semibold tracking-[-0.02em]">页面不存在</h1>
                     <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">这个地址没有对应的页面，可能已经移动或被合并。</p>

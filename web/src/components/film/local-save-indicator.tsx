@@ -21,7 +21,7 @@ export function LocalSaveIndicator({ className, compact = false }: { className?:
                 className,
             )}
         >
-            <Icon className={cn("size-3 shrink-0", (state.visual === "saving" || state.visual === "syncing") && "animate-spin", state.visual === "saved" && "text-acid")} aria-hidden />
+            <Icon className={cn("size-3 shrink-0", (state.visual === "saving" || state.visual === "syncing") && "animate-spin", state.visual === "saved" && "text-acid-ink")} aria-hidden />
             <span>{state.label}</span>
             <span className="text-muted-foreground/50">{state.suffix}</span>
         </span>

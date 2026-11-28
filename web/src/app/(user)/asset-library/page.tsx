@@ -10,6 +10,7 @@ import { FilterTagGroup } from "@/components/ui/filter-tag-group";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { ErrorState } from "@/components/ui/state-panel";
+import { StatBand } from "@/components/ui/stat-band";
 import { getProxyUrl } from "@/services/image-storage";
 import { useAssetStore } from "@/stores/use-asset-store";
 import { fetchAssetLibrary, type AssetLibraryItem } from "@/services/api/assets";
@@ -95,6 +96,15 @@ export default function AssetLibraryPage() {
                         actions={<Button className="max-sm:!h-10" href="/assets">返回我的素材</Button>}
                     />
 
+                    <StatBand
+                        items={[
+                            { label: "素材", value: total, pending: query.isLoading || query.isError },
+                            { label: "分类", value: categories.length, pending: query.isLoading || query.isError },
+                            { label: "标签", value: availableTags.length, pending: query.isLoading || query.isError },
+                            { label: "当前结果", value: items.length, pending: query.isLoading || query.isError, accent: true },
+                        ]}
+                    />
+
                     <section className="flex flex-col gap-4">
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                             <SearchField
@@ -158,6 +168,7 @@ export default function AssetLibraryPage() {
                                     <div key={asset.id} className="enter-up" style={{ "--enter-index": Math.min(index, 10) } as React.CSSProperties}>
                                         <AssetBrowserCard
                                             item={toBrowserItem(asset)}
+                                            index={index}
                                             onOpen={() => setSelectedAsset(asset)}
                                             actions={
                                                 <>

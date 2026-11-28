@@ -102,7 +102,7 @@ export default function FilmPage() {
                 {selectedIds.length ? (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-acid/30 bg-acid/[0.06] px-4 py-2.5">
                         <div className="flex items-center gap-2 text-xs">
-                            <span className="font-mono tracking-[0.14em] text-acid uppercase">SELECTED</span>
+                            <span className="font-mono tracking-[0.14em] text-acid-ink uppercase">SELECTED</span>
                             <span className="text-muted-foreground">已选 {selectedIds.length} 个项目</span>
                         </div>
                         <Button size="small" danger icon={<Trash2 className="size-3.5" />} onClick={() => setDeleteIds(selectedIds)}>删除选中</Button>

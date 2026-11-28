@@ -858,7 +858,7 @@ export default function ImagePage() {
                     }}
                 >
                     <span className="size-1.5 rounded-full bg-acid shadow-[0_0_10px_var(--acid)]" aria-hidden />
-                    <WandSparkles className="size-4 text-acid" />
+                    <WandSparkles className="size-4 text-acid-ink" />
                     工作流
                 </button>
             ) : null}

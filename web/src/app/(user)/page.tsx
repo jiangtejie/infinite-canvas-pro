@@ -70,7 +70,7 @@ const HOME_TOOL_TONES: Record<NavigationToolSlug, { line: string; ink: string }>
     film: { line: "var(--cyan)", ink: "var(--cyan-ink)" },
     script: { line: "var(--mint)", ink: "var(--mint-ink)" },
     assets: { line: "var(--rose)", ink: "var(--rose-ink)" },
-    asset-library: { line: "var(--silver)", ink: "var(--silver-ink)" },
+    "asset-library": { line: "var(--silver)", ink: "var(--silver-ink)" },
     marketing: { line: "var(--brand)", ink: "var(--brand-ink)" },
     prompts: { line: "var(--mint)", ink: "var(--mint-ink)" },
 };

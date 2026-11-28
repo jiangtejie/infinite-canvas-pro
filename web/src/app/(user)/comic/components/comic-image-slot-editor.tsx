@@ -105,7 +105,7 @@ export function ComicImageSlotEditor({ slot, label, onChange, disabled }: {
                         <button
                             key={rating}
                             type="button"
-                            className={cn("grid size-5 place-items-center rounded border text-[9px]", (active.rating || 0) >= rating ? "border-acid/60 text-acid" : "border-border/60 text-muted-foreground/50 hover:text-foreground")}
+                            className={cn("grid size-5 place-items-center rounded border text-[9px]", (active.rating || 0) >= rating ? "border-acid/60 text-acid-ink" : "border-border/60 text-muted-foreground/50 hover:text-foreground")}
                             aria-label={`评分 ${rating}`}
                             onClick={() => rate(rating)}
                         >
@@ -144,7 +144,7 @@ function SlotThumbnail({ image, active, index, onSelect }: { image: ComicImageSl
                 {src ? <img src={src} alt={image.label || `版本 ${index + 1}`} className="size-full object-cover" /> : <ImagePlus className="size-3.5" />}
             </span>
             <span className="absolute left-0.5 top-0.5 rounded bg-background/80 px-1 font-mono text-[7px] text-foreground/70">v{index + 1}</span>
-            {image.rating ? <span className="absolute right-0.5 top-0.5 rounded bg-background/80 px-1 font-mono text-[7px] text-acid">{"★".repeat(image.rating)}</span> : null}
+            {image.rating ? <span className="absolute right-0.5 top-0.5 rounded bg-background/80 px-1 font-mono text-[7px] text-acid-ink">{"★".repeat(image.rating)}</span> : null}
         </button>
     );
 }

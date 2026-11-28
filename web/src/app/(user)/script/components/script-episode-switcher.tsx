@@ -28,7 +28,7 @@ export function ScriptEpisodeSwitcher({ episodes, value, onChange, onAdd }: Scri
                         type="button"
                         onClick={() => onChange(episode.id)}
                         aria-pressed={value === episode.id}
-                        className={cn("flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors", value === episode.id ? "bg-acid/10 text-acid" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}
+                        className={cn("flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors", value === episode.id ? "bg-acid/10 text-acid-ink" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}
                     >
                         <span className="min-w-0">
                             <span className="flex items-center gap-1 text-[11px] font-medium">{episode.title}{locked ? <Lock className="size-2.5" /> : null}</span>

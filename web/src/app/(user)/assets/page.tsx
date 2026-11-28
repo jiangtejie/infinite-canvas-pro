@@ -10,6 +10,7 @@ import { AssetBrowserCard, AssetBrowserEmpty, AssetBrowserLoading, AssetKindFilt
 import { AssetDetailDrawer, type AssetDetailModel } from "@/components/assets/asset-detail-drawer";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
+import { StatBand } from "@/components/ui/stat-band";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { FilterTagGroup } from "@/components/ui/filter-tag-group";
 import { useCopyText } from "@/hooks/use-copy-text";
@@ -39,6 +40,10 @@ export default function AssetsPage() {
     const [assetsHydrated, setAssetsHydrated] = useState(false);
     const categories = useMemo(() => Array.from(new Set(assets.flatMap((asset) => asset.category ? [asset.category] : []))), [assets]);
     const tags = useMemo(() => Array.from(new Set(assets.flatMap((asset) => asset.tags))), [assets]);
+    const kindCounts = useMemo(() => assets.reduce((acc, asset) => {
+        acc[asset.kind] += 1;
+        return acc;
+    }, { text: 0, image: 0, video: 0, audio: 0 }), [assets]);
 
     const filteredAssets = useMemo(() => {
         const query = keyword.trim().toLowerCase();
@@ -182,6 +187,15 @@ export default function AssetsPage() {
                         }
                     />
 
+                    <StatBand
+                        items={[
+                            { label: "素材", value: assets.length, pending: !assetsHydrated },
+                            { label: "文本", value: kindCounts.text, pending: !assetsHydrated },
+                            { label: "图片", value: kindCounts.image, pending: !assetsHydrated },
+                            { label: "音视频", value: kindCounts.video + kindCounts.audio, pending: !assetsHydrated, accent: true },
+                        ]}
+                    />
+
                     <section className="flex flex-col gap-4">
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                             <SearchField
@@ -217,6 +231,7 @@ export default function AssetsPage() {
                                     <div key={asset.id} className="enter-up" style={{ "--enter-index": Math.min(index, 10) } as React.CSSProperties}>
                                         <AssetBrowserCard
                                             item={toBrowserItem(asset)}
+                                            index={index}
                                             onOpen={() => setPreviewAsset(asset)}
                                             actions={
                                                 <>

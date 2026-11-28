@@ -518,7 +518,7 @@ export function AppConfigModal() {
                                         className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${activeSection === item.id ? "bg-muted/60 text-foreground" : "text-muted-foreground hover:bg-muted/35 hover:text-foreground"}`}
                                         aria-current={activeSection === item.id ? "true" : undefined}
                                     >
-                                        <span className={`font-mono text-[9px] tracking-[0.16em] ${activeSection === item.id ? "text-acid" : "text-muted-foreground/45"}`}>{String(index + 1).padStart(2, "0")}</span>
+                                        <span className={`font-mono text-[9px] tracking-[0.16em] ${activeSection === item.id ? "text-acid-ink" : "text-muted-foreground/45"}`}>{String(index + 1).padStart(2, "0")}</span>
                                         <span>{item.label}</span>
                                     </button>
                                 ))}
@@ -619,9 +619,9 @@ export function AppConfigModal() {
                             <div className="font-medium text-foreground">云端渠道</div>
                             <div className="mt-1">后台转发请求，可用 {modelChannel?.availableModels.length || 0} 个模型。</div>
                             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                                <CreditSymbol className="text-acid" />
+                                <CreditSymbol className="text-acid-ink" />
                                 <span>按模型单价扣点，余额 {user?.credits?.toLocaleString() ?? 0}。</span>
-                                <a href="/account?tab=recharge" className="text-acid underline-offset-2 hover:underline">充值</a>
+                                <a href="/account?tab=recharge" className="text-acid-ink underline-offset-2 hover:underline">充值</a>
                             </div>
                         </div>
                     )}
@@ -842,7 +842,7 @@ function SectionHeading({ index, title }: { index: string; title: string }) {
 function FeatureSwitch({ icon, title, description, checked, onChange }: { icon: ReactNode; title: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
     return (
         <div className="group flex cursor-pointer items-start gap-3 px-3.5 py-3 transition-colors hover:bg-muted/25" onClick={() => onChange(!checked)}>
-            <div className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border transition-colors ${checked ? "border-acid/30 bg-acid/[0.06] text-acid" : "border-border/60 bg-background/40 text-muted-foreground"}`}>
+            <div className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border transition-colors ${checked ? "border-acid/30 bg-acid/[0.06] text-acid-ink" : "border-border/60 bg-background/40 text-muted-foreground"}`}>
                 {icon}
             </div>
             <div className="min-w-0 flex-1">

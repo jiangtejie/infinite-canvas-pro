@@ -118,7 +118,7 @@ export function ComicCastStage({ project, onChange }: { project: ComicProject; o
                                     onChange={(next) => patchCharacter(character.id, next)}
                                     actions={<>
                                         {libraryEntry && comicLibraryEntryIsNewer(libraryEntry, character) ? (
-                                            <Button type="text" size="small" className="!h-8 !px-1.5 !text-[10px] !text-acid" onClick={() => updateCharacterFromLibrary(character, libraryEntry)}>库有更新</Button>
+                                            <Button type="text" size="small" className="!h-8 !px-1.5 !text-[10px] text-acid-ink!" onClick={() => updateCharacterFromLibrary(character, libraryEntry)}>库有更新</Button>
                                         ) : null}
                                         <Button type="text" size="small" className="!h-8 !w-8 !min-w-8 !p-0" icon={<Library className="size-3.5" />} aria-label="存入角色库" title="存入角色库" onClick={() => saveCharacterToLibrary(character)} />
                                         <Button type="text" danger size="small" className="!h-8 !w-8 !min-w-8 !p-0" icon={<Trash2 className="size-3.5" />} aria-label="删除角色" onClick={() => void removeCharacter(character)} />
@@ -151,7 +151,7 @@ export function ComicCastStage({ project, onChange }: { project: ComicProject; o
                             <div className="flex items-center gap-2">
                                 <Input value={location.name} maxLength={100} placeholder="场景名" onChange={(event) => patchLocation(location.id, { name: event.target.value })} />
                                 {libraryEntry && comicLibraryEntryIsNewer(libraryEntry, location) ? (
-                                    <Button type="text" size="small" className="!h-8 !px-1.5 !text-[10px] !text-acid" onClick={() => updateLocationFromLibrary(location, libraryEntry)}>库有更新</Button>
+                                    <Button type="text" size="small" className="!h-8 !px-1.5 !text-[10px] text-acid-ink!" onClick={() => updateLocationFromLibrary(location, libraryEntry)}>库有更新</Button>
                                 ) : null}
                                 <Button type="text" size="small" className="!h-8 !w-8 !min-w-8 !p-0" icon={<Library className="size-3.5" />} aria-label="存入场景库" title="存入场景库" onClick={() => saveLocationToLibrary(location)} />
                                 <Button type="text" danger size="small" className="!h-8 !w-8 !min-w-8 !p-0" icon={<Trash2 className="size-3.5" />} aria-label="删除场景" onClick={() => void removeLocation(location)} />

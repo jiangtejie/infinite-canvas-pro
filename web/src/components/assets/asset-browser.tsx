@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Button, Tag } from "antd";
 
 import { FilterTagGroup } from "@/components/ui/filter-tag-group";
@@ -11,6 +11,13 @@ import type { AssetKind } from "@/stores/use-asset-store";
 export type AssetFilterKind = AssetKind | "all";
 
 const KIND_LABELS: Record<AssetKind, string> = { text: "文本", image: "图片", video: "视频", audio: "音频" };
+
+const KIND_TONES: Record<AssetKind, { line: string; ink: string }> = {
+    text: { line: "var(--mint)", ink: "var(--mint-ink)" },
+    image: { line: "var(--lavender)", ink: "var(--lavender-ink)" },
+    video: { line: "var(--cyan)", ink: "var(--cyan-ink)" },
+    audio: { line: "var(--rose)", ink: "var(--rose-ink)" },
+};
 
 export const ASSET_KIND_OPTIONS: Array<{ label: string; value: AssetFilterKind }> = [
     { label: "全部", value: "all" },
@@ -36,9 +43,11 @@ export type AssetBrowserItem = {
 };
 
 /** 我的素材 / 素材库共用：卡片、类型筛选、加载态与空态。 */
-export function AssetBrowserCard({ item, onOpen, actions }: { item: AssetBrowserItem; onOpen: () => void; actions: ReactNode }) {
+export function AssetBrowserCard({ item, index, onOpen, actions }: { item: AssetBrowserItem; index?: number; onOpen: () => void; actions: ReactNode }) {
+    const tone = KIND_TONES[item.kind];
+    const hasVisual = Boolean(item.coverUrl || item.videoUrl);
     return (
-        <article className="punk-card group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground transition-[border-color,box-shadow] duration-200">
+        <article className="punk-card group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground transition-[border-color,box-shadow] duration-200" style={{ "--kind": tone.line, "--kind-ink": tone.ink } as CSSProperties}>
             <button type="button" className="relative block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-muted/50 text-left" onClick={onOpen} aria-label={`查看 ${item.title}`}>
                 {item.coverUrl ? (
                     <img loading="lazy" decoding="async" src={item.coverUrl} alt={item.title} className="size-full object-cover" />
@@ -47,7 +56,15 @@ export function AssetBrowserCard({ item, onOpen, actions }: { item: AssetBrowser
                 ) : (
                     <span className="flex size-full items-center justify-center bg-muted/60 p-5 text-center text-xs leading-6 text-muted-foreground">{item.summary || "暂无封面"}</span>
                 )}
-                <span className="absolute left-2.5 top-2.5 inline-flex h-5 items-center rounded-full bg-black/55 px-2 font-mono text-[10px] tracking-[0.06em] text-white/90">
+                {hasVisual ? (
+                    <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[color-mix(in_oklch,var(--brand-contrast)_65%,transparent)] to-transparent opacity-80" />
+                ) : null}
+                {typeof index === "number" ? (
+                    <span className="absolute left-2.5 top-2.5 z-10 rounded-[4px] border border-brand/30 bg-[var(--brand-contrast)]/75 px-1.5 font-mono text-[10px] leading-5 text-brand-strong backdrop-blur" aria-hidden>
+                        #{String(index + 1).padStart(2, "0")}
+                    </span>
+                ) : null}
+                <span className="absolute right-2.5 top-2.5 z-10 inline-flex h-5 items-center rounded-[3px] border border-[color:var(--kind)]/40 bg-[var(--brand-contrast)]/70 px-2 font-mono text-[10px] tracking-[0.06em] text-[color:var(--kind)] backdrop-blur">
                     {assetKindLabel(item.kind)}
                 </span>
             </button>
@@ -65,9 +82,10 @@ export function AssetBrowserCard({ item, onOpen, actions }: { item: AssetBrowser
                 ) : null}
                 <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 pt-2.5">
                     <span className="truncate font-mono text-[10.5px] tracking-[0.04em] text-muted-foreground/75">{item.meta}</span>
-                    <div className="flex shrink-0 items-center gap-1 opacity-80 transition-opacity duration-200 group-hover:opacity-100">{actions}</div>
+                    <div className="flex shrink-0 items-center gap-1 opacity-100 transition-opacity duration-200 pointer-events-auto pointer-fine:opacity-0 pointer-fine:pointer-events-none pointer-fine:group-hover:pointer-events-auto pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:pointer-events-auto pointer-fine:group-focus-within:opacity-100">{actions}</div>
                 </div>
             </div>
+            <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-[color:var(--kind-ink)]/45 opacity-0 transition-opacity group-hover:opacity-100" />
         </article>
     );
 }

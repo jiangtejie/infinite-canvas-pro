@@ -125,7 +125,7 @@ export function BottomPromptComposer({ prompt, placeholder, onPromptChange, canG
                                 type="text"
                                 title="参数配置"
                                 aria-label="参数配置"
-                                className={`lg:hidden ${settingsOpen ? "!bg-acid/10 !text-acid" : "!text-foreground/65 hover:!text-foreground"}`}
+                                className={`lg:hidden ${settingsOpen ? "!bg-acid/10 text-acid-ink!" : "!text-foreground/65 hover:!text-foreground"}`}
                                 icon={<SlidersHorizontal className="size-4" />}
                                 onClick={onToggleSettings}
                             />

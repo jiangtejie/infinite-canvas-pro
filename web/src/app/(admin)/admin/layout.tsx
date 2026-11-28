@@ -102,7 +102,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                                                 title={isCollapsed ? item.label : undefined}
                                                 className={cn("admin-nav-item", isCollapsed && "is-collapsed")}
                                             >
-                                                <Icon className={cn("size-4 shrink-0", active ? "text-acid" : "opacity-70")} />
+                                                <Icon className={cn("size-4 shrink-0", active ? "text-acid-ink" : "opacity-70")} />
                                                 {isCollapsed ? null : <span className="truncate">{item.label}</span>}
                                             </Link>
                                         );

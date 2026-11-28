@@ -118,7 +118,7 @@ export default function FilmLibraryPage() {
                                                 type="button"
                                                 onClick={() => { setTab(item.kind); setSelectedId(""); }}
                                                 aria-pressed={tab === item.kind}
-                                                className={cn("rounded px-2.5 py-1 text-[11px] transition-colors", tab === item.kind ? "bg-acid/10 text-acid" : "text-muted-foreground hover:text-foreground")}
+                                                className={cn("rounded px-2.5 py-1 text-[11px] transition-colors", tab === item.kind ? "bg-acid/10 text-acid-ink" : "text-muted-foreground hover:text-foreground")}
                                             >
                                                 {item.label} {lists[item.kind].length}
                                             </button>

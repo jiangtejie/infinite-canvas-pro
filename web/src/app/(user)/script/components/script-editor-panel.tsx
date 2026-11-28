@@ -111,7 +111,7 @@ export function ScriptEditorPanel({ project, episodeId, selectedSceneId, onSelec
                                 key={item.id}
                                 type="button"
                                 onClick={() => onSelectScene(item.id)}
-                                className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors", active ? "bg-acid/10 text-acid" : "text-foreground/80 hover:bg-foreground/5")}
+                                className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors", active ? "bg-acid/10 text-acid-ink" : "text-foreground/80 hover:bg-foreground/5")}
                             >
                                 <span className="font-mono text-[9px] text-muted-foreground/60">{String(item.no).padStart(2, "0")}</span>
                                 <span className="min-w-0 flex-1 truncate text-[11px]">{scriptSceneHeading(item)}</span>
