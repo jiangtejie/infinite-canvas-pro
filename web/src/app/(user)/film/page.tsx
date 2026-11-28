@@ -8,11 +8,13 @@ import { Library, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { PunkAura } from "@/components/ui/punk-aura";
+import { StatBand } from "@/components/ui/stat-band";
 import { EmptyState, LoadingState } from "@/components/ui/state-panel";
 import { CanvasDeleteProjectsDialog } from "../canvas/components/canvas-delete-projects-dialog";
 import { CanvasProjectCard } from "../canvas/components/canvas-project-card";
 import { useCanvasStore } from "../canvas/stores/use-canvas-store";
 import { useCanvasUiStore } from "../canvas/stores/use-canvas-ui-store";
+import { CanvasNodeType } from "../canvas/types";
 import { filmCanvasProjects } from "../canvas/utils/canvas-project-domain";
 
 export default function FilmPage() {
@@ -33,6 +35,18 @@ export default function FilmPage() {
     const maxPage = Math.max(1, Math.ceil(filteredProjects.length / pageSize));
     const currentPage = Math.min(page, maxPage);
     const visibleProjects = filteredProjects.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const totals = useMemo(() => projects.reduce((acc, project) => {
+        const loaded = project.loaded !== false;
+        const film = project.summary?.film;
+        const scenes = loaded ? project.nodes.filter((node) => node.type === CanvasNodeType.FilmScene).length : film?.scenes ?? 0;
+        const shots = loaded ? project.nodes.filter((node) => node.type === CanvasNodeType.FilmShot).length : film?.shots ?? 0;
+        const videos = loaded ? project.nodes.filter((node) => node.type === CanvasNodeType.FilmShot && Boolean(node.metadata?.filmShot?.videoUrl || node.metadata?.filmShot?.videoStorageKey)).length : film?.videos ?? 0;
+        return {
+            scenes: acc.scenes + scenes,
+            shots: acc.shots + shots,
+            videos: acc.videos + videos,
+        };
+    }, { scenes: 0, shots: 0, videos: 0 }), [projects]);
     const createAndEnter = () => {
         const titles = new Set(projects.map((project) => project.title));
         let title = "未命名影视画布";
@@ -62,6 +76,15 @@ export default function FilmPage() {
                             <Button disabled={!hydrated} type="primary" icon={<Plus className="size-4" />} onClick={createAndEnter}>新建影视画布</Button>
                         </>
                     }
+                />
+
+                <StatBand
+                    items={[
+                        { label: "项目", value: projects.length, pending: !hydrated },
+                        { label: "场", value: totals.scenes, pending: !hydrated },
+                        { label: "镜", value: totals.shots, pending: !hydrated },
+                        { label: "已出视频", value: totals.videos, accent: true, pending: !hydrated },
+                    ]}
                 />
 
                 {projects.length ? (

@@ -42,6 +42,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
         let height = 0;
         let raf = 0;
         let running = false;
+        let onScreen = true;
         let pointerX = 0;
         let pointerY = 0;
         let offsetX = 0;
@@ -143,7 +144,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
         };
 
         const start = () => {
-            if (running || reduced.matches || mobile.matches || document.hidden || canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
+            if (running || !onScreen || reduced.matches || mobile.matches || document.hidden || canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
             running = true;
             raf = requestAnimationFrame(frame);
         };
@@ -189,6 +190,15 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
             if (running) draw(performance.now());
         });
         themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+        const screenObserver = new IntersectionObserver(
+            ([entry]) => {
+                onScreen = entry.isIntersecting;
+                if (!onScreen) stop();
+                else start();
+            },
+            { threshold: 0 },
+        );
+        screenObserver.observe(canvas);
         window.addEventListener("pointermove", onPointer, { passive: true });
         document.addEventListener("visibilitychange", onVisibility);
         reduced.addEventListener("change", onMedia);
@@ -199,6 +209,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
             stop();
             observer.disconnect();
             themeObserver.disconnect();
+            screenObserver.disconnect();
             window.removeEventListener("pointermove", onPointer);
             document.removeEventListener("visibilitychange", onVisibility);
             reduced.removeEventListener("change", onMedia);

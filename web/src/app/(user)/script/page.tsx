@@ -11,6 +11,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { FilmAmbient } from "@/components/film/film-ambient";
 import { LocalSaveIndicator } from "@/components/film/local-save-indicator";
+import { StatBand } from "@/components/ui/stat-band";
 import { EmptyState, LoadingState } from "@/components/ui/state-panel";
 import { useDownloadFile } from "@/hooks/use-download-file";
 import { useUserStore } from "@/stores/use-user-store";
@@ -51,6 +52,7 @@ export default function ScriptListPage() {
     const ordered = useMemo(() => [...summaries].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [summaries]);
     const totalScenes = summaries.reduce((total, project) => total + project.sceneCount, 0);
     const totalWords = summaries.reduce((total, project) => total + project.wordCount, 0);
+    const totalCharacters = useMemo(() => summaries.reduce((total, project) => total + (project.characterCount || 0), 0), [summaries]);
 
     const create = async () => {
         if (!title.trim()) return message.warning("先给剧本起个名字");
@@ -89,6 +91,14 @@ export default function ScriptListPage() {
         <div className="flex h-full flex-col overflow-hidden bg-transparent text-foreground">
             <main className="min-h-0 flex-1 overflow-y-auto bg-transparent"><div className="page-shell flex flex-col gap-7 py-10 sm:py-12">
                 <div className="relative"><FilmAmbient className="-inset-x-6 -top-10 h-[340px] opacity-80 sm:-inset-x-10" /><div className="relative"><PageHeader eyebrow="创作工作台" title="剧本创作" description="用故事圣经、人物、结构和分场推进想法；本机自动保存，登录后同步到账号。" meta={<><span className="chip">{summaries.length} 个剧本</span><span className="chip">{totalScenes} 场</span><span className="chip">{totalWords.toLocaleString()} 字</span><LocalSaveIndicator className="self-center" /></>} actions={<><Button icon={<FileUp className="size-4" />} onClick={() => setImportOpen(true)}>导入剧本</Button><Button type="primary" icon={<Plus className="size-4" />} onClick={() => setCreateOpen(true)}>新建剧本</Button></>} /></div></div>
+                <StatBand
+                    items={[
+                        { label: "剧本", value: summaries.length, pending: !ready },
+                        { label: "场", value: totalScenes, pending: !ready },
+                        { label: "角色", value: totalCharacters, pending: !ready },
+                        { label: "字数", value: totalWords, accent: true, pending: !ready },
+                    ]}
+                />
                 {!ready ? <LoadingState label="正在加载剧本" /> : null}
                 {ready && !summaries.length ? <EmptyState title="还没有剧本" description="从一句 logline 开始，先写故事，再把场次和人物推进成剧本。" icon={<ScrollText className="size-6" />} action={<Button type="primary" icon={<Plus className="size-4" />} onClick={() => setCreateOpen(true)}>新建第一个剧本</Button>} /> : null}
                 {ready && summaries.length ? <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{ordered.map((project, index) => <article key={project.id} style={{ "--enter-index": Math.min(index, 12) } as CSSProperties} className="film-card-hover punk-card enter-up group relative flex flex-col overflow-hidden rounded-xl border border-border/70 bg-card">

@@ -94,8 +94,8 @@ description: 当前项目后续值得处理的事项
 - 【配置】后台系统提示词已按「本地非空优先、否则后台兜底」接入生成链路；管理员强制统一推送模式（不允许用户覆盖）尚未实现，需产品确认。
 - 【CI】tag 发版（`docker-image.yml`）目前只受 Dockerfile 里的 `typecheck` 保护，不跑 `go test` / `bun test` / `lint`；`ci.yml` 只覆盖 main 与 PR。要让发版必须过测试，需给 build job 复用 CI 结果或加 `needs`。
 
-## 石墨 + 香槟金 P2 入口补全
+## 石墨 + 香槟金 P2-B 画廊与性能补全
 
-- 首页提示词画廊改为封面覆盖层 + 编号；最近画布改为 chip；工具卡补真正的悬停连线路径。
-- 首页/登录神经场增加 IntersectionObserver，滚出视口停止绘制。
-- KPI CountUp 中途换值回跳、aria-live 细化和神经场离屏 sprite 优化。
+- 提示词库、我的素材、公共素材库卡片改为封面覆盖层 + 编号 + kind 语义色与 hover 操作浮层。
+- 神经场离屏 sprite 优化，减少每帧 createRadialGradient 的 GC 压力。
+- 浅色 text-acid 静态文字逐页换 text-acid-ink（约 38 处，公告条深底保留 text-acid）。

@@ -63,10 +63,13 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
 
     return (
         <article
-            className={`punk-card group relative flex min-h-[214px] cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-card-foreground ${selected ? "border-acid/45" : "border-border"}`}
+            className={`punk-card group relative flex min-h-[214px] cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-card-foreground ${selected ? "border-brand-ink! shadow-[0_0_0_1px_color-mix(in_oklch,var(--brand-ink)_55%,transparent)]!" : "border-border"}`}
             onClick={() => !editing && open()}
         >
             <div className="relative h-[104px] shrink-0 overflow-hidden border-b border-border/70 bg-muted/40">
+                <span aria-hidden className="absolute left-2 top-2 z-10 rounded-[4px] border border-brand/30 bg-[var(--brand-contrast)]/75 px-1.5 font-mono text-[10px] leading-5 text-brand-strong backdrop-blur">
+                    {String(index + 1).padStart(2, "0")}
+                </span>
                 {previews.length ? (
                     <div className="flex h-full gap-1 p-1">
                         {previews.map((node) => (
@@ -74,9 +77,8 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
                         ))}
                     </div>
                 ) : (
-                    <div className="relative flex h-full items-center justify-center overflow-hidden">
+                    <div className="relative h-full overflow-hidden">
                         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle,var(--grid-dot)_1px,transparent_1.2px)] [background-size:14px_14px] opacity-70" />
-                        <span className="relative font-mono text-3xl font-semibold tracking-tight text-foreground/20 tabular-nums">{String(index + 1).padStart(2, "0")}</span>
                     </div>
                 )}
                 <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-card to-transparent" />

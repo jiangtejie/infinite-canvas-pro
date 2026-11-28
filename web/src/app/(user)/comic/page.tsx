@@ -7,11 +7,13 @@ import { BookOpen, Library, Plus, Upload } from "lucide-react";
 import { saveAs } from "file-saver";
 
 import { PageHeader } from "@/components/ui/page-header";
+import { StatBand } from "@/components/ui/stat-band";
 import { EmptyState, LoadingState } from "@/components/ui/state-panel";
 import { CanvasDeleteProjectsDialog } from "../canvas/components/canvas-delete-projects-dialog";
 import { CanvasProjectCard } from "../canvas/components/canvas-project-card";
 import { useCanvasStore, type CanvasProject } from "../canvas/stores/use-canvas-store";
 import { comicCanvasProjects } from "../canvas/utils/canvas-project-domain";
+import { comicProjectCardSummary } from "../canvas/utils/comic-book-state";
 import { parseComicCanvasProjectBackup, serializeComicCanvasProject } from "../canvas/[id]/lib/comic-canvas-backup";
 
 export default function ComicListPage() {
@@ -23,6 +25,16 @@ export default function ComicListPage() {
     const importProject = useCanvasStore((state) => state.importProject);
     const importInputRef = useRef<HTMLInputElement>(null);
     const ordered = useMemo(() => [...comicCanvasProjects(projects)].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)), [projects]);
+    const totals = useMemo(() => ordered.reduce((acc, project) => {
+        const loaded = project.loaded !== false;
+        const summary = project.summary?.comic;
+        const local = loaded ? comicProjectCardSummary(project) : null;
+        return {
+            pages: acc.pages + (local ? local.pageCount : summary?.pages ?? 0),
+            composed: acc.composed + (local ? local.composedCount : summary?.composed ?? 0),
+            missing: acc.missing + (local ? local.missingCount : summary?.missing ?? 0),
+        };
+    }, { pages: 0, composed: 0, missing: 0 }), [ordered]);
     const create = () => {
         const id = createComicProject();
         router.push(`/comic/studio/${id}`);
@@ -63,6 +75,14 @@ export default function ComicListPage() {
                             <Button type="primary" icon={<Plus className="size-4" />} onClick={create}>新建漫画</Button>
                         </>
                     }
+                />
+                <StatBand
+                    items={[
+                        { label: "项目", value: ordered.length, pending: !hydrated },
+                        { label: "页", value: totals.pages, pending: !hydrated },
+                        { label: "已合成", value: totals.composed, pending: !hydrated },
+                        { label: "缺页", value: totals.missing, accent: totals.missing > 0, pending: !hydrated },
+                    ]}
                 />
                 {!hydrated ? <LoadingState label="正在加载漫画项目" /> : null}
                 {hydrated && !ordered.length ? (

@@ -9,8 +9,8 @@ import { useRouter } from "next/navigation";
 
 import { navigationTools, type NavigationToolSlug } from "@/constant/navigation-tools";
 import { EmptyState, ErrorState } from "@/components/ui/state-panel";
-import { CountUp } from "@/components/ui/count-up";
 import { NeuralField } from "@/components/ui/neural-field";
+import { StatBand } from "@/components/ui/stat-band";
 import { fetchPrompts, type Prompt } from "@/services/api/prompts";
 import { cn, errorMessage } from "@/lib/utils";
 import { uploadAssetMediaFile } from "@/services/file-storage";
@@ -257,7 +257,7 @@ export default function IndexPage() {
                     {hydrated && recentProjects.length ? (
                         <div className="mt-5 flex w-full max-w-[860px] min-w-0 items-center gap-2 sm:gap-3" role="group" aria-label="继续最近画布">
                             <span className="shrink-0 text-xs text-muted-foreground">继续创作</span>
-                            <Link href={`/canvas/${recentProjects[0].id}`} className="group flex min-w-0 flex-1 items-center gap-2 truncate text-sm font-medium text-foreground hover:text-acid">
+                            <Link href={`/canvas/${recentProjects[0].id}`} className="group flex min-w-0 flex-1 items-center gap-2 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-brand/40 hover:bg-card">
                                 <Maximize2 className="size-4 shrink-0 text-muted-foreground group-hover:text-acid" aria-hidden />
                                 <span className="truncate">{recentProjects[0].title || "未命名画布"}</span>
                                 <span className="hidden shrink-0 text-xs font-normal text-muted-foreground sm:inline">{formatRecentTime(recentProjects[0].updatedAt)}</span>
@@ -269,23 +269,15 @@ export default function IndexPage() {
                     <input ref={uploadInputRef} hidden type="file" accept="image/*,video/*,audio/*" onChange={onUploadInputChange} />
                 </section>
 
-                <section className="relative mx-auto mt-10 w-full max-w-[860px]" aria-label="创作概览">
-                    <div className="grid grid-cols-2 border-y border-border/60 sm:grid-cols-4">
-                        {[
-                            { label: "画布", value: projects.length, pending: !hydrated },
-                            { label: "工具入口", value: navigationTools.length },
-                            { label: "提示词库", value: promptTotal, pending: promptShowcaseStatus !== "success", accent: true },
-                            { label: "素材", value: assetCount },
-                        ].map((item, index) => (
-                            <div key={item.label} className={cn("px-4 py-5 text-center", index > 0 && "border-l border-border/60", index === 2 && "max-sm:border-l-0 max-sm:border-t max-sm:border-border/60", index === 3 && "max-sm:border-t max-sm:border-border/60")}>
-                                <p className={cn("text-[32px] font-semibold tabular-nums", item.accent ? "text-acid-ink" : "text-foreground")}>
-                                    {item.pending ? "—" : <CountUp value={item.value} />}
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">{item.label}</p>
-                            </div>
-                        ))}
-                    </div>
-                </section>
+                <StatBand
+                    className="mx-auto mt-10 w-full max-w-[860px]"
+                    items={[
+                        { label: "画布", value: projects.length, pending: !hydrated },
+                        { label: "工具入口", value: navigationTools.length },
+                        { label: "提示词库", value: promptTotal, pending: promptShowcaseStatus !== "success", accent: true },
+                        { label: "素材", value: assetCount },
+                    ]}
+                />
 
                 <section className="relative mt-10 sm:mt-12" aria-labelledby="home-tools-title">
                     <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -306,6 +298,7 @@ export default function IndexPage() {
                                 <span aria-hidden className="absolute right-3.5 top-3 font-mono text-[10px] tracking-[0.16em] text-muted-foreground/35 tabular-nums">
                                     {String(index + 1).padStart(2, "0")}
                                 </span>
+                                <span aria-hidden className="absolute left-0 top-[40px] h-px w-5 bg-[var(--tool)] opacity-0 transition-opacity group-hover:opacity-90" />
                                 <span
                                     className="relative grid size-10 shrink-0 place-items-center rounded-[6px] border transition-colors"
                                     style={{
@@ -377,8 +370,11 @@ export default function IndexPage() {
                                     style={{ "--enter-index": Math.min(index + 2, 8) } as CSSProperties}
                                 >
                                     <img src={item.coverUrl} alt={item.title} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none" />
-                                    <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent opacity-90" />
-                                    <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-acid/40 opacity-0 transition-opacity group-hover:opacity-100" />
+                                    <span aria-hidden className="absolute left-3 top-3 z-10 inline-flex h-5 items-center rounded-[4px] border border-brand/30 bg-[var(--brand-contrast)]/75 px-1.5 font-mono text-[10px] tracking-[0.1em] text-brand-strong backdrop-blur">
+                                        #{String(index + 1).padStart(2, "0")}
+                                    </span>
+                                    <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_oklch,var(--brand-contrast)_90%,transparent)] via-[color-mix(in_oklch,var(--brand-contrast)_45%,transparent)] to-transparent opacity-90" />
+                                    <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-brand/50 opacity-0 transition-opacity group-hover:opacity-100" />
                                     <div className="absolute inset-x-0 bottom-0 p-4 pt-12 text-white sm:p-5 sm:pt-14">
                                         <div className="mb-2 flex flex-wrap gap-1.5">
                                             {item.tags.slice(0, 2).map((tag) => (

@@ -3,6 +3,14 @@ title: 待测试
 description: 当前版本已实现但仍需人工验证的变更项
 ---
 
+## 石墨 + 香槟金视觉重构（P2-A 列表与入口）
+
+- 抽取 StatBand，画布/影视/漫画/剧本列表新增 KPI 带；画布/影视/漫画的本地项目按已加载节点统计，云端 stub 回退 summary，剧本走 summaries。
+- 首页提示词画廊加编号与石墨遮罩；最近画布改 pill；工具卡补悬停连接线；KPI 改用 StatBand。
+- 项目卡封面加左上编号，选中态改香槟描边 + 内环；空封面不再重复大序号。
+- 神经场增加 IntersectionObserver，滚出视口暂停；CountUp 中途换值从当前显示继续。
+- 未实测：浅/深色、375/768/1280、游客/登录/KPI 与卡片数字一致性、滚动暂停、CountUp 连续性、项目卡选中态、编号遮罩对比度、工具卡悬停连接线、最近画布 pill。
+
 ## 石墨 + 香槟金视觉重构（P1 入口页）
 
 - 登录页左栏改为石墨舞台：神经粒子、呼吸光晕、香槟渐变标题；右栏表单不变。
@@ -12,11 +20,10 @@ description: 当前版本已实现但仍需人工验证的变更项
 
 未实测与已知项（未实测，待人工验收）：
 - reduced-motion 下 `stage-halo` 停帧、运行时浅/深主题切换神经场换色、dev StrictMode 下 CountUp 从 0 滚动。
-- 首页 hero 神经场滚出视口后仍持续 rAF，暂无 IntersectionObserver 停止绘制；P2 补 IntersectionObserver。
+- 首页 hero 神经场滚出视口暂停已在 P2-A 补上（IntersectionObserver），待实测。
 - 提示词库加载中/失败时 KPI 显示「—」，与下方错误态一致；待实测。
-- CountUp 已加 1s 与 aria 终值；中途换值回跳留 P2。
-- 560px 神经场高度与 KPI 上沿、KPI 分隔线 alpha、工具卡 before 细线 / 光晕 / 悬停描边、浅色登录舞台对比度均未实测。
-- KPI 在游客 / 登录态、素材尚未 hydrate 时的数值准确性未实测。
+- CountUp 已加 1s 与 aria 终值；中途换值已在 P2-A 改为从当前显示继续，待实测。
+- 560px 神经场高度与 KPI 上沿、StatBand 分隔线 alpha、工具卡 before 细线 / 光晕 / 悬停描边、浅色登录舞台对比度均未实测。
 
 ## 石墨 + 香槟金视觉重构（P0 基底）
 
@@ -36,8 +43,8 @@ description: 当前版本已实现但仍需人工验证的变更项
   - 公告条深色底与页面底色的接近程度。
 
 已知项与后续：
-- 浅色 `text-acid` 静态文字对比度约 2.07:1（约 29 处，含脚本/画布/影视/图片页）；公告条为深底保留 `text-acid`。P2 逐页改为 `text-acid-ink`。
-- `--silver`、`--faint` token 尚未定义，P1 补齐。
+- 浅色 `text-acid` 静态文字对比度约 2.07:1（约 38 处，含脚本/画布/影视/图片页）；公告条为深底保留 `text-acid`。P2-B 逐页改为 `text-acid-ink`。
+- `--silver` / `--silver-ink` / `--faint` 已定义。
 - reduced-motion 与 1440 档未纳入本轮人工验收。
 - popover 箭头与公告条深色底的观感待目视。
 

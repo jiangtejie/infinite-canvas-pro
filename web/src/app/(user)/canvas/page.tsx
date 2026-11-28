@@ -8,6 +8,7 @@ import { Download, FileUp, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { PunkAura } from "@/components/ui/punk-aura";
+import { StatBand } from "@/components/ui/stat-band";
 import { LoadingState, EmptyState } from "@/components/ui/state-panel";
 import { readZip } from "@/lib/zip";
 import { setMediaBlob } from "@/services/file-storage";
@@ -41,6 +42,12 @@ export default function CanvasPage() {
     const maxPage = Math.max(1, Math.ceil(filteredProjects.length / pageSize));
     const currentPage = Math.min(page, maxPage);
     const visibleProjects = filteredProjects.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const totals = useMemo(() => projects.reduce((acc, project) => {
+        const nodes = project.loaded === false ? project.summary?.nodeCount ?? 0 : project.nodes.length;
+        const connections = project.loaded === false ? project.summary?.connectionCount ?? 0 : project.connections.length;
+        const recent = Date.parse(project.updatedAt) > Date.now() - 7 * 864e5 ? 1 : 0;
+        return { nodes: acc.nodes + nodes, connections: acc.connections + connections, recent: acc.recent + recent };
+    }, { nodes: 0, connections: 0, recent: 0 }), [projects]);
 
     const enterProject = (id: string) => {
         router.push(`/canvas/${id}`);
@@ -98,6 +105,15 @@ export default function CanvasPage() {
                             </Button>
                         </>
                     }
+                />
+
+                <StatBand
+                    items={[
+                        { label: "画布", value: projects.length, pending: !hydrated },
+                        { label: "节点", value: totals.nodes, pending: !hydrated },
+                        { label: "连线", value: totals.connections, pending: !hydrated },
+                        { label: "近 7 天更新", value: totals.recent, accent: true, pending: !hydrated },
+                    ]}
                 />
 
                 {projects.length ? (
