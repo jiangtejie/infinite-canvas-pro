@@ -8,6 +8,7 @@ import { Field } from "@/components/ui/field";
 import { EmptyState } from "@/components/ui/state-panel";
 import type { ScriptCharacter, ScriptProjectDocument } from "../types";
 import { createScriptCharacter } from "../utils/script-project";
+import { ScriptCharacterGraph } from "./script-character-graph";
 
 type ScriptCharactersPanelProps = {
     project: ScriptProjectDocument;
@@ -17,7 +18,17 @@ type ScriptCharactersPanelProps = {
 export function ScriptCharactersPanel({ project, onUpdate }: ScriptCharactersPanelProps) {
     const confirm = useConfirm();
     const updateCharacter = (id: string, patch: Partial<ScriptCharacter>) => {
-        onUpdate((current) => ({ ...current, characters: current.characters.map((character) => character.id === id ? { ...character, ...patch } : character) }));
+        onUpdate((current) => {
+            const previous = current.characters.find((character) => character.id === id);
+            const nextName = patch.name;
+            return {
+                ...current,
+                characters: current.characters.map((character) => character.id === id ? { ...character, ...patch } : character),
+                episodes: previous && typeof nextName === "string" && nextName !== previous.name
+                    ? current.episodes.map((episode) => ({ ...episode, scenes: episode.scenes.map((scene) => ({ ...scene, characters: scene.characters.map((name) => name === previous.name ? nextName : name) })) }))
+                    : current.episodes,
+            };
+        });
     };
     const addCharacter = () => {
         onUpdate((current) => ({ ...current, characters: [...current.characters, createScriptCharacter()] }));
@@ -32,6 +43,7 @@ export function ScriptCharactersPanel({ project, onUpdate }: ScriptCharactersPan
                 <span className="text-xs text-muted-foreground/70">人物不是标签，是欲望、缺陷和变化。</span>
                 <Button size="small" type="primary" icon={<Plus className="size-3.5" />} onClick={addCharacter}>添加角色</Button>
             </div>
+            {project.characters.length >= 2 ? <ScriptCharacterGraph characters={project.characters} scenes={project.episodes.flatMap((episode) => episode.scenes)} /> : null}
             {project.characters.length === 0 ? (
                 <EmptyState className="rounded-xl border border-dashed border-border/70 bg-card/25 py-10" title="还没有人物" description="先加主角和对手，把 want / need / flaw 写清楚。" />
             ) : (

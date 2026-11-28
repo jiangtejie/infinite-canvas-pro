@@ -75,13 +75,13 @@ export function ScriptAiDiagnosisModal({ open, project, scene, onClose }: Script
                                                 <span className="text-xs font-medium text-foreground/90">{issue.title}</span>
                                             </div>
                                             {issue.detail ? <p className="text-[11px] leading-5 text-muted-foreground/80">问题：{issue.detail}</p> : null}
-                                            {issue.suggestion ? <p className="rounded-md bg-acid/[0.05] px-2 py-1.5 text-[11px] leading-5 text-acid/90">改法：{issue.suggestion}</p> : null}
+                                            {issue.suggestion ? <p className="rounded-md bg-acid/[0.05] px-2 py-1.5 text-[11px] leading-5 text-acid-ink/90">改法：{issue.suggestion}</p> : null}
                                         </div>
                                     );
                                 })}
                             </div>
                         ) : (
-                            <div className="flex items-center gap-2 rounded-lg border border-acid/25 bg-acid/[0.04] p-3 text-[11px] leading-5 text-acid/90">
+                            <div className="flex items-center gap-2 rounded-lg border border-acid/25 bg-acid/[0.04] p-3 text-[11px] leading-5 text-acid-ink/90">
                                 <CheckCircle2 className="size-4 shrink-0" />
                                 这场戏的目标、冲突和转折是成立的，可以继续写对白。
                             </div>

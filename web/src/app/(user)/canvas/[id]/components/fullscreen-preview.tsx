@@ -276,7 +276,7 @@ export function FullscreenPreview({ src, alt, isVideo, isPanorama, proxyGenerate
                             }}
                             onPointerUp={() => videoRef.current?.focus({ preventScroll: true })}
                             className="pointer-events-auto block h-6 w-full cursor-pointer appearance-none bg-center bg-no-repeat [background-size:100%_4px] rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white"
-                            style={{ backgroundImage: `linear-gradient(to right, #67e8f9 ${videoDuration ? Math.min(videoTime / videoDuration, 1) * 100 : 0}%, rgba(255,255,255,0.35) 0)` }}
+                            style={{ backgroundImage: `linear-gradient(to right, var(--brand) ${videoDuration ? Math.min(videoTime / videoDuration, 1) * 100 : 0}%, rgba(255,255,255,0.35) 0)` }}
                         />
                         <div className="pointer-events-auto mt-2 flex items-center justify-between">
                             <div className="flex items-center gap-1">

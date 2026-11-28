@@ -7,6 +7,7 @@ import { ArrowLeft, BookOpen, ImagePlus, Library, MapPin, Pencil, Search, Trash2
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState, LoadingState } from "@/components/ui/state-panel";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
 import { ComicCharacterEditor } from "../components/comic-character-editor";
 import { useComicImageSrc } from "../hooks/use-comic-image-src";
 import { useComicCastStore } from "../stores/use-comic-cast-store";
@@ -156,9 +157,9 @@ function UsageLine({ usage, bindings }: { usage?: { projects: number; copies: nu
 function LibraryImage({ image, name }: { image?: ComicImageRef; name: string }) {
     const src = useComicImageSrc(image);
     return (
-        <span className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-border/60 bg-background/40 text-muted-foreground shadow-[0_0_24px_-10px_var(--brand)]">
+        <span className={cn("relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-border/60 bg-background/40 text-muted-foreground", src && "shadow-[0_0_24px_-10px_var(--brand)]")}>
             {src ? <img src={src} alt={name} className="size-full object-cover" /> : <ImagePlus className="size-5" />}
-            <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,var(--brand-soft),transparent_70%)]" />
+            {src ? <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,var(--brand-soft),transparent_70%)]" /> : null}
         </span>
     );
 }

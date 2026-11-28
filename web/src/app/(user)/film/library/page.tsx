@@ -161,7 +161,7 @@ export default function FilmLibraryPage() {
                                                     <div className="relative w-full overflow-hidden">
                                                         <FilmAssetThumbnail asset={asset} className="h-24 w-full transition-transform duration-500 group-hover:scale-[1.03]" />
                                                         <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-background/50 via-transparent to-transparent" />
-                                                        <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,var(--brand-soft),transparent_70%)] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+                                                        <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,var(--brand-soft),transparent_70%)] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
                                                     </div>
                                                     <span className="p-2.5">
                                                         <span className="block truncate text-xs font-medium text-foreground">{asset.name}</span>

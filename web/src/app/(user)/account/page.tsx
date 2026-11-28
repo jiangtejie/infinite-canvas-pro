@@ -377,7 +377,7 @@ export default function AccountPage() {
                                 locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无积分流水" /> }}
                                 columns={[
                                     { title: "类型", dataIndex: "type", align: "center", render: (value: string) => CREDIT_TYPE_LABELS[value] || value },
-                                    { title: "变动", dataIndex: "amount", align: "right", render: (value: number) => <span className={cn("tabular-nums", value > 0 ? "text-[var(--acid-ink)]" : "text-[var(--hot)]")}>{value > 0 ? "+" : ""}{value}</span> },
+                                    { title: "变动", dataIndex: "amount", align: "right", render: (value: number) => <span className={cn("tabular-nums", value >= 0 ? "text-green-ink" : "text-rose-ink")}>{value > 0 ? "+" : ""}{value}</span> },
                                     { title: "余额", dataIndex: "balance", align: "right", render: (value: number) => <span className="tabular-nums">{value}</span> },
                                     { title: "说明", dataIndex: "remark" },
                                     { title: "时间", dataIndex: "createdAt" },

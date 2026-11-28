@@ -94,11 +94,6 @@ description: 当前项目后续值得处理的事项
 - 【配置】后台系统提示词已按「本地非空优先、否则后台兜底」接入生成链路；管理员强制统一推送模式（不允许用户覆盖）尚未实现，需产品确认。
 - 【CI】tag 发版（`docker-image.yml`）目前只受 Dockerfile 里的 `typecheck` 保护，不跑 `go test` / `bun test` / `lint`；`ci.yml` 只覆盖 main 与 PR。要让发版必须过测试，需给 build job 复用 CI 结果或加 `needs`。
 
-## 石墨 + 香槟金 P4-B 收尾
-- 剧本人物关系迷你图与场次泳道；影视/漫画库角色卡更完整的光晕/焦点态。
-- 画布状态文字浅色 ink、全屏预览视频进度条 #67e8f9、text/剧本色相与 --signal 口径。
-- antd Tag 统一 variant 与 important 覆盖复核。
-- 浅色 hover/半透明 text-acid（9+17 处）与 legacy `!` 前缀类名统一；公告条深底保留。
-- 神经场 getContext 失败兜底与 DPR 感知 sprite（可选）。
-- 账户最近活动金额色与积分流水表统一（green/rose vs acid/hot）。
-- `border-acid`/`bg-acid` 别名清理（spec 11.3）。
+## 石墨 + 香槟金 P4-C 收尾
+- 场次泳道；canvas status ink；text/剧本色相与 --signal 口径；antd Tag 统一。
+- `border-acid`/`bg-acid` 别名清理（spec 11.3）；`--hot` 与 `punk-*` 命名清理（spec 4.4/11.3）；后台算力金额色统一；神经场 getContext/DPR（可选）。

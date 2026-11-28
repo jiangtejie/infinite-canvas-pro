@@ -135,7 +135,7 @@ export default function AdminOverviewPage() {
             <div className="grid gap-4 xl:grid-cols-2">
                 <OverviewPanel
                     title="最近 AI 调用"
-                    extra={<Link href="/admin/ai-logs" className="text-[11px] !text-muted-foreground transition-colors hover:!text-acid">查看全部</Link>}
+                    extra={<Link href="/admin/ai-logs" className="text-[11px] !text-muted-foreground transition-colors hover:text-acid-ink!">查看全部</Link>}
                 >
                     {overview.recentAiLogs.length ? (
                         <div className="flex flex-col">
@@ -167,7 +167,7 @@ export default function AdminOverviewPage() {
 
                 <OverviewPanel
                     title="最近算力变动"
-                    extra={<Link href="/admin/credit-logs" className="text-[11px] !text-muted-foreground transition-colors hover:!text-acid">查看全部</Link>}
+                    extra={<Link href="/admin/credit-logs" className="text-[11px] !text-muted-foreground transition-colors hover:text-acid-ink!">查看全部</Link>}
                 >
                     {overview.recentCreditLogs.length ? (
                         <div className="flex flex-col">

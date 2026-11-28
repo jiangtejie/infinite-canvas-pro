@@ -67,7 +67,7 @@ export function ScriptScenesPanel({ project, episodeId, onUpdateScene, onAddScen
                                             <span className="truncate text-[10px] text-muted-foreground/60">{scene.summary || scene.goal || "还没有摘要，点开补充场景信息"}</span>
                                         </span>
                                     </button>
-                                    <span className={missing.length ? "chip border-hot/30 text-hot/70" : "chip border-acid/30 text-acid/80"}>{missing.length ? `缺${missing.join("/")}` : `${scriptSceneCompleteness(scene)}%`}</span>
+                                    <span className={missing.length ? "chip border-hot/30 text-hot/70" : "chip border-acid/30 text-acid-ink/80"}>{missing.length ? `缺${missing.join("/")}` : `${scriptSceneCompleteness(scene)}%`}</span>
                                     <Button size="small" type="text" aria-label="上移场景" disabled={index === 0} icon={<ChevronUp className="size-3.5" />} onClick={() => moveScene(index, -1)} />
                                     <Button size="small" type="text" aria-label="下移场景" disabled={index === scenes.length - 1} icon={<ChevronDown className="size-3.5" />} onClick={() => moveScene(index, 1)} />
                                     <Button

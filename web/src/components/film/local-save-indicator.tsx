@@ -17,7 +17,7 @@ export function LocalSaveIndicator({ className, compact = false }: { className?:
             title={state.title}
             className={cn(
                 "inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] uppercase",
-                state.visual === "error" || state.visual === "sync-error" ? "text-hot" : state.visual === "saving" || state.visual === "syncing" ? "text-acid/80" : "text-muted-foreground/70",
+                state.visual === "error" || state.visual === "sync-error" ? "text-hot" : state.visual === "saving" || state.visual === "syncing" ? "text-acid-ink/80" : "text-muted-foreground/70",
                 className,
             )}
         >

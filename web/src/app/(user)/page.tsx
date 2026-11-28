@@ -258,10 +258,10 @@ export default function IndexPage() {
                         <div className="mt-5 flex w-full max-w-[860px] min-w-0 items-center gap-2 sm:gap-3" role="group" aria-label="继续最近画布">
                             <span className="shrink-0 text-xs text-muted-foreground">继续创作</span>
                             <Link href={`/canvas/${recentProjects[0].id}`} className="group flex min-w-0 flex-1 items-center gap-2 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-brand/40 hover:bg-card">
-                                <Maximize2 className="size-4 shrink-0 text-muted-foreground group-hover:text-acid" aria-hidden />
+                                <Maximize2 className="size-4 shrink-0 text-muted-foreground group-hover:text-acid-ink" aria-hidden />
                                 <span className="truncate">{recentProjects[0].title || "未命名画布"}</span>
                                 <span className="hidden shrink-0 text-xs font-normal text-muted-foreground sm:inline">{formatRecentTime(recentProjects[0].updatedAt)}</span>
-                                <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/50 group-hover:text-acid" aria-hidden />
+                                <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/50 group-hover:text-acid-ink" aria-hidden />
                             </Link>
                             <Button size="small" href="/canvas">全部画布</Button>
                         </div>

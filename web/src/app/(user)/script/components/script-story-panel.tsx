@@ -26,7 +26,7 @@ export function ScriptStoryPanel({ project, onUpdate }: ScriptStoryPanelProps) {
             <div className="grid gap-4 lg:col-span-2">
                 <section className="punk-panel rounded-xl p-4 transition-colors hover:border-border/80">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] tracking-[0.16em] text-acid/80 uppercase">一句话故事 / LOGLINE</span>
+                        <span className="font-mono text-[10px] tracking-[0.16em] text-acid-ink/80 uppercase">一句话故事 / LOGLINE</span>
                         <span className="font-mono text-[9px] text-muted-foreground/50">{project.logline.length} 字</span>
                     </div>
                     <textarea
@@ -39,7 +39,7 @@ export function ScriptStoryPanel({ project, onUpdate }: ScriptStoryPanelProps) {
                 </section>
 
                 <section className="punk-panel rounded-xl p-4">
-                    <span className="font-mono text-[10px] tracking-[0.16em] text-acid/80 uppercase">主题</span>
+                    <span className="font-mono text-[10px] tracking-[0.16em] text-acid-ink/80 uppercase">主题</span>
                     <textarea
                         style={{ minHeight: 88 }}
                         className="mt-3 w-full resize-y rounded-lg border border-border/60 bg-background/40 px-3 py-2.5 text-sm leading-7 text-foreground outline-none transition-colors hover:border-border focus:border-acid/50 focus:ring-2 focus:ring-acid/10"
@@ -50,7 +50,7 @@ export function ScriptStoryPanel({ project, onUpdate }: ScriptStoryPanelProps) {
                 </section>
 
                 <section className="punk-panel rounded-xl p-4">
-                    <span className="font-mono text-[10px] tracking-[0.16em] text-acid/80 uppercase">故事梗概</span>
+                    <span className="font-mono text-[10px] tracking-[0.16em] text-acid-ink/80 uppercase">故事梗概</span>
                     <textarea
                         style={{ minHeight: 140 }}
                         className="mt-3 w-full resize-y rounded-lg border border-border/60 bg-background/40 px-3 py-2.5 text-sm leading-7 text-foreground outline-none transition-colors hover:border-border focus:border-acid/50 focus:ring-2 focus:ring-acid/10"
@@ -79,9 +79,9 @@ export function ScriptStoryPanel({ project, onUpdate }: ScriptStoryPanelProps) {
                     </div>
                 </section>
                 <section className="rounded-xl border border-acid/25 bg-acid/[0.04] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-                    <span className="font-mono text-[10px] tracking-[0.16em] text-acid/80 uppercase">下一步</span>
+                    <span className="font-mono text-[10px] tracking-[0.16em] text-acid-ink/80 uppercase">下一步</span>
                     <div className="mt-3 grid gap-2">
-                        {hints.length ? hints.map((hint) => <p key={hint} className="text-[11px] leading-5 text-muted-foreground/80">· {hint}</p>) : <p className="text-[11px] leading-5 text-acid/90">故事骨架已经齐了，继续把场景卡写扎实。</p>}
+                        {hints.length ? hints.map((hint) => <p key={hint} className="text-[11px] leading-5 text-muted-foreground/80">· {hint}</p>) : <p className="text-[11px] leading-5 text-acid-ink/90">故事骨架已经齐了，继续把场景卡写扎实。</p>}
                     </div>
                 </section>
             </aside>

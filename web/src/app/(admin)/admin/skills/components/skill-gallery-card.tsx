@@ -45,7 +45,7 @@ export function SkillGalleryCard({ skill, onEdit, onDelete }: { skill: AgentSkil
                 </div>
             </div>
             <div className="flex flex-1 flex-col gap-2 p-3.5">
-                <button type="button" onClick={() => onEdit(skill)} className="truncate text-left text-[13px] font-medium text-foreground transition-colors hover:text-acid" title={skill.name}>
+                <button type="button" onClick={() => onEdit(skill)} className="truncate text-left text-[13px] font-medium text-foreground transition-colors hover:text-acid-ink" title={skill.name}>
                     {skill.name}
                 </button>
                 <p className="line-clamp-2 text-[11px] leading-5 text-muted-foreground">{skill.description || "未填写描述"}</p>
