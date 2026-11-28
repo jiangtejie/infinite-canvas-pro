@@ -17,7 +17,6 @@ export function EmptyState({ title, description, action, icon, className }: {
         <div className={cn("flex flex-col items-center justify-center px-6 py-20 text-center", className)}>
             <div className="relative mb-6">
                 <div aria-hidden className="absolute -inset-3 rounded-[18px] border border-dashed border-border/70" />
-                <div aria-hidden className="hazard-tape absolute -right-3 -top-3 size-8 rounded-[3px]" />
                 <div className="relative grid size-14 place-items-center rounded-[10px] border border-border bg-card text-foreground/70 shadow-[inset_0_1px_0_var(--glass-highlight)]">
                     {icon ?? <Inbox className="size-6" />}
                 </div>

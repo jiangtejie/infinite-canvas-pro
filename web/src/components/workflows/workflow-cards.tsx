@@ -13,7 +13,7 @@ import type { CreativeWorkflow, SeriesPromptDraft, WorkflowRunResult, WorkflowTa
 export function WorkflowCard({ workflow, onRun, onEdit, onCopy, onDelete }: { workflow: CreativeWorkflow; onRun: () => void; onEdit: () => void; onCopy: () => void; onDelete: () => void }) {
     const editable = workflow.editable !== false;
     return (
-        <article className="punk-card brackets group relative flex min-h-[240px] flex-col overflow-hidden rounded-xl border border-border bg-card">
+        <article className="punk-card group relative flex min-h-[240px] flex-col overflow-hidden rounded-xl border border-border bg-card">
             <div aria-hidden className="h-[3px] w-full shrink-0 bg-[linear-gradient(90deg,var(--acid)_0_52px,transparent_52px)]" />
             <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-start justify-between gap-3">

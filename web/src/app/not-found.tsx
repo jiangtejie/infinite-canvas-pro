@@ -11,7 +11,6 @@ export default function NotFound() {
                 <section className="relative isolate w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card/70 px-7 py-10 text-center backdrop-blur-xl sm:px-10">
                     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><PunkAura className="punk-aura opacity-50" /></div>
                     <div aria-hidden className="neon-bloom-a -left-8 top-0 h-[180px] w-[240px] opacity-60" />
-                    <div aria-hidden className="hazard-tape absolute right-0 top-0 h-1.5 w-24 opacity-60" />
                     <span className="eyebrow relative inline-flex items-center gap-2"><span className="punk-signal" aria-hidden />404 / NOT FOUND</span>
                     <div className="relative mt-6 font-mono text-6xl font-semibold tracking-tight text-foreground/90">
                         4<span className="text-acid">0</span>4

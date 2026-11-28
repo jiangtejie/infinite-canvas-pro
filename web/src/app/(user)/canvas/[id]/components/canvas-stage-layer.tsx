@@ -717,7 +717,6 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
                 {projectLoaded && !nodes.length && !nodeCreatePosition ? (
                     <div className="pointer-events-none absolute inset-0 z-[20] flex items-center justify-center px-6">
                         <div className="enter-up relative flex max-w-md flex-col items-center text-center">
-                            <span aria-hidden className="hazard-tape absolute -top-7 left-1/2 h-2 w-24 -translate-x-1/2 rounded-[2px]" />
                             <span aria-hidden className="punk-signal mb-5" />
                             <p className="font-mono text-[10px] tracking-[0.32em] text-muted-foreground/55 uppercase">Blank Canvas / 000</p>
                             <h2 className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-[28px]">双击任意位置，开始第一笔</h2>

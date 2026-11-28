@@ -47,7 +47,7 @@ export function AnnouncementBanner() {
     return (
         <section
             aria-label="站点公告"
-            className="relative min-h-14 w-full shrink-0 border-b border-border/70 bg-[#0b0b09] text-[#e9e9e2] sm:min-h-10"
+            className="relative min-h-14 w-full shrink-0 border-b border-border/70 bg-[var(--brand-contrast)] text-[#e9e9e2] sm:min-h-10"
             onMouseEnter={() => setPaused(true)}
             onMouseLeave={() => setPaused(false)}
             onFocus={() => setPaused(true)}

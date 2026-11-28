@@ -1,24 +1,6 @@
 /* 影视/剧本页面私有样式：由 globals.css 统一 @import，层级保持 @layer utilities 不变。 */
 @layer utilities {
     /* ===== 影视板块：氛围与动效 ===== */
-    @keyframes film-beam-sweep {
-        0% { transform: translateX(-130%); opacity: 0; }
-        18% { opacity: 0.65; }
-        72% { opacity: 0.35; }
-        100% { transform: translateX(130%); opacity: 0; }
-    }
-
-    .film-beam::after {
-        content: "";
-        position: absolute;
-        inset-block: 0;
-        left: 0;
-        width: 32%;
-        background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--acid) 10%, transparent), transparent);
-        animation: film-beam-sweep 7.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-        pointer-events: none;
-    }
-
     @keyframes film-stage-in {
         from { opacity: 0; transform: translateY(8px); }
     }
@@ -54,24 +36,6 @@
         pointer-events: none;
     }
 
-    @keyframes film-scan {
-        0% { transform: translateY(-110%); opacity: 0; }
-        15% { opacity: 0.5; }
-        85% { opacity: 0.2; }
-        100% { transform: translateY(110%); opacity: 0; }
-    }
-
-    .film-scan::after {
-        content: "";
-        position: absolute;
-        inset-inline: 0;
-        top: 0;
-        height: 1px;
-        background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--acid) 42%, transparent), transparent);
-        animation: film-scan 6s linear infinite;
-        pointer-events: none;
-    }
-
     /* 卡片悬停：只做位移/描边/阴影，避免网格抖动；尊重减少动效 */
     .film-card-hover {
         transition: translate 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
@@ -83,13 +47,38 @@
         box-shadow: 0 12px 32px -20px rgba(0, 0, 0, 0.5);
     }
 
+    .film-card-hover.punk-card {
+        transition: translate 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .film-card-hover.punk-card:hover {
+        transform: none;
+        translate: 0 -2px;
+        border-color: color-mix(in oklch, var(--brand) 40%, var(--border));
+        box-shadow: 0 12px 32px -20px rgba(0, 0, 0, 0.5);
+    }
+
+    .dark .film-card-hover.punk-card:hover {
+        box-shadow: 0 12px 32px -20px rgba(0, 0, 0, 0.65);
+    }
+
+    .film-card-hover.punk-card:focus-visible {
+        border-color: color-mix(in oklch, var(--brand) 55%, var(--border));
+        box-shadow: 0 0 0 2px color-mix(in oklch, var(--brand) 18%, transparent);
+    }
+
+    .dark .film-card-hover.punk-card:focus-visible {
+        border-color: color-mix(in oklch, var(--brand) 55%, var(--border));
+        box-shadow: 0 0 0 2px color-mix(in oklch, var(--brand) 22%, transparent);
+    }
+
     .film-card-hover:focus-visible {
         outline: none;
         border-color: color-mix(in oklch, var(--acid) 55%, var(--border));
         box-shadow: 0 0 0 2px color-mix(in oklch, var(--acid) 18%, transparent);
     }
 
-    /* 影视项目封面占位：细网格 + 酸性光晕，避免大片纯色空块 */
+    /* 影视项目封面占位：细网格 + 香槟光晕，避免大片纯色空块 */
     .film-cover-grid {
         background-image:
             linear-gradient(to right, color-mix(in oklch, var(--border) 32%, transparent) 1px, transparent 1px),
@@ -106,11 +95,9 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .film-beam::after,
         .film-stage-enter,
         .film-float,
-        .film-shimmer::after,
-        .film-scan::after {
+        .film-shimmer::after {
             animation: none !important;
         }
 

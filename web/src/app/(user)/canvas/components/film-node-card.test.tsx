@@ -66,7 +66,7 @@ function buttonTag(markup: string, label: string) {
 }
 
 function assertPrimary(markup: string, label: string) {
-    assert.ok(buttonTag(markup, label).includes("background:rgba(47,128,255,.20)"), `${label} should be primary`);
+    assert.ok(buttonTag(markup, label).includes("background:rgba(125,95,42,.18)"), `${label} should be primary`);
 }
 
 test("shot card keeps all actions and emphasizes storyboard generation", () => {
@@ -85,7 +85,7 @@ test("shot card keeps all actions and emphasizes storyboard generation", () => {
         />,
     );
     assertPrimary(markup, "生成分镜图");
-    assert.ok(!buttonTag(markup, "生成视频").includes("background:rgba(47,128,255,.20)"));
+    assert.ok(!buttonTag(markup, "生成视频").includes("background:rgba(125,95,42,.18)"));
     for (const label of ["打开镜头聚焦", "镜头概览", "图片版本 1", "视频版本 1"]) {
         assert.ok(markup.includes(label));
     }
@@ -127,7 +127,7 @@ test("busy beat card switches primary action to stop generation", () => {
         />,
     );
     assertPrimary(markup, "停止生成");
-    assert.ok(!buttonTag(markup, "AI 拆解动作").includes("background:rgba(47,128,255,.20)"));
+    assert.ok(!buttonTag(markup, "AI 拆解动作").includes("background:rgba(125,95,42,.18)"));
 });
 
 test("single-action script card emphasizes director analysis", () => {

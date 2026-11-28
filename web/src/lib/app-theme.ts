@@ -2,40 +2,35 @@ import type { ThemeConfig } from "antd";
 import { theme as antdTheme } from "antd";
 import { appFontFamily } from "@/lib/app-font";
 
-/* antd 算法色需要具体色值；这里保持与 globals.css 朋克配色一致的固定适配色。 */
-export const punkAccent = {
-    acid: "#d0ec00",
-    hot: "#ff3ead",
-};
-
+/* antd 算法色需要具体色值；这里保持与 globals.css 石墨香槟配色一致的固定适配色。 */
 const neutral = {
     light: {
-        primary: punkAccent.acid,
-        primaryHover: "#bcd600",
-        primaryText: "#141414",
-        link: "#171717",
-        linkHover: "#4c6b00",
-        menuBg: "#f2f2ee",
-        menuText: "#171717",
-        selectActiveBg: "#f5f5f5",
-        selectSelectedBg: "#f0f0f0",
-        selectText: "#171717",
-        tableSelectedBg: "rgba(17, 17, 17, 0.05)",
-        tableSelectedHoverBg: "rgba(17, 17, 17, 0.08)",
+        primary: "#7d5f2a",
+        primaryHover: "#6b5022",
+        primaryText: "#f7f6f2",
+        link: "#7d5f2a",
+        linkHover: "#5f471d",
+        menuBg: "#f4f2ec",
+        menuText: "#1c1b18",
+        selectActiveBg: "#f4f2ec",
+        selectSelectedBg: "#efece4",
+        selectText: "#1c1b18",
+        tableSelectedBg: "rgba(201, 164, 95, 0.16)",
+        tableSelectedHoverBg: "rgba(201, 164, 95, 0.22)",
     },
     dark: {
-        primary: punkAccent.acid,
-        primaryHover: "#e4ff1a",
-        primaryText: "#0b0b09",
-        link: punkAccent.acid,
-        linkHover: "#e4ff1a",
-        menuBg: "#262626",
-        menuText: "#fafafa",
-        selectActiveBg: "#262626",
-        selectSelectedBg: "#333333",
-        selectText: "#fafafa",
-        tableSelectedBg: "rgba(255, 255, 255, 0.08)",
-        tableSelectedHoverBg: "rgba(255, 255, 255, 0.12)",
+        primary: "#e6cf98",
+        primaryHover: "#f2e3bd",
+        primaryText: "#161716",
+        link: "#e6cf98",
+        linkHover: "#f2e3bd",
+        menuBg: "#222321",
+        menuText: "#ecece9",
+        selectActiveBg: "#222321",
+        selectSelectedBg: "#2a2b27",
+        selectText: "#ecece9",
+        tableSelectedBg: "rgba(230, 207, 152, 0.12)",
+        tableSelectedHoverBg: "rgba(230, 207, 152, 0.18)",
     },
 };
 
@@ -47,36 +42,39 @@ export function getAntThemeConfig(dark: boolean): ThemeConfig {
         cssVar: { key: dark ? "infinite-canvas-dark" : "infinite-canvas-light" },
         token: {
             colorPrimary: color.primary,
+            colorPrimaryHover: color.primaryHover,
             colorInfo: color.primary,
             colorLink: color.link,
             colorLinkHover: color.linkHover,
             colorLinkActive: color.link,
             colorTextLightSolid: color.primaryText,
+            colorBgElevated: dark ? "#171818" : "#fbfaf7",
             ...(dark ? { colorTextSecondary: "#b3b3b3", colorTextTertiary: "#9e9e9e", colorTextPlaceholder: "#9a9a9a" } : {}),
             fontFamily: appFontFamily,
-            borderRadius: 8,
-            borderRadiusLG: 12,
-            borderRadiusSM: 4,
+            borderRadius: 10,
+            borderRadiusLG: 14,
+            borderRadiusSM: 6,
             controlHeight: 34,
         },
         components: {
             Button: {
+                primaryColor: color.primaryText,
                 primaryShadow: "none",
                 defaultShadow: "none",
                 fontWeight: 500,
-                borderRadius: 8,
+                borderRadius: 10,
             },
             Modal: {
-                borderRadiusLG: 16,
+                borderRadiusLG: 18,
             },
             Drawer: {
-                borderRadiusLG: 16,
+                borderRadiusLG: 18,
             },
             Input: {
-                borderRadius: 8,
+                borderRadius: 10,
             },
             Tag: {
-                borderRadiusSM: 4,
+                borderRadiusSM: 6,
             },
             Menu: {
                 itemActiveBg: color.menuBg,
@@ -88,7 +86,7 @@ export function getAntThemeConfig(dark: boolean): ThemeConfig {
                 darkItemSelectedColor: neutral.dark.menuText,
             },
             Select: {
-                borderRadius: 8,
+                borderRadius: 10,
                 optionActiveBg: color.selectActiveBg,
                 optionSelectedBg: color.selectSelectedBg,
                 optionSelectedColor: color.selectText,

@@ -381,7 +381,7 @@
 }
 
 .admin-shell .ant-pagination-item-active a {
-    color: #0b0b09;
+    color: var(--brand-contrast);
 }
 
 .admin-shell .ant-avatar {

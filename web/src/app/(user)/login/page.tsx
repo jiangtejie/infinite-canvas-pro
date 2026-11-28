@@ -86,7 +86,7 @@ function LoginContent() {
                     <ul className="relative mt-10 space-y-3 text-sm text-muted-foreground">
                         {["画布与生成记录自动保存", "素材跨设备同步", "工作流模板一次编排、反复复用"].map((item) => (
                             <li key={item} className="flex items-center gap-2.5">
-                                <span className="grid size-4 shrink-0 place-items-center rounded-[2px] bg-acid text-[#0b0b09]">
+                                <span className="grid size-4 shrink-0 place-items-center rounded-[2px] bg-acid text-[var(--brand-contrast)]">
                                     <Check className="size-3" strokeWidth={3} />
                                 </span>
                                 {item}
@@ -100,7 +100,7 @@ function LoginContent() {
                     <div className="mb-7 flex items-center gap-2.5">
                         <span className="grid size-8 place-items-center rounded-[3px] bg-acid">
                             <span
-                                className="size-[18px] bg-[#0b0b09]"
+                                className="size-[18px] bg-[var(--brand-contrast)]"
                                 style={{ mask: "url(/logo.svg) center / contain no-repeat", WebkitMask: "url(/logo.svg) center / contain no-repeat" }}
                                 role="img"
                                 aria-label="矩灵画布"

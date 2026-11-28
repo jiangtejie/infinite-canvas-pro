@@ -273,7 +273,7 @@ export default function IndexPage() {
                             <Link
                                 key={slug}
                                 href={`/${slug}`}
-                                className="punk-card brackets enter-up group relative flex min-h-[112px] items-start gap-4 overflow-hidden rounded-xl border border-border bg-card/60 p-5"
+                                className="punk-card enter-up group relative flex min-h-[112px] items-start gap-4 overflow-hidden rounded-xl border border-border bg-card/60 p-5"
                                 style={{ "--enter-index": index + 4 } as CSSProperties}
                             >
                                 <span aria-hidden className="absolute right-3.5 top-3 font-mono text-[10px] tracking-[0.16em] text-muted-foreground/35 tabular-nums">

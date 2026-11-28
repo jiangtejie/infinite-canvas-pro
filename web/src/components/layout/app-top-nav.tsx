@@ -16,7 +16,7 @@ import { useConfigStore } from "@/stores/use-config-store";
 // 配置弹窗依赖模型、渠道、语音等一大串模块，首次打开时才加载，避免拖慢每一页的首屏。
 const AppConfigModal = dynamic(() => import("@/components/layout/app-config-modal").then((module) => module.AppConfigModal), { ssr: false });
 
-const navItemClass = "relative flex h-full shrink-0 items-center gap-2 px-3 text-[13px] leading-6 transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] after:rounded-t-full after:transition-colors";
+const navItemClass = "relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] leading-6 transition-colors";
 
 export function AppTopNav() {
     const pathname = usePathname();
@@ -129,7 +129,7 @@ export function AppTopNav() {
                             <Link href="/" className="group flex h-full shrink-0 items-center gap-2.5" aria-label="矩灵画布首页">
                                 <span className="grid size-7 shrink-0 place-items-center rounded-[3px] bg-acid shadow-[0_0_20px_-8px_var(--acid)] transition-transform duration-300 group-hover:-rotate-6">
                                     <span
-                                        className="size-4 bg-[#0b0b09]"
+                                        className="size-4 bg-[var(--brand-contrast)]"
                                         style={{
                                             mask: "url(/logo.svg) center / contain no-repeat",
                                             WebkitMask: "url(/logo.svg) center / contain no-repeat",
@@ -152,7 +152,7 @@ export function AppTopNav() {
                                 <Menu className="size-5" />
                             </button>
 
-                            <nav ref={navRef} className="hidden h-full min-w-0 items-center gap-2 md:flex lg:gap-3" aria-label="主站导航">
+                            <nav ref={navRef} className="hidden h-10 min-w-0 items-center gap-1 rounded-full border border-border/60 bg-card/45 p-1 backdrop-blur md:flex" aria-label="主站导航">
                                 {navigationSections.map((section, index) => {
                                     if ("groups" in section) {
                                         const Icon = section.icon;
@@ -195,8 +195,8 @@ export function AppTopNav() {
                                                     className={cn(
                                                         navItemClass,
                                                         sectionActive || isOpen
-                                                            ? "font-medium text-acid-ink! after:bg-acid"
-                                                            : "text-acid-ink! after:bg-transparent hover:after:bg-acid/40",
+                                                            ? "bg-acid/[0.10] font-medium text-acid-ink! shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--acid)_28%,transparent)]"
+                                                            : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
                                                     )}
                                                 >
                                                     <Icon className="hidden size-4 lg:block" />
@@ -204,7 +204,7 @@ export function AppTopNav() {
                                                     <ChevronDown className={cn("size-3 shrink-0 transition-transform duration-200", isOpen && "rotate-180")} />
                                                 </button>
                                                 {isOpen ? (
-                                                    <div id={panelId} className="nav-panel-enter absolute left-0 top-full z-40 w-[280px] rounded-xl border border-border/80 bg-background/95 p-1.5 shadow-[0_28px_60px_-30px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
+                                                    <div id={panelId} className="nav-panel-enter absolute left-0 top-[calc(100%+6px)] z-40 w-[280px] rounded-2xl border border-border/70 bg-popover/95 p-1.5 shadow-[0_28px_60px_-30px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
                                                         {section.groups.map((group, groupIndex) => {
                                                             const groupActive = group.items.some((item) => item.slug === activeToolSlug);
                                                             return (
@@ -222,11 +222,11 @@ export function AppTopNav() {
                                                                                 className={cn(
                                                                                     "flex items-center gap-2.5 rounded-[6px] px-2 py-2 text-[13px] transition-colors",
                                                                                     active
-                                                                                        ? "bg-acid/[0.08]! font-medium text-acid-ink!"
-                                                                                        : "text-acid-ink! hover:bg-acid/[0.08]!",
+                                                                                        ? "bg-acid/[0.10]! font-medium text-acid-ink!"
+                                                                                        : "text-foreground/80 hover:bg-acid/[0.06]! hover:text-foreground",
                                                                                 )}
                                                                             >
-                                                                                <span className={cn("grid size-7 shrink-0 place-items-center rounded-[5px] border", active ? "border-acid/40 bg-acid/[0.08] text-acid-ink" : "border-border/60 bg-muted/40 text-acid-ink")}>
+                                                                                <span className={cn("grid size-7 shrink-0 place-items-center rounded-[5px] border", active ? "border-acid/40 bg-acid/[0.08] text-acid-ink" : "border-border/60 bg-muted/40 text-muted-foreground")}>
                                                                                     <ChildIcon className="size-4" />
                                                                                 </span>
                                                                                 <span className="min-w-0 flex-1 truncate">{child.label}</span>
@@ -254,8 +254,8 @@ export function AppTopNav() {
                                             className={cn(
                                                 navItemClass,
                                                 active
-                                                    ? "font-medium text-acid-ink! after:bg-acid"
-                                                    : "text-acid-ink! after:bg-transparent hover:after:bg-acid/40",
+                                                    ? "bg-acid/[0.10] font-medium text-acid-ink! shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--acid)_28%,transparent)]"
+                                                    : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
                                             )}
                                         >
                                             <Icon className="size-4" />

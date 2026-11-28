@@ -58,9 +58,9 @@ test("primary action uses selection styling while secondary action stays quiet",
     ]);
     const primary = buttonTag(markup, "主动作");
     const secondary = buttonTag(markup, "次动作");
-    assert.ok(primary.includes("background:rgba(47,128,255,.20)"));
-    assert.ok(primary.includes("border-color:#2f80ff"));
+    assert.ok(primary.includes("background:rgba(125,95,42,.18)"));
+    assert.ok(primary.includes("border-color:#7d5f2a"));
     assert.ok(secondary.includes("background:transparent"));
     assert.ok(secondary.includes("border-color:transparent"));
-    assert.ok(!secondary.includes("background:rgba(47,128,255,.20)"));
+    assert.ok(!secondary.includes("background:rgba(125,95,42,.18)"));
 });

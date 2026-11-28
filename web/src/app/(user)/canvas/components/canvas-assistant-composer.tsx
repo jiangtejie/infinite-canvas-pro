@@ -179,7 +179,7 @@ export function CanvasAssistantComposer({
                             style={{
                                 borderColor: canSend ? "transparent" : "color-mix(in oklab, var(--acid) 28%, transparent)",
                                 backgroundColor: canSend ? "var(--acid)" : "color-mix(in oklab, var(--acid) 7%, transparent)",
-                                color: canSend ? "#0b0b09" : "color-mix(in oklab, var(--acid) 55%, transparent)",
+                                color: canSend ? "var(--brand-contrast)" : "color-mix(in oklab, var(--acid) 55%, transparent)",
                                 boxShadow: canSend ? "0 0 22px -6px var(--acid)" : "none",
                             }}
                             disabled={!canSend}

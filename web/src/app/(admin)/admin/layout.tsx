@@ -61,7 +61,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <>
                 <Link href="/admin" onClick={onNavigate} className={cn("flex h-14 shrink-0 items-center border-b border-[var(--admin-line)]", isCollapsed ? "justify-center px-0" : "gap-2.5 px-4")}>
                     <span className="grid size-7 shrink-0 place-items-center rounded-md bg-acid">
-                        <span className="size-4 bg-[#0b0b09]" style={{ mask: "url(/logo.svg) center / contain no-repeat", WebkitMask: "url(/logo.svg) center / contain no-repeat" }} />
+                        <span className="size-4 bg-[var(--brand-contrast)]" style={{ mask: "url(/logo.svg) center / contain no-repeat", WebkitMask: "url(/logo.svg) center / contain no-repeat" }} />
                     </span>
                     {isCollapsed ? null : (
                         <>

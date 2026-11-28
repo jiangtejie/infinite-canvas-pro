@@ -298,7 +298,7 @@ export default function AccountPage() {
                         packages.length ? (
                             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                                 {packages.map((pkg) => (
-                                    <div key={pkg.id} className="acct-card punk-card relative flex flex-col p-6">
+                                    <div key={pkg.id} className="acct-card relative flex flex-col p-6">
                                         <span className="text-sm font-medium text-foreground">{pkg.name}</span>
                                         <div className="mt-4 flex items-baseline gap-1">
                                             <span className="text-sm text-muted-foreground">¥</span>
