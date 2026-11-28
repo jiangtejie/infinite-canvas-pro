@@ -70,7 +70,7 @@ function LoginContent() {
         <main className="flex h-full min-h-0 items-center justify-center overflow-y-auto bg-transparent px-4 py-8 sm:px-6 sm:py-12">
             <div className="relative grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-border bg-card/60 shadow-[0_40px_90px_-60px_rgba(0,0,0,0.8)] backdrop-blur-xl lg:grid-cols-[1.08fr_1fr]">
                 <aside className="dark relative isolate hidden flex-col justify-between overflow-hidden border-r border-border/70 bg-background p-10 lg:flex">
-                    <NeuralField className="absolute inset-0 h-full w-full opacity-70" density={34} interactive />
+                    <NeuralField className="absolute inset-0 h-full w-full opacity-70" density={34} interactive dust />
                     <div aria-hidden className="stage-halo pointer-events-none absolute -left-16 top-1/4 size-[360px] rounded-full bg-[radial-gradient(circle,var(--brand-soft),transparent_70%)] blur-2xl" />
                     <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,transparent_15%,var(--background)_92%)]" />
                     <div className="relative">

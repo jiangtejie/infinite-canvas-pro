@@ -26,7 +26,7 @@ const makeGlowSprite = (color: string) => {
     return sprite;
 };
 
-export function NeuralField({ className, density = 28, interactive = false }: { className?: string; density?: number; interactive?: boolean }) {
+export function NeuralField({ className, density = 28, interactive = false, dust = false, dustCount = 56 }: { className?: string; density?: number; interactive?: boolean; dust?: boolean; dustCount?: number }) {
     const ref = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
@@ -39,9 +39,11 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
         const mobile = window.matchMedia("(max-width: 768px)");
         const style = getComputedStyle(canvas);
         const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+        const count = dust ? Math.max(0, Math.min(80, dustCount)) : 0;
         let palette: string[] = [];
         let sprites: HTMLCanvasElement[] = [];
         let linkColor = "";
+        let darkStage = false;
         const readPalette = () => {
             palette = [
                 read("--brand", FALLBACK[0]),
@@ -52,6 +54,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
             ];
             sprites = palette.map(makeGlowSprite);
             linkColor = read("--muted-foreground", "#a5a6a1");
+            darkStage = Boolean(canvas.closest(".dark")) || document.documentElement.classList.contains("dark");
         };
         readPalette();
 
@@ -60,12 +63,15 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
         let raf = 0;
         let running = false;
         let onScreen = true;
+        let clock = 0;
+        let last = 0;
         let pointerX = 0;
         let pointerY = 0;
         let offsetX = 0;
         let offsetY = 0;
         let nodes: { x: number; y: number; r: number; color: string; sprite: HTMLCanvasElement; seed: number }[] = [];
         let links: [number, number][] = [];
+        let dustParticles: { angle: number; speed: number; offset: number; wobble: number; size: number; brightness: number; colorIndex: number }[] = [];
 
         const resize = () => {
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -89,6 +95,16 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
                     if (Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y) < 0.34 && links.length < density * 2) links.push([i, j]);
                 }
             }
+            const dustRandom = seeded(71);
+            dustParticles = Array.from({ length: count }, (_, index) => ({
+                angle: index * 2.39996 + dustRandom() * 0.5,
+                speed: 0.035 + ((index * 37) % 100) / 100 * 0.06,
+                offset: ((index * 0.618034) % 1 + dustRandom() * 0.1) % 1,
+                wobble: (index % 2 ? 1 : -1) * (0.15 + (index % 7) * 0.05),
+                size: 0.8 + (index % 5) * 0.35,
+                brightness: 0.45 + (index % 3) * 0.25,
+                colorIndex: [0, 1, 3][index % 3],
+            }));
             draw(0);
         };
 
@@ -96,7 +112,30 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
             if (!width || !height) return;
             ctx.clearRect(0, 0, width, height);
             const t = time / 1000;
+            const animated = !reduced.matches && !mobile.matches;
             const position = (node: { x: number; y: number }) => [node.x * width + offsetX, node.y * height + offsetY] as const;
+
+            if (dustParticles.length) {
+                const cx = width / 2 + offsetX * 0.45;
+                const cy = height * 0.46 + offsetY * 0.45;
+                const radiusBase = Math.min(width, height);
+                ctx.globalCompositeOperation = darkStage ? "lighter" : "source-over";
+                for (const particle of dustParticles) {
+                    const phase = animated ? ((t * particle.speed + particle.offset) % 1 + 1) % 1 : particle.offset;
+                    const angle = particle.angle + phase * particle.wobble;
+                    const radius = radiusBase * (0.16 + phase * 0.34);
+                    const x = cx + Math.cos(angle) * radius;
+                    const y = cy + Math.sin(angle) * radius * 0.92;
+                    const alpha = Math.pow(Math.max(0, Math.sin(phase * Math.PI)), 1.3) * particle.brightness * 0.42;
+                    if (alpha <= 0.01) continue;
+                    const size = 4 + particle.size * 4 + phase * 10;
+                    const sprite = sprites[particle.colorIndex];
+                    if (!sprite) continue;
+                    ctx.globalAlpha = alpha;
+                    ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+                }
+                ctx.globalCompositeOperation = "source-over";
+            }
 
             ctx.lineWidth = 1;
             for (const [a, b] of links) {
@@ -114,7 +153,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
             ctx.globalCompositeOperation = "lighter";
             for (const node of nodes) {
                 const [x, y] = position(node);
-                const sway = reduced.matches || mobile.matches ? 0 : Math.sin(t * 0.4 + node.seed) * 2;
+                const sway = animated ? Math.sin(t * 0.4 + node.seed) * 2 : 0;
                 ctx.globalAlpha = 0.4;
                 ctx.drawImage(node.sprite, x + sway - node.r * 4.5, y - node.r * 4.5, node.r * 9, node.r * 9);
                 ctx.globalAlpha = 0.8;
@@ -124,7 +163,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
                 ctx.fill();
             }
 
-            if (!reduced.matches && !mobile.matches) {
+            if (animated) {
                 for (let index = 0; index < links.length; index += 3) {
                     const [a, b] = links[index];
                     const [x1, y1] = position(nodes[a]);
@@ -143,20 +182,26 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
 
         const frame = (time: number) => {
             if (!running) return;
+            if (!last) last = time;
+            const delta = Math.max(0, Math.min(0.05, (time - last) / 1000));
+            last = time;
+            clock += delta;
             offsetX += ((interactive ? pointerX : 0) - offsetX) * 0.04;
             offsetY += ((interactive ? pointerY : 0) - offsetY) * 0.04;
-            draw(time);
+            draw(clock * 1000);
             raf = requestAnimationFrame(frame);
         };
 
         const start = () => {
             if (running || !onScreen || reduced.matches || mobile.matches || document.hidden || canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
             running = true;
+            last = 0;
             raf = requestAnimationFrame(frame);
         };
 
         const stop = () => {
             running = false;
+            last = 0;
             cancelAnimationFrame(raf);
         };
 
@@ -187,13 +232,13 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
                 return;
             }
             start();
-            if (running) draw(performance.now());
+            if (running) draw(clock * 1000);
         });
         observer.observe(canvas);
         const themeObserver = new MutationObserver(() => {
             readPalette();
             resize();
-            if (running) draw(performance.now());
+            if (running) draw(clock * 1000);
         });
         themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
         const screenObserver = new IntersectionObserver(
@@ -221,7 +266,7 @@ export function NeuralField({ className, density = 28, interactive = false }: { 
             reduced.removeEventListener("change", onMedia);
             mobile.removeEventListener("change", onMedia);
         };
-    }, [density, interactive]);
+    }, [density, interactive, dust, dustCount]);
 
     return <canvas ref={ref} className={cn("pointer-events-none", className)} aria-hidden="true" />;
 }
