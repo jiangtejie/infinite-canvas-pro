@@ -138,7 +138,7 @@ function PickerCard({ title, kind, cover, onClick }: { title: string; kind: Asse
             <div className="p-2.5">
                 <div className="flex items-center justify-between gap-2">
                     <span className="line-clamp-1 text-xs font-medium text-foreground">{title}</span>
-                    <Tag className="m-0 shrink-0 text-[10px]">{assetKindLabel(kind)}</Tag>
+                    <Tag className="!m-0 shrink-0 !text-[10px]">{assetKindLabel(kind)}</Tag>
                 </div>
             </div>
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 text-sm font-medium text-white opacity-0 transition group-hover:bg-black/55 group-hover:opacity-100">插入</div>

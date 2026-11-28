@@ -34,7 +34,7 @@ function ResultBadges({ storageKey }: { storageKey?: string }) {
     return (
         <div className="absolute right-1.5 top-1.5 z-10 flex gap-1">
             <TaskStatusTag status="success" />
-            <Tag className="m-0 text-[10px]" color="gold">临时URL</Tag>
+            <Tag className="!m-0 !text-[10px]" color="gold">临时URL</Tag>
         </div>
     );
 }

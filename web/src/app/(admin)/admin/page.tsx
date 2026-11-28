@@ -63,7 +63,7 @@ export default function AdminOverviewPage() {
                 已用 {formatBytes(overview.storage.usedBytes, "0 B")}
                 {overview.storage.limitBytes > 0 ? ` / ${formatBytes(overview.storage.limitBytes, "0 B")}` : ""}
             </span>
-            {overview.storage.exceeded > 0 ? <span className="text-[10px] text-[var(--hot)]">{overview.storage.exceeded} 个超限</span> : null}
+            {overview.storage.exceeded > 0 ? <span className="text-[10px] text-[var(--red-ink)]">{overview.storage.exceeded} 个超限</span> : null}
         </span>
     ) : (
         "未配置"
@@ -123,7 +123,7 @@ export default function AdminOverviewPage() {
                             <Link
                                 key={item.href}
                                 href={item.href}
-                                className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] !text-muted-foreground transition-colors hover:!border-acid/40 hover:!text-foreground"
+                                className="rounded-lg border border-border/60 px-2.5 py-1.5 text-[11px] !text-muted-foreground transition-colors hover:!border-brand/40 hover:!text-foreground"
                             >
                                 {item.label}
                             </Link>
@@ -135,7 +135,7 @@ export default function AdminOverviewPage() {
             <div className="grid gap-4 xl:grid-cols-2">
                 <OverviewPanel
                     title="最近 AI 调用"
-                    extra={<Link href="/admin/ai-logs" className="text-[11px] !text-muted-foreground transition-colors hover:text-acid-ink!">查看全部</Link>}
+                    extra={<Link href="/admin/ai-logs" className="text-[11px] !text-muted-foreground transition-colors hover:text-brand-ink!">查看全部</Link>}
                 >
                     {overview.recentAiLogs.length ? (
                         <div className="flex flex-col">
@@ -167,7 +167,7 @@ export default function AdminOverviewPage() {
 
                 <OverviewPanel
                     title="最近算力变动"
-                    extra={<Link href="/admin/credit-logs" className="text-[11px] !text-muted-foreground transition-colors hover:text-acid-ink!">查看全部</Link>}
+                    extra={<Link href="/admin/credit-logs" className="text-[11px] !text-muted-foreground transition-colors hover:text-brand-ink!">查看全部</Link>}
                 >
                     {overview.recentCreditLogs.length ? (
                         <div className="flex flex-col">
@@ -203,7 +203,7 @@ function StatusRow({ label, value, href, warning }: { label: string; value: Reac
     const content = (
         <>
             <span className="shrink-0 text-muted-foreground">{label}</span>
-            <span className={cn("flex min-w-0 items-center justify-end gap-1.5 text-right", warning ? "text-[var(--hot)]" : "text-foreground")}>
+            <span className={cn("flex min-w-0 items-center justify-end gap-1.5 text-right", warning ? "text-[var(--red-ink)]" : "text-foreground")}>
                 <span className="min-w-0">{value}</span>
                 {href ? <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" /> : null}
             </span>

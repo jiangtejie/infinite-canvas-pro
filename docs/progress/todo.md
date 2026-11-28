@@ -85,7 +85,7 @@ description: 当前项目后续值得处理的事项
 - 【素材选择器】查询、筛选与插入载荷已收敛到共享层（`hooks/use-asset-browser.ts`、`lib/asset-picker.ts`），弹窗卡片与侧栏卡片 UI 仍是两套（侧栏画布主题加拖拽插入，弹窗语义 token 加点击插入），合并需先定产品语义。
 - 【生图/视频】`image/page.tsx` 926 行、`video/page.tsx` 1047 行；结果下载、云同步、素材保存与删除已分别迁入页面私有 hook，删除时保留引用文件与账号日志语义。剩余 retry / mask edit 为薄编排，不再为拆而拆。Kling 面板 TEXT 字典/Section/OptionGrid/参考图条与共享实现视觉文案不同，统一需先定设计。
 - 【工作流】模型类型、纯逻辑、编辑弹窗、Agent 弹窗、卡片组件与任务轮询/恢复/停止已抽离，`creative-workflow-workspace.tsx` 1214 行；仍保留任务提交与页面编排，继续拆分需保持真实「提交 → 轮询 → 完成 / 停止 / 重试」回归。
-- 【样式】`app/globals.css` 约 1331 行；画布/后台/影视私有样式已抽到 `styles/`，共享筛选样式也已独立为 `filter-tags.css`，提示词页私有样式文件已清空删除。剩余工作台私有样式继续移出，globals 只留 token、reset、共享原语和通用 antd 覆写。`PunkAura` 已从 WebGL 着色器改为纯 CSS 静态多层渐变，不再有持续渲染开销。
+- 【样式】`app/globals.css` 约 1331 行；画布/后台/影视私有样式已抽到 `styles/`，共享筛选样式也已独立为 `filter-tags.css`，提示词页私有样式文件已清空删除。剩余工作台私有样式继续移出，globals 只留 token、reset、共享原语和通用 antd 覆写。`BrandAura` 已从 WebGL 着色器改为纯 CSS 静态多层渐变，不再有持续渲染开销。
 - 【React Compiler】已启用 11 条规则（含 immutability、purity 与 refs）；剩余 set-state-in-effect（约 100 处）需分批清理后启用。
 - 【后台】概览 AI / 算力日志已加按 ID 深链；AI 日志概览与列表均已加文件指纹缓存（概览另有 Top-N）；后台页面浅色主题已逐页审计；统计日期查询已补时间索引与范围过滤。AI 日志页已接入共享列表抽象，其余页面按需继续组件化。
 - 【视觉】FilterTagGroup 可考虑增加 density/variant；结果/历史卡片元信息密度与影视面板内部分区留白需具体截图指认。
@@ -93,11 +93,3 @@ description: 当前项目后续值得处理的事项
 - 【导演台】工具栏收纳需产品确认。
 - 【配置】后台系统提示词已按「本地非空优先、否则后台兜底」接入生成链路；管理员强制统一推送模式（不允许用户覆盖）尚未实现，需产品确认。
 - 【CI】tag 发版（`docker-image.yml`）目前只受 Dockerfile 里的 `typecheck` 保护，不跑 `go test` / `bun test` / `lint`；`ci.yml` 只覆盖 main 与 PR。要让发版必须过测试，需给 build job 复用 CI 结果或加 `needs`。
-
-## 石墨 + 香槟金 P4-D 技术收尾
-- 画布 status ink：canvasStatusColors 在浅色当文字对比不足，需 theme-aware（31 个 film/canvas 组件）。
-- antd Tag 统一 variant 与 important 覆盖复核。
-- `border-acid`/`bg-acid`、`--hot`、`punk-*` 命名清理（spec 4.4/11.3）。
-- 神经场 getContext 失败兜底与 DPR 感知 sprite（可选）。
-- 后台算力流水页金额色与概览统一；`--signal` 口径确认或删除死 token。
-- 场次泳道 aria role 与长标题 title。

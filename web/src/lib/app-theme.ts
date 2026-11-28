@@ -75,6 +75,8 @@ export function getAntThemeConfig(dark: boolean): ThemeConfig {
             },
             Tag: {
                 borderRadiusSM: 6,
+                defaultBg: dark ? "rgba(236, 236, 233, 0.06)" : "rgba(28, 27, 24, 0.04)",
+                defaultColor: dark ? "#d6d3d1" : "#57534e",
             },
             Menu: {
                 itemActiveBg: color.menuBg,

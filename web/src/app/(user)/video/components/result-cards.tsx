@@ -104,7 +104,7 @@ export function FailedVideoCard({ result, error, onCopyPrompt, onPreview, onRetr
 export const HistoryLogCard = memo(function HistoryLogCard({ log, index, selected, active, syncing, onToggleSelect, onDelete, onPreview, onRetry, onCopyPrompt, onDownload, onSync, onSaveAsset }: { log: GenerationLog; index: number; selected: boolean; active: boolean; syncing: boolean; onToggleSelect: (logId: string, checked: boolean) => void; onDelete: (log: GenerationLog) => void; onPreview: (log: GenerationLog) => void; onRetry: (log: GenerationLog) => void; onCopyPrompt: (text: string) => void | Promise<void>; onDownload: (video: GeneratedVideo) => void; onSync: (log: GenerationLog, video: GeneratedVideo, index: number) => void; onSaveAsset: (video: GeneratedVideo, prompt: string) => void }) {
     const [detailOpen, setDetailOpen] = useState(false);
     return (
-        <div className={`group overflow-hidden rounded-xl border bg-background transition-[border-color,box-shadow] duration-200 hover:shadow-sm ${active ? "border-acid/60 shadow-sm" : "border-border/70 hover:border-acid/40"}`}>
+        <div className={`group overflow-hidden rounded-xl border bg-background transition-[border-color,box-shadow] duration-200 hover:shadow-sm ${active ? "border-brand/60 shadow-sm" : "border-border/70 hover:border-brand/40"}`}>
             <div className="relative aspect-video bg-muted">
                 <div className={`absolute left-1.5 top-1.5 z-10 flex items-center gap-1 rounded-md bg-background/85 px-1.5 py-1 shadow-sm transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 ${selected ? "sm:opacity-100" : ""}`}>
                     <Checkbox checked={selected} onChange={(event) => onToggleSelect(log.id, event.target.checked)} />
@@ -136,7 +136,7 @@ export const HistoryLogCard = memo(function HistoryLogCard({ log, index, selecte
 
 export function VideoSourceTag({ video }: { video: GeneratedVideo }) {
     const cloud = isCloudVideo(video);
-    return <Tag className="m-0 !text-[10px]" color={cloud ? "green" : video.storageKey ? "default" : "gold"}>{cloud ? "云端" : video.storageKey ? "本地缓存" : "AI 临时URL"}</Tag>;
+    return <Tag className="!m-0 !text-[10px]" color={cloud ? "green" : video.storageKey ? "default" : "gold"}>{cloud ? "云端" : video.storageKey ? "本地缓存" : "AI 临时URL"}</Tag>;
 }
 
 function MetaLine({ items }: { items: Array<string | undefined | null | false> }) {

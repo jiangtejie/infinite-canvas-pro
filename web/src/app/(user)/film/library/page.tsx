@@ -95,7 +95,7 @@ export default function FilmLibraryPage() {
                                 eyebrow="创作工作台"
                                 title="影视资产库"
                                 description="角色、场景、道具、服装与风格圣经的母版库；存入时按来源去重，从库更新或推送到库都由你确认覆盖方向。"
-                                meta={<span className="chip chip-acid">{totalCount} 个条目</span>}
+                                meta={<span className="chip chip-brand">{totalCount} 个条目</span>}
                                 actions={
                                     <Button href="/film" icon={<ArrowLeft className="size-4" />}>
                                         返回影视项目
@@ -109,7 +109,7 @@ export default function FilmLibraryPage() {
 
                     {hydrated ? (
                         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
-                            <section className="punk-panel flex flex-col gap-4 rounded-xl p-4">
+                            <section className="surface-panel flex flex-col gap-4 rounded-xl p-4">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <div className="flex flex-wrap items-center gap-0.5 rounded-md border border-border/60 bg-background/40 p-0.5">
                                         {TABS.map((item) => (
@@ -118,7 +118,7 @@ export default function FilmLibraryPage() {
                                                 type="button"
                                                 onClick={() => { setTab(item.kind); setSelectedId(""); }}
                                                 aria-pressed={tab === item.kind}
-                                                className={cn("rounded px-2.5 py-1 text-[11px] transition-colors", tab === item.kind ? "bg-acid/10 text-acid-ink" : "text-muted-foreground hover:text-foreground")}
+                                                className={cn("rounded px-2.5 py-1 text-[11px] transition-colors", tab === item.kind ? "bg-brand/10 text-brand-ink" : "text-muted-foreground hover:text-foreground")}
                                             >
                                                 {item.label} {lists[item.kind].length}
                                             </button>
@@ -154,8 +154,8 @@ export default function FilmLibraryPage() {
                                                     onClick={() => setSelectedId(asset.id)}
                                                     style={{ "--enter-index": Math.min(index, 10) } as React.CSSProperties}
                                                     className={cn(
-                                                        "punk-card enter-up group flex flex-col overflow-hidden rounded-lg border text-left",
-                                                        selectedId === asset.id ? "border-acid/60 bg-acid/[0.05]" : "border-border/70 bg-card/50 hover:border-acid/40",
+                                                        "surface-card enter-up group flex flex-col overflow-hidden rounded-lg border text-left",
+                                                        selectedId === asset.id ? "border-brand/60 bg-brand/[0.05]" : "border-border/70 bg-card/50 hover:border-brand/40",
                                                     )}
                                                 >
                                                     <div className="relative w-full overflow-hidden">
@@ -180,7 +180,7 @@ export default function FilmLibraryPage() {
                                 )}
                             </section>
 
-                            <section className="punk-panel flex flex-col overflow-hidden rounded-xl">
+                            <section className="surface-panel flex flex-col overflow-hidden rounded-xl">
                                 <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
                                     <span className="eyebrow">{FILM_ASSET_KIND_LABELS[tab]}详情</span>
                                     {selected ? <span className="font-mono text-[10px] text-muted-foreground/70">{selected.character ? `${selected.character.board.images.length} 参考板` : `${selected.concept.images.length} 概念`} · {selected.views?.images.length || 0} 视图</span> : null}

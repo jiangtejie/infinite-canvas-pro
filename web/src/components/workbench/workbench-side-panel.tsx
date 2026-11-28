@@ -39,7 +39,7 @@ export function WorkbenchSidePanel({ title, currentLayout, onLayoutChange, canGe
     }, []);
 
     return (
-        <div className="punk-panel flex min-h-[460px] flex-col overflow-hidden rounded-2xl lg:min-h-0">
+        <div className="surface-panel flex min-h-[460px] flex-col overflow-hidden rounded-2xl lg:min-h-0">
             <div className="shrink-0 overflow-hidden border-b border-border/60 px-5 py-4">
                 <WorkbenchHeader title={title} currentLayout={currentLayout} onLayoutChange={onLayoutChange} />
             </div>
@@ -47,8 +47,8 @@ export function WorkbenchSidePanel({ title, currentLayout, onLayoutChange, canGe
             <div className="shrink-0 border-t border-border/60 px-5 py-4">
                 {pendingCount ? (
                     <div className="mb-3 flex justify-center" role="status" aria-live="polite">
-                        <span className="inline-flex items-center gap-2 rounded-full border border-acid/25 bg-acid/[0.07] px-3 py-1 text-[11px] text-foreground/80">
-                            <span className="size-1.5 rounded-full bg-acid shadow-[0_0_8px_var(--acid)]" aria-hidden />
+                        <span className="inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.07] px-3 py-1 text-[11px] text-foreground/80">
+                            <span className="size-1.5 rounded-full bg-brand shadow-[0_0_8px_var(--brand)]" aria-hidden />
                             {pendingCount} 个任务生成中
                         </span>
                     </div>

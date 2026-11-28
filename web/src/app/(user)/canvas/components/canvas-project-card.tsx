@@ -63,7 +63,7 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
 
     return (
         <article
-            className={`punk-card group relative flex min-h-[214px] cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-card-foreground ${selected ? "border-brand-ink! shadow-[0_0_0_1px_color-mix(in_oklch,var(--brand-ink)_55%,transparent)]!" : "border-border"}`}
+            className={`surface-card group relative flex min-h-[214px] cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-card-foreground ${selected ? "border-brand-ink! shadow-[0_0_0_1px_color-mix(in_oklch,var(--brand-ink)_55%,transparent)]!" : "border-border"}`}
             onClick={() => !editing && open()}
         >
             <div className="relative h-[104px] shrink-0 overflow-hidden border-b border-border/70 bg-muted/40">
@@ -91,7 +91,7 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
                         checked={selected}
                         onClick={(event) => event.stopPropagation()}
                         onChange={(event) => toggleSelected(project.id, event.target.checked)}
-                        className="mt-1.5 size-4 shrink-0 cursor-pointer accent-[var(--acid)]"
+                        className="mt-1.5 size-4 shrink-0 cursor-pointer accent-[var(--brand)]"
                         aria-label={`选择 ${project.title}`}
                     />
                     {editing ? (

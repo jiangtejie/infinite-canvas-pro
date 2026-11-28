@@ -217,7 +217,7 @@ export function ResultsPanel({
             {showLiveSection ? (
                 <section className="mb-5">
                     <div className="mb-3 flex items-center gap-2.5">
-                        <span className="size-1.5 rounded-full bg-acid shadow-[0_0_10px_var(--acid)]" aria-hidden />
+                        <span className="size-1.5 rounded-full bg-brand shadow-[0_0_10px_var(--brand)]" aria-hidden />
                         <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">本次生成</h3>
                         <span className="h-px flex-1 bg-gradient-to-r from-border to-transparent" aria-hidden />
                     </div>

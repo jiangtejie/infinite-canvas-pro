@@ -1,10 +1,10 @@
 import type { CanvasNodeType } from "../types";
 
-/** 画布语义色：状态与节点类型统一在这里，避免组件内散落十六进制值。 */
+/** 画布语义色：使用全局语义 token，随浅/深主题自动切换。 */
 export const canvasStatusColors = {
-    success: "#3f8f6d",
-    loading: "#b08d4f",
-    error: "#d05a6e",
+    success: "var(--green-ink)",
+    loading: "var(--brand-ink)",
+    error: "var(--red-ink)",
 } as const;
 
 export const canvasNodeTypeColors = {

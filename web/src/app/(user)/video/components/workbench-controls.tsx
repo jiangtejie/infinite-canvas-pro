@@ -48,7 +48,7 @@ function FrameReferenceRow({ label, slot, reference, onPasteFrame, onUploadFrame
 
 function FrameReferenceSlot({ label, reference, compact, onUpload, onRemove }: { label: string; reference: ReferenceImage | null; compact: boolean; onUpload: () => void; onRemove: () => void }) {
     return (
-        <div className={`group relative flex min-w-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40 text-xs text-muted-foreground transition-[border-color,background-color] duration-200 ${reference ? "border-border" : "border-dashed border-border/70 hover:border-acid/40 hover:bg-muted/60"} ${compact ? "h-12" : "h-20"}`}>
+        <div className={`group relative flex min-w-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40 text-xs text-muted-foreground transition-[border-color,background-color] duration-200 ${reference ? "border-border" : "border-dashed border-border/70 hover:border-brand/40 hover:bg-muted/60"} ${compact ? "h-12" : "h-20"}`}>
             {reference ? (
                 <>
                     <img loading="lazy" decoding="async" src={reference.dataUrl} alt={reference.name} className="size-full object-cover" />

@@ -75,7 +75,7 @@ export function WorkbenchPromptSection({ prompt, placeholder, onPromptChange, on
                 onChange={(event) => onPromptChange(event.target.value)}
                 rows={5}
                 placeholder={placeholder}
-                className="!rounded-xl !border-border/60 !bg-muted/15 !px-3 !py-2.5 !text-[13px] !leading-6 transition-colors focus:!border-acid/45"
+                className="!rounded-xl !border-border/60 !bg-muted/15 !px-3 !py-2.5 !text-[13px] !leading-6 transition-colors focus:!border-brand/45"
             />
         </WorkbenchSection>
     );
@@ -110,7 +110,7 @@ export function BottomPromptComposer({ prompt, placeholder, onPromptChange, canG
                             onChange={(event) => onPromptChange(event.target.value)}
                             placeholder={placeholder}
                             autoSize={{ minRows: 2, maxRows: 4 }}
-                            className="!rounded-xl !border-border/60 !bg-muted/15 !px-3 !py-2.5 !text-[13px] !leading-6 transition-colors focus:!border-acid/45"
+                            className="!rounded-xl !border-border/60 !bg-muted/15 !px-3 !py-2.5 !text-[13px] !leading-6 transition-colors focus:!border-brand/45"
                             onPressEnter={(event) => {
                                 if (!event.shiftKey && canGenerate) onGenerate();
                             }}
@@ -125,7 +125,7 @@ export function BottomPromptComposer({ prompt, placeholder, onPromptChange, canG
                                 type="text"
                                 title="参数配置"
                                 aria-label="参数配置"
-                                className={`lg:hidden ${settingsOpen ? "!bg-acid/10 text-acid-ink!" : "!text-foreground/65 hover:!text-foreground"}`}
+                                className={`lg:hidden ${settingsOpen ? "!bg-brand/10 text-brand-ink!" : "!text-foreground/65 hover:!text-foreground"}`}
                                 icon={<SlidersHorizontal className="size-4" />}
                                 onClick={onToggleSettings}
                             />

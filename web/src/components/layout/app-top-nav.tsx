@@ -129,7 +129,7 @@ export function AppTopNav() {
                     <div className="desktop-nav-inner mx-auto flex h-full max-w-[1240px] items-stretch justify-between gap-6 px-5 sm:px-8">
                         <div className="flex min-w-0 items-center">
                             <Link href="/" className="group flex h-full shrink-0 items-center gap-2.5" aria-label="矩灵画布首页">
-                                <span className="grid size-7 shrink-0 place-items-center rounded-[3px] bg-acid shadow-[0_0_20px_-8px_var(--acid)] transition-transform duration-300 group-hover:-rotate-6">
+                                <span className="grid size-7 shrink-0 place-items-center rounded-[3px] bg-brand shadow-[0_0_20px_-8px_var(--brand)] transition-transform duration-300 group-hover:-rotate-6">
                                     <span
                                         className="size-4 bg-[var(--brand-contrast)]"
                                         style={{
@@ -197,7 +197,7 @@ export function AppTopNav() {
                                                     className={cn(
                                                         navItemClass,
                                                         sectionActive || isOpen
-                                                            ? "bg-acid/[0.10] font-medium text-acid-ink! shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--acid)_28%,transparent)]"
+                                                            ? "bg-brand/[0.10] font-medium text-brand-ink! shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--brand)_28%,transparent)]"
                                                             : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
                                                     )}
                                                 >
@@ -211,7 +211,7 @@ export function AppTopNav() {
                                                             const groupActive = group.items.some((item) => item.slug === activeToolSlug);
                                                             return (
                                                                 <div key={group.label || groupIndex} className={groupIndex ? "mt-1 border-t border-border/60 pt-1" : undefined}>
-                                                                    {group.label ? <p className={cn("px-2.5 pb-1 pt-1.5 font-mono text-[10px] tracking-[0.18em] uppercase", groupActive ? "text-acid-ink" : "text-muted-foreground/60")}>{group.label}</p> : null}
+                                                                    {group.label ? <p className={cn("px-2.5 pb-1 pt-1.5 font-mono text-[10px] tracking-[0.18em] uppercase", groupActive ? "text-brand-ink" : "text-muted-foreground/60")}>{group.label}</p> : null}
                                                                     {group.items.map((child) => {
                                                                         const ChildIcon = child.icon;
                                                                         const active = child.slug === activeToolSlug;
@@ -224,15 +224,15 @@ export function AppTopNav() {
                                                                                 className={cn(
                                                                                     "flex items-center gap-2.5 rounded-[6px] px-2 py-2 text-[13px] transition-colors",
                                                                                     active
-                                                                                        ? "bg-acid/[0.10]! font-medium text-acid-ink!"
-                                                                                        : "text-foreground/80 hover:bg-acid/[0.06]! hover:text-foreground",
+                                                                                        ? "bg-brand/[0.10]! font-medium text-brand-ink!"
+                                                                                        : "text-foreground/80 hover:bg-brand/[0.06]! hover:text-foreground",
                                                                                 )}
                                                                             >
-                                                                                <span className={cn("grid size-7 shrink-0 place-items-center rounded-[5px] border", active ? "border-acid/40 bg-acid/[0.08] text-acid-ink" : "border-border/60 bg-muted/40 text-muted-foreground")}>
+                                                                                <span className={cn("grid size-7 shrink-0 place-items-center rounded-[5px] border", active ? "border-brand/40 bg-brand/[0.08] text-brand-ink" : "border-border/60 bg-muted/40 text-muted-foreground")}>
                                                                                     <ChildIcon className="size-4" />
                                                                                 </span>
                                                                                 <span className="min-w-0 flex-1 truncate">{child.label}</span>
-                                                                                {active ? <span aria-hidden className="size-1.5 shrink-0 bg-acid" /> : null}
+                                                                                {active ? <span aria-hidden className="size-1.5 shrink-0 bg-brand" /> : null}
                                                                             </Link>
                                                                         );
                                                                     })}
@@ -256,7 +256,7 @@ export function AppTopNav() {
                                             className={cn(
                                                 navItemClass,
                                                 active
-                                                    ? "bg-acid/[0.10] font-medium text-acid-ink! shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--acid)_28%,transparent)]"
+                                                    ? "bg-brand/[0.10] font-medium text-brand-ink! shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--brand)_28%,transparent)]"
                                                     : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
                                             )}
                                         >

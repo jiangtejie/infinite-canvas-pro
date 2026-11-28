@@ -174,7 +174,7 @@ export function ComicScriptStage({ project, onChange }: { project: ComicProject;
                     {project.chapters.map((item) => {
                         const selected = chapter?.id === item.id;
                         return (
-                            <div key={item.id} className="rounded-lg border" style={{ borderColor: selected ? "var(--acid)" : "var(--border)" }}>
+                            <div key={item.id} className="rounded-lg border" style={{ borderColor: selected ? "var(--brand)" : "var(--border)" }}>
                                 <button type="button" className="flex w-full items-center gap-2 px-2.5 py-2 text-left" onClick={() => selectChapter(item.id)}>
                                     <FileText className="size-3.5 shrink-0 opacity-60" />
                                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
@@ -183,7 +183,7 @@ export function ComicScriptStage({ project, onChange }: { project: ComicProject;
                                 {selected ? (
                                     <div className="space-y-1 border-t border-border/60 p-1.5">
                                         {item.pages.map((pageItem) => (
-                                            <button key={pageItem.id} type="button" className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition ${page?.id === pageItem.id ? "bg-acid/10 font-medium" : "hover:bg-foreground/5"}`} onClick={() => setPageId(pageItem.id)}>
+                                            <button key={pageItem.id} type="button" className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition ${page?.id === pageItem.id ? "bg-brand/10 font-medium" : "hover:bg-foreground/5"}`} onClick={() => setPageId(pageItem.id)}>
                                                 <span className="size-1.5 rounded-full bg-current opacity-40" />
                                                 <span className="min-w-0 flex-1 truncate">{pageItem.title}</span>
                                                 <span className="shrink-0 text-[10px] opacity-50">{pageItem.panels.length} 格</span>

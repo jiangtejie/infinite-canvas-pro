@@ -23,11 +23,11 @@ export function MobileNavDrawer({ open, activeToolSlug, onClose }: MobileNavDraw
                 onClick={onClose}
                 className={cn(
                     "relative flex items-center gap-3 rounded-[6px] px-3 py-2.5 text-[14px] transition-colors",
-                    active ? "bg-acid/[0.08]! font-medium text-acid-ink!" : "text-acid-ink! hover:bg-acid/[0.08]!",
+                    active ? "bg-brand/[0.08]! font-medium text-brand-ink!" : "text-brand-ink! hover:bg-brand/[0.08]!",
                 )}
             >
-                {active ? <span className="absolute inset-y-2 left-0 w-[2px] rounded-full bg-acid" aria-hidden /> : null}
-                <span className={cn("grid size-8 shrink-0 place-items-center rounded-[5px] border", active ? "border-acid/40 bg-acid/[0.08] text-acid-ink" : "border-border/60 bg-muted/40 text-acid-ink")}>
+                {active ? <span className="absolute inset-y-2 left-0 w-[2px] rounded-full bg-brand" aria-hidden /> : null}
+                <span className={cn("grid size-8 shrink-0 place-items-center rounded-[5px] border", active ? "border-brand/40 bg-brand/[0.08] text-brand-ink" : "border-border/60 bg-muted/40 text-brand-ink")}>
                     <Icon className="size-4" />
                 </span>
                 <span>{tool.label}</span>
@@ -44,14 +44,14 @@ export function MobileNavDrawer({ open, activeToolSlug, onClose }: MobileNavDraw
                     return (
                         <div key={"groups" in section ? section.label : section.slug} className="space-y-1.5">
                             {"groups" in section ? (
-                                <p className={cn("px-3 pt-2 font-mono text-[10px] tracking-[0.18em] uppercase", sectionActive ? "text-acid-ink" : "text-muted-foreground/60")}>
+                                <p className={cn("px-3 pt-2 font-mono text-[10px] tracking-[0.18em] uppercase", sectionActive ? "text-brand-ink" : "text-muted-foreground/60")}>
                                     {section.label}
                                 </p>
                             ) : null}
                             {"groups" in section
                                 ? section.groups.map((group, groupIndex) => (
                                     <div key={group.label || groupIndex} className="space-y-1.5">
-                                        {group.label ? <p className={cn("px-3 pt-1 font-mono text-[10px] tracking-[0.18em] uppercase", group.items.some((item) => item.slug === activeToolSlug) ? "text-acid-ink" : "text-muted-foreground/60")}>{group.label}</p> : null}
+                                        {group.label ? <p className={cn("px-3 pt-1 font-mono text-[10px] tracking-[0.18em] uppercase", group.items.some((item) => item.slug === activeToolSlug) ? "text-brand-ink" : "text-muted-foreground/60")}>{group.label}</p> : null}
                                         {group.items.map(renderTool)}
                                     </div>
                                 ))

@@ -7,7 +7,7 @@ import { Download, FileUp, Plus, Trash2 } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
-import { PunkAura } from "@/components/ui/punk-aura";
+import { BrandAura } from "@/components/ui/brand-aura";
 import { StatBand } from "@/components/ui/stat-band";
 import { LoadingState, EmptyState } from "@/components/ui/state-panel";
 import { readZip } from "@/lib/zip";
@@ -83,7 +83,7 @@ export default function CanvasPage() {
         <main className="h-full overflow-auto bg-transparent text-foreground">
             <div className="page-shell relative isolate flex flex-col gap-7 py-10 sm:py-12">
                 <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[400px] overflow-hidden">
-                    <PunkAura className="punk-aura opacity-40" />
+                    <BrandAura className="brand-aura opacity-40" />
                 </div>
                 <PageHeader
                     eyebrow="画布库"
@@ -91,7 +91,7 @@ export default function CanvasPage() {
                     description="每个画布独立保存节点、连线与外观，随时从上次停下的地方继续。"
                     meta={
                         <>
-                            <span className="chip chip-acid">{projects.length} 个画布</span>
+                            <span className="chip chip-brand">{projects.length} 个画布</span>
                             <span className="chip">本地优先</span>
                         </>
                     }
@@ -135,9 +135,9 @@ export default function CanvasPage() {
                 ) : null}
 
                 {selectedIds.length ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-acid/30 bg-acid/[0.06] px-4 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand/[0.06] px-4 py-2.5">
                         <div className="flex items-center gap-2 text-xs">
-                            <span className="font-mono tracking-[0.14em] text-acid-ink uppercase">SELECTED</span>
+                            <span className="font-mono tracking-[0.14em] text-brand-ink uppercase">SELECTED</span>
                             <span className="text-muted-foreground">已选 {selectedIds.length} 个画布</span>
                         </div>
                         <div className="flex items-center gap-2">

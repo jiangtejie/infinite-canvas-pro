@@ -105,14 +105,14 @@ export function HistoryLogCard({
     }, [categoryOpen]);
 
     return (
-        <div className={`punk-card group flex h-full flex-col overflow-hidden rounded-2xl border bg-background ${active ? "border-acid/60 shadow-sm" : "border-border/70"}`}>
+        <div className={`surface-card group flex h-full flex-col overflow-hidden rounded-2xl border bg-background ${active ? "border-brand/60 shadow-sm" : "border-border/70"}`}>
             <div className="relative aspect-[4/3] shrink-0 bg-muted">
                 <div className={`absolute left-1.5 top-1.5 z-10 flex items-center gap-1 rounded-md bg-background/85 px-1.5 py-1 shadow-sm transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 ${selected ? "sm:opacity-100" : ""}`}>
                     <Checkbox checked={selected} onChange={(event) => onSelectedChange(event.target.checked)} />
                     {selected ? <TaskIconButton label="删除图片结果" danger icon={<Trash2 className="size-3.5" />} onClick={onDelete} /> : null}
                 </div>
                 <div className="absolute right-1.5 top-1.5 z-10 flex gap-1">
-                    {firstImage && !firstImage.storageKey?.startsWith("server:") ? <Tag className="m-0 !text-[10px]" color="gold">临时URL</Tag> : null}
+                    {firstImage && !firstImage.storageKey?.startsWith("server:") ? <Tag className="!m-0 !text-[10px]" color="gold">临时URL</Tag> : null}
                     {log.status === "生成中" || log.status === "停止中" ? (
                         <TaskStatusTag status={log.status} />
                     ) : log.status === "已停止" ? (
@@ -120,7 +120,7 @@ export function HistoryLogCard({
                     ) : log.failCount ? (
                         <TaskStatusTag status="failed" label={`失败 ${log.failCount}`} />
                     ) : log.imageCount > 1 ? (
-                        <Tag className="m-0 !text-[10px]">{log.imageCount} 张</Tag>
+                        <Tag className="!m-0 !text-[10px]">{log.imageCount} 张</Tag>
                     ) : null}
                 </div>
                 {firstImage ? (
@@ -154,11 +154,11 @@ export function HistoryLogCard({
                 {logCategories.length ? (
                     <div className="flex flex-wrap gap-1">
                         {logCategories.slice(0, 3).map((category) => (
-                            <Tag key={category.id} className="m-0 !text-[10px]" color="purple">
+                            <Tag key={category.id} className="!m-0 !text-[10px]" color="purple">
                                 {category.name}
                             </Tag>
                         ))}
-                        {logCategories.length > 3 ? <Tag className="m-0 !text-[10px]">+{logCategories.length - 3}</Tag> : null}
+                        {logCategories.length > 3 ? <Tag className="!m-0 !text-[10px]">+{logCategories.length - 3}</Tag> : null}
                     </div>
                 ) : null}
                 {log.errors[0] ? <TaskErrorLine error={log.errors[0]} onDetail={() => setDetailOpen(true)} /> : null}

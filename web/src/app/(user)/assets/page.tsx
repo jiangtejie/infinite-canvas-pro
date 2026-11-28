@@ -164,7 +164,7 @@ export default function AssetsPage() {
                         description="收藏和管理常用素材，按类型、标题、分类与标签快速定位。"
                         meta={
                             <>
-                                <span className="chip chip-acid">{filteredAssets.length} 条结果</span>
+                                <span className="chip chip-brand">{filteredAssets.length} 条结果</span>
                                 <span className="chip">全部 {assets.length} 条</span>
                             </>
                         }

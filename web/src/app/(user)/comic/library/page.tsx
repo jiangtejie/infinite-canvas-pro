@@ -72,7 +72,7 @@ export default function ComicLibraryPage() {
                     eyebrow="创作工作台"
                     title="角色与场景库"
                     description="漫画项目里点「存入库」的角色和场景会汇总到这里，可在任意项目设定里导入；导入和存入都是独立副本，删除库条目不影响项目。"
-                    meta={<><span className="chip chip-acid">{characters.length} 个角色</span><span className="chip">{locations.length} 个场景</span></>}
+                    meta={<><span className="chip chip-brand">{characters.length} 个角色</span><span className="chip">{locations.length} 个场景</span></>}
                     actions={<div className="flex flex-wrap items-center gap-2"><Input allowClear className="!w-[220px]" prefix={<Search className="size-3.5 opacity-50" />} placeholder="搜索姓名、身份或外观" value={query} onChange={(event) => setQuery(event.target.value)} /><Button href="/comic" icon={<ArrowLeft className="size-4" />}>返回漫画</Button></div>}
                 />
                 {!hydrated ? <LoadingState label="正在加载角色与场景库" /> : null}

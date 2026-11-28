@@ -53,9 +53,9 @@ export function AnnouncementBanner() {
             onFocus={() => setPaused(true)}
             onBlur={() => setPaused(false)}
         >
-            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 hidden w-1 bg-acid sm:block" />
-            <span className="pointer-events-none absolute left-5 top-1/2 hidden -translate-y-1/2 items-center gap-1.5 font-mono text-[10px] tracking-[0.22em] text-acid uppercase sm:flex">
-                <span className="size-1.5 bg-acid" />
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 hidden w-1 bg-brand sm:block" />
+            <span className="pointer-events-none absolute left-5 top-1/2 hidden -translate-y-1/2 items-center gap-1.5 font-mono text-[10px] tracking-[0.22em] text-brand uppercase sm:flex">
+                <span className="size-1.5 bg-brand" />
                 公告
             </span>
             <div className="flex min-h-14 items-center justify-center gap-2 py-1 pr-14 pl-9 text-center text-[13px] text-[#e9e9e2] sm:min-h-10 sm:px-12 sm:text-sm">
@@ -77,7 +77,7 @@ export function AnnouncementBanner() {
                             className={`group/item flex h-6 shrink cursor-pointer items-end justify-center rounded-sm px-1 pb-0.5 transition-[width] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${slide.index === index ? "w-9" : "w-8"}`}
                             onClick={() => setSlide((current) => current.index === index ? current : { index, direction: index < current.index ? "left" : "right" })}
                         >
-                            <span className={`h-0.5 w-full rounded-full transition-[height,background-color] duration-150 group-hover/indicators:h-1.5 ${slide.index === index ? "bg-acid" : "bg-white/25 group-hover/item:bg-white/50"}`} />
+                            <span className={`h-0.5 w-full rounded-full transition-[height,background-color] duration-150 group-hover/indicators:h-1.5 ${slide.index === index ? "bg-brand" : "bg-white/25 group-hover/item:bg-white/50"}`} />
                         </button>
                     ))}
                 </div>

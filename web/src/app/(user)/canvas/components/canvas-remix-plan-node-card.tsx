@@ -70,7 +70,7 @@ export function CanvasRemixPlanNodeCard({ node, images, isLatest, onOpen, onGene
     return (
         <div className="flex h-full w-full flex-col gap-2.5 overflow-hidden p-3.5 text-left" style={{ color: theme.node.text }}>
             <div className="flex min-w-0 items-center gap-2">
-                <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: `${statusColor}1f`, color: statusColor }}>{status.label}</span>
+                <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: `color-mix(in oklch, ${statusColor} 12%, transparent)`, color: statusColor }}>{status.label}</span>
                 <span className="text-[10px] font-medium" style={{ color: theme.node.activeStroke }}>最新</span>
                 <span className="ml-auto shrink-0 text-[10px] tabular-nums" style={{ color: theme.node.placeholder }}>{formatRunTime(run.createdAt)}</span>
             </div>

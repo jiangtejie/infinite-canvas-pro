@@ -35,7 +35,7 @@ export function AssetGalleryCard({
                 </div>
             </div>
             <div className="flex flex-1 flex-col gap-2 p-3.5">
-                <button type="button" onClick={() => onDetail(asset)} className="truncate text-left text-[13px] font-medium text-foreground transition-colors hover:text-acid-ink" title={asset.title}>
+                <button type="button" onClick={() => onDetail(asset)} className="truncate text-left text-[13px] font-medium text-foreground transition-colors hover:text-brand-ink" title={asset.title}>
                     {asset.title}
                 </button>
                 <p className="line-clamp-2 text-[11px] leading-5 text-muted-foreground">{asset.description || (asset.type === "text" ? asset.content : asset.url) || "暂无描述"}</p>

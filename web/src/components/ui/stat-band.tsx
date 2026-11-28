@@ -18,7 +18,7 @@ export function StatBand({ items, className }: { items: StatBandItem[]; classNam
                         index === 3 && "max-sm:border-t",
                     )}
                 >
-                    <p className={cn("text-[clamp(20px,2.8vw,32px)] font-semibold tabular-nums", item.accent ? "text-acid-ink" : "text-foreground")}>
+                    <p className={cn("text-[clamp(20px,2.8vw,32px)] font-semibold tabular-nums", item.accent ? "text-brand-ink" : "text-foreground")}>
                         {item.pending ? "—" : <CountUp value={item.value} />}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">{item.label}</p>

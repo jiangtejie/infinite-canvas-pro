@@ -66,7 +66,7 @@ export default function ComicListPage() {
                     eyebrow="创作工作台"
                     title="漫画"
                     description="每个漫画项目是一份画布文档：企划、角色、剧本、页格、审稿和漫画册编排都在同一份项目里。"
-                    meta={<span className="chip chip-acid inline-flex items-center gap-1.5"><BookOpen className="size-3" />{ordered.length} 个项目</span>}
+                    meta={<span className="chip chip-brand inline-flex items-center gap-1.5"><BookOpen className="size-3" />{ordered.length} 个项目</span>}
                     actions={
                         <>
                             <Button href="/comic/library" icon={<Library className="size-4" />}>角色与场景库</Button>

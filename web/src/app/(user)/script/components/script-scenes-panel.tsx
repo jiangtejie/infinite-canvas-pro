@@ -41,16 +41,17 @@ export function ScriptScenesPanel({ project, episodeId, onUpdateScene, onAddScen
             <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-muted-foreground/70">每场先写目标、冲突、转折、结果，再进剧本写对白。</span>
                 <span className="chip">{scenes.length} 场</span>
-                {incomplete ? <span className="chip border-hot/35 text-hot/80">{incomplete} 场待补全</span> : null}
+                {incomplete ? <span className="chip border-red/35 text-red-ink/80">{incomplete} 场待补全</span> : null}
                 <Button size="small" type="primary" className="ml-auto" icon={<Plus className="size-3.5" />} onClick={addScene}>添加场景</Button>
             </div>
 
             {scenes.length ? (
-                <div className="flex gap-1.5 overflow-x-auto pb-1" aria-label="场次泳道">
+                <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="场次泳道">
                     {scenes.map((scene) => (
                         <button
                             key={scene.id}
                             type="button"
+                            title={scriptSceneHeading(scene)}
                             onClick={() => onOpenEditor(scene.id)}
                             className="flex shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-card/40 px-2.5 py-1 text-[10px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
                         >
@@ -75,7 +76,7 @@ export function ScriptScenesPanel({ project, episodeId, onUpdateScene, onAddScen
                         const expanded = expandedId === scene.id;
                         const missing = scriptSceneMissingFields(scene);
                         return (
-                            <section key={scene.id} style={{ "--enter-index": Math.min(index, 12) } as React.CSSProperties} className="punk-card enter-up overflow-hidden rounded-xl border border-border/70 bg-card/40">
+                            <section key={scene.id} style={{ "--enter-index": Math.min(index, 12) } as React.CSSProperties} className="surface-card enter-up overflow-hidden rounded-xl border border-border/70 bg-card/40">
                                 <div className="flex items-center gap-1 px-2 py-2">
                                     <span className="grid size-7 shrink-0 place-items-center rounded-md border border-border/60 bg-background/40 font-mono text-[10px] text-muted-foreground/70">{String(scene.no).padStart(2, "0")}</span>
                                     <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setExpandedId(expanded ? "" : scene.id)} aria-expanded={expanded}>
@@ -85,7 +86,7 @@ export function ScriptScenesPanel({ project, episodeId, onUpdateScene, onAddScen
                                             <span className="truncate text-[10px] text-muted-foreground/60">{scene.summary || scene.goal || "还没有摘要，点开补充场景信息"}</span>
                                         </span>
                                     </button>
-                                    <span className={missing.length ? "chip border-hot/30 text-hot/70" : "chip border-acid/30 text-acid-ink/80"}>{missing.length ? `缺${missing.join("/")}` : `${scriptSceneCompleteness(scene)}%`}</span>
+                                    <span className={missing.length ? "chip border-red/30 text-red-ink/70" : "chip border-brand/30 text-brand-ink/80"}>{missing.length ? `缺${missing.join("/")}` : `${scriptSceneCompleteness(scene)}%`}</span>
                                     <Button size="small" type="text" aria-label="上移场景" disabled={index === 0} icon={<ChevronUp className="size-3.5" />} onClick={() => moveScene(index, -1)} />
                                     <Button size="small" type="text" aria-label="下移场景" disabled={index === scenes.length - 1} icon={<ChevronDown className="size-3.5" />} onClick={() => moveScene(index, 1)} />
                                     <Button

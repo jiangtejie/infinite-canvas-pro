@@ -291,7 +291,7 @@ function FloatingAssistantButton({ theme, running, onClick }: { theme: (typeof c
                 color: theme.node.text,
                 backdropFilter: "blur(18px) saturate(150%)",
                 WebkitBackdropFilter: "blur(18px) saturate(150%)",
-                boxShadow: `${theme.shadow.panel}, inset 0 1px 0 rgba(255,255,255,.16), 0 0 0 1px color-mix(in srgb, var(--acid) 8%, transparent)`,
+                boxShadow: `${theme.shadow.panel}, inset 0 1px 0 rgba(255,255,255,.16), 0 0 0 1px color-mix(in srgb, var(--brand) 8%, transparent)`,
             }}
             aria-label="打开创作 Agent"
             title="创作 Agent"
@@ -299,7 +299,7 @@ function FloatingAssistantButton({ theme, running, onClick }: { theme: (typeof c
             <Bot className="size-5" />
             {running ? (
                 <span className="absolute right-0.5 top-0.5 grid size-4 place-items-center rounded-full" style={{ background: canvasStatusColors.loading }}>
-                    <LoaderCircle className="size-2.5 animate-spin text-white" />
+                    <LoaderCircle className="size-2.5 animate-spin text-[var(--background)]" />
                 </span>
             ) : null}
         </button>

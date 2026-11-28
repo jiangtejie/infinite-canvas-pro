@@ -88,7 +88,7 @@ export default function AssetLibraryPage() {
                         description="管理员维护的只读公共素材，覆盖文本、图片、视频与音频。收进「我的素材」后才能编辑、上传和跨设备同步。"
                         meta={
                             <>
-                                <span className="chip chip-acid">{total} 条素材</span>
+                                <span className="chip chip-brand">{total} 条素材</span>
                                 <span className="chip">{categories.length} 个分类</span>
                                 <span className="chip">只读 · 管理员维护</span>
                             </>

@@ -31,7 +31,7 @@ export function WorkbenchCreditHint({ config, model, mode, count = 1, seconds, r
     }
     return (
         <span className="inline-flex flex-wrap items-center gap-1">
-            本次约 <CreditSymbol className="text-acid-ink" /> <span className="font-mono tabular-nums">{credits.toLocaleString()}</span> 算力点
+            本次约 <CreditSymbol className="text-brand-ink" /> <span className="font-mono tabular-nums">{credits.toLocaleString()}</span> 算力点
             {user ? <span className="inline-flex items-center gap-0.5 opacity-70">· 余额 <CreditSymbol className="text-[10px]" />{user.credits.toLocaleString()}</span> : null}
             {user && user.credits < credits ? <a href="/account?tab=recharge" className="text-amber-500 underline-offset-2 hover:underline">余额不足</a> : null}
         </span>

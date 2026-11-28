@@ -22,7 +22,7 @@ export function EmptyState({ title, description, action, icon, className }: {
                 </div>
             </div>
             <div className="flex items-center justify-center gap-2">
-                <span aria-hidden className="punk-signal" />
+                <span aria-hidden className="signal-dot" />
                 <p className="text-sm font-medium tracking-tight text-foreground">{title}</p>
             </div>
             {description ? <p className="mt-2 max-w-sm text-xs leading-6 text-muted-foreground">{description}</p> : null}
@@ -61,7 +61,7 @@ export function ErrorState({ title = "加载失败", description, detail, onRetr
                 </details>
             ) : null}
             {onRetry ? (
-                <button type="button" className="mt-5 inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-4 text-xs font-medium text-foreground transition hover:border-acid/60 hover:bg-accent" onClick={onRetry}>
+                <button type="button" className="mt-5 inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-4 text-xs font-medium text-foreground transition hover:border-brand/60 hover:bg-accent" onClick={onRetry}>
                     <RotateCcw className="size-3.5" aria-hidden />
                     重试
                 </button>

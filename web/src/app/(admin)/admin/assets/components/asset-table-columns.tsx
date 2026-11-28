@@ -33,7 +33,7 @@ export function buildAssetColumns({
                     type="button"
                     onClick={() => onDetail(item)}
                     title={item.title}
-                    className="block max-w-[260px] cursor-pointer truncate text-left font-medium text-foreground transition-colors hover:text-acid-ink"
+                    className="block max-w-[260px] cursor-pointer truncate text-left font-medium text-foreground transition-colors hover:text-brand-ink"
                 >
                     {item.title}
                 </button>

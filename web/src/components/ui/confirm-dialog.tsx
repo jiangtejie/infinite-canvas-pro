@@ -39,9 +39,9 @@ const toneStyles: Record<ConfirmTone, { fallback: ReactNode; style: CSSPropertie
     default: {
         fallback: <HelpCircle className="size-5" />,
         style: {
-            background: "var(--acid-soft)",
-            color: "color-mix(in oklch, var(--acid) 62%, var(--foreground))",
-            boxShadow: "inset 0 0 0 1px color-mix(in oklch, var(--acid) 28%, transparent)",
+            background: "var(--brand-soft)",
+            color: "color-mix(in oklch, var(--brand) 62%, var(--foreground))",
+            boxShadow: "inset 0 0 0 1px color-mix(in oklch, var(--brand) 28%, transparent)",
         },
     },
 };

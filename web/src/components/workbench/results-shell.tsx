@@ -16,12 +16,12 @@ export function ResultsPanelShell({ className = "", title, count, pendingCount, 
     children?: ReactNode;
 }) {
     return (
-        <section className={`thin-scrollbar punk-panel min-h-0 overflow-y-auto rounded-2xl p-4 lg:p-5 ${className}`}>
+        <section className={`thin-scrollbar surface-panel min-h-0 overflow-y-auto rounded-2xl p-4 lg:p-5 ${className}`}>
             <div className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-card/95 px-4 pb-3.5 pt-0.5 backdrop-blur-md lg:-mx-5 lg:px-5">
                 <div className="flex min-w-0 items-center gap-2.5">
                     <History className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     <h2 className="truncate text-base font-semibold tracking-tight">{title}</h2>
-                    <span className="chip chip-acid">{count}</span>
+                    <span className="chip chip-brand">{count}</span>
                     {pendingCount ? (
                         <span className="chip" role="status" aria-live="polite">
                             {pendingCount} 生成中

@@ -197,7 +197,7 @@ export default function AccountPage() {
                         <div className="flex min-w-0 items-center gap-5">
                             <div
                                 className="grid size-[72px] shrink-0 place-items-center overflow-hidden rounded-[8px] border text-xl font-semibold text-foreground"
-                                style={{ backgroundColor: "color-mix(in oklch, var(--acid) 12%, transparent)", borderColor: "color-mix(in oklch, var(--acid) 35%, transparent)" }}
+                                style={{ backgroundColor: "color-mix(in oklch, var(--brand) 12%, transparent)", borderColor: "color-mix(in oklch, var(--brand) 35%, transparent)" }}
                             >
                                 {user?.avatarUrl ? (
                                     <img src={user.avatarUrl} alt={displayName} referrerPolicy="no-referrer" className="size-full object-cover" />
@@ -214,7 +214,7 @@ export default function AccountPage() {
                                 </div>
                             </div>
                         </div>
-                        <div className="punk-panel flex w-full flex-col gap-2.5 rounded-[8px] px-6 py-5 sm:w-auto sm:min-w-[240px]">
+                        <div className="surface-panel flex w-full flex-col gap-2.5 rounded-[8px] px-6 py-5 sm:w-auto sm:min-w-[240px]">
                             <div className={LABEL}>
                                 <Wallet className="size-3.5" />
                                 算力点余额
@@ -222,7 +222,7 @@ export default function AccountPage() {
                             <div className="font-mono text-4xl font-semibold tabular-nums tracking-tight">{balance}</div>
                         </div>
                     </div>
-                    <div aria-hidden className="punk-rule mt-10" />
+                    <div aria-hidden className="brand-rule mt-10" />
                 </section>
 
                 <div role="tablist" aria-label="用户中心分区" className="acct-tabs -mt-1">

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * 全站统一的页头：等宽小标 + 大标题 + 说明 + 右侧动作，底部一条朋克标尺。
+ * 全站统一的页头：等宽小标 + 大标题 + 说明 + 右侧动作，底部一条品牌标尺。
  * 列表页、工作台、后台页共用同一套留白与字号，保证纵向节奏一致。
  */
 export function PageHeader({ eyebrow, title, description, meta, actions, className }: {
@@ -25,7 +25,7 @@ export function PageHeader({ eyebrow, title, description, meta, actions, classNa
                 </div>
                 {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
             </div>
-            <div aria-hidden className="punk-rule mt-7" />
+            <div aria-hidden className="brand-rule mt-7" />
         </header>
     );
 }

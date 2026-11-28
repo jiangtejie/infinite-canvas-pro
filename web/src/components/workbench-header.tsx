@@ -14,8 +14,8 @@ export function WorkbenchHeader({ title, currentLayout, onLayoutChange, sideLabe
     return (
         <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
-                <span aria-hidden className="h-4 w-[3px] shrink-0 rounded-[1px] bg-acid" />
-                <span aria-hidden className="punk-signal" />
+                <span aria-hidden className="h-4 w-[3px] shrink-0 rounded-[1px] bg-brand" />
+                <span aria-hidden className="signal-dot" />
                 <h1 className="truncate text-base font-semibold tracking-tight text-foreground">{title}</h1>
             </div>
             <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-border/70 bg-muted/30 p-0.5" role="group" aria-label="布局切换">

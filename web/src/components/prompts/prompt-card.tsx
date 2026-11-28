@@ -27,7 +27,7 @@ export function PromptCard({
     extraAction?: ReactNode;
 }) {
     return (
-        <article className="punk-card group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground">
+        <article className="surface-card group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground">
             <button type="button" className="relative block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-muted/50 text-left" onClick={onOpen} aria-label={`查看 ${item.title}`}>
                 <RemoteImage src={item.coverUrl} alt={item.title} className="size-full" imgClassName="transition-transform duration-500 group-hover:scale-[1.03]" />
                 <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[color-mix(in_oklch,var(--brand-contrast)_75%,transparent)] to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />

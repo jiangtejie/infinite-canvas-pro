@@ -29,7 +29,7 @@
     background: transparent;
     color: var(--foreground);
     font-weight: 500;
-    box-shadow: inset 0 -2px 0 color-mix(in oklch, var(--acid) 72%, transparent);
+    box-shadow: inset 0 -2px 0 color-mix(in oklch, var(--brand) 72%, transparent);
 }
 
 /* 筛选区：限高 + 底部渐隐 + 细滚动条，避免半行标签被生硬裁切 */

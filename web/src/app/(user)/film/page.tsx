@@ -7,7 +7,7 @@ import { Library, Plus, Trash2 } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
-import { PunkAura } from "@/components/ui/punk-aura";
+import { BrandAura } from "@/components/ui/brand-aura";
 import { StatBand } from "@/components/ui/stat-band";
 import { EmptyState, LoadingState } from "@/components/ui/state-panel";
 import { CanvasDeleteProjectsDialog } from "../canvas/components/canvas-delete-projects-dialog";
@@ -58,7 +58,7 @@ export default function FilmPage() {
         <main className="h-full overflow-auto bg-transparent text-foreground">
             <div className="page-shell relative isolate flex flex-col gap-7 py-10 sm:py-12">
                 <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[400px] overflow-hidden">
-                    <PunkAura className="punk-aura opacity-40" />
+                    <BrandAura className="brand-aura opacity-40" />
                 </div>
                 <PageHeader
                     eyebrow="影视创作"
@@ -66,7 +66,7 @@ export default function FilmPage() {
                     description="每个影视项目是一份画布文档：剧本、场次、镜头、资产与输出都在节点和边上，按导演板、镜头表、故事板或上下文查看。"
                     meta={
                         <>
-                            <span className="chip chip-acid">{projects.length} 个项目</span>
+                            <span className="chip chip-brand">{projects.length} 个项目</span>
                             <span className="chip">本地优先</span>
                         </>
                     }
@@ -100,9 +100,9 @@ export default function FilmPage() {
                 ) : null}
 
                 {selectedIds.length ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-acid/30 bg-acid/[0.06] px-4 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand/[0.06] px-4 py-2.5">
                         <div className="flex items-center gap-2 text-xs">
-                            <span className="font-mono tracking-[0.14em] text-acid-ink uppercase">SELECTED</span>
+                            <span className="font-mono tracking-[0.14em] text-brand-ink uppercase">SELECTED</span>
                             <span className="text-muted-foreground">已选 {selectedIds.length} 个项目</span>
                         </div>
                         <Button size="small" danger icon={<Trash2 className="size-3.5" />} onClick={() => setDeleteIds(selectedIds)}>删除选中</Button>

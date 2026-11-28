@@ -474,7 +474,7 @@ export function AppConfigModal() {
             <div className="pt-1">
                 <Form layout="vertical" requiredMark={false}>
                     {shouldPromptContinue ? (
-                        <div className="mb-4 border-l-2 border-acid/45 pl-3">
+                        <div className="mb-4 border-l-2 border-brand/45 pl-3">
                             <div className="text-sm font-medium">还差一步即可生成</div>
                             <div className="mt-0.5 text-xs leading-5 text-muted-foreground">在「渠道与模型」填写 Base URL 与 API Key；保存后自动继续。</div>
                         </div>
@@ -518,7 +518,7 @@ export function AppConfigModal() {
                                         className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${activeSection === item.id ? "bg-muted/60 text-foreground" : "text-muted-foreground hover:bg-muted/35 hover:text-foreground"}`}
                                         aria-current={activeSection === item.id ? "true" : undefined}
                                     >
-                                        <span className={`font-mono text-[9px] tracking-[0.16em] ${activeSection === item.id ? "text-acid-ink" : "text-muted-foreground/45"}`}>{String(index + 1).padStart(2, "0")}</span>
+                                        <span className={`font-mono text-[9px] tracking-[0.16em] ${activeSection === item.id ? "text-brand-ink" : "text-muted-foreground/45"}`}>{String(index + 1).padStart(2, "0")}</span>
                                         <span>{item.label}</span>
                                     </button>
                                 ))}
@@ -619,9 +619,9 @@ export function AppConfigModal() {
                             <div className="font-medium text-foreground">云端渠道</div>
                             <div className="mt-1">后台转发请求，可用 {modelChannel?.availableModels.length || 0} 个模型。</div>
                             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                                <CreditSymbol className="text-acid-ink" />
+                                <CreditSymbol className="text-brand-ink" />
                                 <span>按模型单价扣点，余额 {user?.credits?.toLocaleString() ?? 0}。</span>
-                                <a href="/account?tab=recharge" className="text-acid-ink underline-offset-2 hover:underline">充值</a>
+                                <a href="/account?tab=recharge" className="text-brand-ink underline-offset-2 hover:underline">充值</a>
                             </div>
                         </div>
                     )}
@@ -702,10 +702,10 @@ export function AppConfigModal() {
                                         role="radio"
                                         aria-checked={active}
                                         onClick={() => updateConfig("nodeRegenerateBehavior", option.value)}
-                                        className={`group flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${active ? "border-acid/40 bg-acid/[0.04]" : "border-border/60 bg-muted/10 hover:bg-muted/25"}`}
+                                        className={`group flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${active ? "border-brand/40 bg-brand/[0.04]" : "border-border/60 bg-muted/10 hover:bg-muted/25"}`}
                                     >
-                                        <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${active ? "border-acid" : "border-border"}`}>
-                                            {active ? <span className="size-1.5 rounded-full bg-acid" /> : null}
+                                        <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${active ? "border-brand" : "border-border"}`}>
+                                            {active ? <span className="size-1.5 rounded-full bg-brand" /> : null}
                                         </span>
                                         <span className="min-w-0">
                                             <span className="block text-sm font-medium">{option.title}</span>
@@ -842,7 +842,7 @@ function SectionHeading({ index, title }: { index: string; title: string }) {
 function FeatureSwitch({ icon, title, description, checked, onChange }: { icon: ReactNode; title: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
     return (
         <div className="group flex cursor-pointer items-start gap-3 px-3.5 py-3 transition-colors hover:bg-muted/25" onClick={() => onChange(!checked)}>
-            <div className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border transition-colors ${checked ? "border-acid/30 bg-acid/[0.06] text-acid-ink" : "border-border/60 bg-background/40 text-muted-foreground"}`}>
+            <div className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border transition-colors ${checked ? "border-brand/30 bg-brand/[0.06] text-brand-ink" : "border-border/60 bg-background/40 text-muted-foreground"}`}>
                 {icon}
             </div>
             <div className="min-w-0 flex-1">

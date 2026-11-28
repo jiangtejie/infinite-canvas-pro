@@ -499,7 +499,7 @@ export function CanvasAssistantPanel({
                 }}
             >
                 <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
-                    <div className="absolute -right-20 -top-24 size-64 rounded-full blur-3xl" style={{ background: `color-mix(in srgb, var(--acid) ${colorTheme === "dark" ? "16%" : "10%"}, transparent)` }} />
+                    <div className="absolute -right-20 -top-24 size-64 rounded-full blur-3xl" style={{ background: `color-mix(in srgb, var(--brand) ${colorTheme === "dark" ? "16%" : "10%"}, transparent)` }} />
                     <div className="absolute -left-16 bottom-0 size-52 rounded-full blur-3xl" style={{ background: colorTheme === "dark" ? "rgba(94,114,148,.16)" : "rgba(255,255,255,.5)" }} />
                 </div>
                 <div aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${colorTheme === "dark" ? "rgba(255,255,255,.3)" : "rgba(255,255,255,.85)"}, transparent)` }} />
@@ -515,7 +515,7 @@ export function CanvasAssistantPanel({
                             borderColor: `color-mix(in srgb, ${theme.node.stroke} 65%, transparent)`,
                             boxShadow: "inset 0 1px 0 rgba(255,255,255,.12), 0 6px 16px -12px rgba(0,0,0,.5)",
                         }}>
-                            <Bot className="size-3.5" style={{ color: "var(--acid)" }} />
+                            <Bot className="size-3.5" style={{ color: "var(--brand)" }} />
                         </span>
                         <span className="truncate">{view === "history" ? "历史记录" : "创作 Agent"}</span>
                     </div>
@@ -559,7 +559,7 @@ export function CanvasAssistantPanel({
                     </div>
                 </div>
 
-                <div ref={messageListRef} className="thin-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4" style={{ background: `radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--acid) 4%, transparent), transparent 60%)` }}>
+                <div ref={messageListRef} className="thin-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4" style={{ background: `radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--brand) 4%, transparent), transparent 60%)` }}>
                     {view === "history" ? (
                         <AssistantHistory
                             sessions={historySessions}
@@ -580,12 +580,12 @@ export function CanvasAssistantPanel({
                         <div className="flex h-full flex-col items-center justify-center px-8 text-center">
                             <div className="relative isolate grid size-20 place-items-center rounded-full border" style={{
                                 background: `radial-gradient(circle at 32% 24%, color-mix(in srgb, ${theme.node.fill} 82%, transparent), color-mix(in srgb, ${theme.toolbar.activeBg} 44%, transparent))`,
-                                borderColor: `color-mix(in srgb, var(--acid) 18%, ${theme.node.stroke})`,
-                                boxShadow: "0 24px 56px -30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 32px color-mix(in srgb, var(--acid) 12%, transparent)",
+                                borderColor: `color-mix(in srgb, var(--brand) 18%, ${theme.node.stroke})`,
+                                boxShadow: "0 24px 56px -30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 32px color-mix(in srgb, var(--brand) 12%, transparent)",
                             }}>
-                                <span aria-hidden className="absolute -inset-5 -z-10 rounded-full blur-2xl" style={{ background: "color-mix(in srgb, var(--acid) 18%, transparent)" }} />
-                                <span aria-hidden className="absolute inset-1.5 rounded-full border" style={{ borderColor: "color-mix(in srgb, var(--acid) 28%, transparent)" }} />
-                                <Orbit className="size-8" strokeWidth={1.7} style={{ color: "var(--acid)" }} />
+                                <span aria-hidden className="absolute -inset-5 -z-10 rounded-full blur-2xl" style={{ background: "color-mix(in srgb, var(--brand) 18%, transparent)" }} />
+                                <span aria-hidden className="absolute inset-1.5 rounded-full border" style={{ borderColor: "color-mix(in srgb, var(--brand) 28%, transparent)" }} />
+                                <Orbit className="size-8" strokeWidth={1.7} style={{ color: "var(--brand)" }} />
                             </div>
                             <div className="mt-6 font-mono text-[9px] uppercase tracking-[0.2em] opacity-35">AI · Canvas Agent</div>
                             <div className="mt-2 text-base font-medium">从一个想法开始</div>

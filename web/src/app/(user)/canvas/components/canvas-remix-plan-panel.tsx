@@ -180,8 +180,8 @@ export function RemixWorkbenchContent({ theme, selectedRunId, onSelectRun, nodes
             <section className="flex min-h-0 min-w-0 flex-col">
                 <header className="shrink-0 border-b px-5 py-4" style={{ borderColor: theme.toolbar.border }}>
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: `${status.color}1f`, color: status.color }}>{status.label}</span>
-                        <Tag className="m-0">{run.input.settings.mode === "content" ? "内容复刻" : REMIX_PLACEMENTS[run.input.settings.placement]}</Tag>
+                        <span className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: `color-mix(in oklch, ${status.color} 12%, transparent)`, color: status.color }}>{status.label}</span>
+                        <Tag className="!m-0">{run.input.settings.mode === "content" ? "内容复刻" : REMIX_PLACEMENTS[run.input.settings.placement]}</Tag>
                         <span className="text-xs" style={{ color: theme.node.muted }}>{run.input.settings.goal}</span>
                         <Button size="small" type="text" className="ml-auto" icon={<LocateFixed className="size-4" />} onClick={() => onFocusNode(selected.planNodeId)}>定位版本</Button>
                     </div>

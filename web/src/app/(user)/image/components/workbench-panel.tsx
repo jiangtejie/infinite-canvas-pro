@@ -95,7 +95,7 @@ export function ImageWorkbenchPanel({
                     <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
                         {pendingCount ? (
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="size-1 rounded-full bg-acid" aria-hidden />
+                                <span className="size-1 rounded-full bg-brand" aria-hidden />
                                 {pendingCount} 个生成中
                             </span>
                         ) : null}

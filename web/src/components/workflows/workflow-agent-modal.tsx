@@ -150,9 +150,9 @@ export function WorkflowAgentModal({
                             <div>
                                 <div className="text-base font-semibold">{agentDraft.name}</div>
                                 <div className="mt-1 flex flex-wrap gap-1">
-                                    <Tag className="m-0">{agentDraft.category || "未分类"}</Tag>
-                                    <Tag className="m-0">{agentDraft.variables.length} 个变量</Tag>
-                                    <Tag className="m-0">{agentDraft.scope === "public" ? "公开" : "个人"}</Tag>
+                                    <Tag className="!m-0">{agentDraft.category || "未分类"}</Tag>
+                                    <Tag className="!m-0">{agentDraft.variables.length} 个变量</Tag>
+                                    <Tag className="!m-0">{agentDraft.scope === "public" ? "公开" : "个人"}</Tag>
                                 </div>
                             </div>
                             <p className="text-sm text-muted-foreground">{agentDraft.description || "暂无描述"}</p>

@@ -13,8 +13,8 @@ import type { CreativeWorkflow, SeriesPromptDraft, WorkflowRunResult, WorkflowTa
 export function WorkflowCard({ workflow, onRun, onEdit, onCopy, onDelete }: { workflow: CreativeWorkflow; onRun: () => void; onEdit: () => void; onCopy: () => void; onDelete: () => void }) {
     const editable = workflow.editable !== false;
     return (
-        <article className="punk-card group relative flex min-h-[240px] flex-col overflow-hidden rounded-xl border border-border bg-card">
-            <div aria-hidden className="h-[3px] w-full shrink-0 bg-[linear-gradient(90deg,var(--acid)_0_52px,transparent_52px)]" />
+        <article className="surface-card group relative flex min-h-[240px] flex-col overflow-hidden rounded-xl border border-border bg-card">
+            <div aria-hidden className="h-[3px] w-full shrink-0 bg-[linear-gradient(90deg,var(--brand)_0_52px,transparent_52px)]" />
             <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -23,7 +23,7 @@ export function WorkflowCard({ workflow, onRun, onEdit, onCopy, onDelete }: { wo
                             <span className="chip">{workflow.category || "未分类"}</span>
                             <span className="chip">{workflow.mode === "multi_image_series" ? "多图" : "单图"}</span>
                             <span className="chip">{workflow.variables.length} 变量</span>
-                            <span className={workflow.scope === "public" ? "chip chip-acid" : "chip"}>{workflow.scope === "public" ? "公开" : "个人"}</span>
+                            <span className={workflow.scope === "public" ? "chip chip-brand" : "chip"}>{workflow.scope === "public" ? "公开" : "个人"}</span>
                         </div>
                     </div>
                     <Button type="primary" size="small" icon={<Play className="size-3.5" />} onClick={onRun}>
@@ -59,7 +59,7 @@ export function WorkflowTaskCard({ task, now, stopping, onCopyPrompt, onDownload
     }[task.status];
 
     return (
-        <article className="overflow-hidden rounded-xl border border-border/70 bg-card transition-[border-color,box-shadow] duration-200 hover:border-acid/40 hover:shadow-sm">
+        <article className="overflow-hidden rounded-xl border border-border/70 bg-card transition-[border-color,box-shadow] duration-200 hover:border-brand/40 hover:shadow-sm">
             <div className="flex items-start justify-between gap-3 border-b border-border/70 p-3.5">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -67,11 +67,11 @@ export function WorkflowTaskCard({ task, now, stopping, onCopyPrompt, onDownload
                         <div className="truncate font-medium">{task.workflowName}</div>
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1">
-                        <Tag className="m-0" color={statusView.color}>
+                        <Tag className="!m-0" color={statusView.color}>
                             {statusView.label}
                         </Tag>
-                        <Tag className="m-0">{formatDuration(elapsedMs)}</Tag>
-                        <Tag className="m-0">{formatDate(task.startedAt)}</Tag>
+                        <Tag className="!m-0">{formatDuration(elapsedMs)}</Tag>
+                        <Tag className="!m-0">{formatDate(task.startedAt)}</Tag>
                     </div>
                 </div>
                 <div className="flex shrink-0 gap-1">
@@ -98,13 +98,13 @@ export function WorkflowTaskCard({ task, now, stopping, onCopyPrompt, onDownload
                     </div>
                 )}
                 <div className="flex flex-wrap gap-1">
-                    <Tag className="m-0 text-[10px]">{task.model}</Tag>
-                    <Tag className="m-0 text-[10px]">{task.apiMode === "chat" ? "Chat" : task.apiMode === "responses" ? "Responses" : "Images"}</Tag>
-                    <Tag className="m-0 text-[10px]">{task.config.size || "auto"}</Tag>
-                    <Tag className="m-0 text-[10px]">{task.config.quality || "auto"}</Tag>
-                    <Tag className="m-0 text-[10px]">{task.images.length}/{task.count} 张</Tag>
-                    {task.failedCount ? <Tag className="m-0 text-[10px]" color="error">{task.failedCount} 张失败</Tag> : null}
-                    {task.apiMode !== "chat" && task.config.streamImages ? <Tag className="m-0 text-[10px]">流式 {task.config.streamPartialImages || "1"}</Tag> : null}
+                    <Tag className="!m-0 !text-[10px]">{task.model}</Tag>
+                    <Tag className="!m-0 !text-[10px]">{task.apiMode === "chat" ? "Chat" : task.apiMode === "responses" ? "Responses" : "Images"}</Tag>
+                    <Tag className="!m-0 !text-[10px]">{task.config.size || "auto"}</Tag>
+                    <Tag className="!m-0 !text-[10px]">{task.config.quality || "auto"}</Tag>
+                    <Tag className="!m-0 !text-[10px]">{task.images.length}/{task.count} 张</Tag>
+                    {task.failedCount ? <Tag className="!m-0 !text-[10px]" color="error">{task.failedCount} 张失败</Tag> : null}
+                    {task.apiMode !== "chat" && task.config.streamImages ? <Tag className="!m-0 !text-[10px]">流式 {task.config.streamPartialImages || "1"}</Tag> : null}
                 </div>
                 {Object.keys(task.inputs).length ? (
                     <div className="flex flex-wrap gap-1">
@@ -112,7 +112,7 @@ export function WorkflowTaskCard({ task, now, stopping, onCopyPrompt, onDownload
                             .filter(([, value]) => String(value).trim())
                             .slice(0, 6)
                             .map(([key, value]) => (
-                                <Tag key={key} className="m-0 max-w-full text-[10px]">
+                                <Tag key={key} className="!m-0 max-w-full !text-[10px]">
                                     <span className="font-medium">{key}</span>: <span className="inline-block max-w-48 truncate align-bottom">{String(value)}</span>
                                 </Tag>
                             ))}
@@ -176,7 +176,7 @@ export function SeriesPromptDraftCard({
             <div className="mb-2 flex items-center justify-between gap-2">
                 <Input value={draft.title} className="max-w-[280px]" placeholder={`第 ${index + 1} 张标题`} onChange={(event) => onChange({ title: event.target.value })} />
                 <div className="flex shrink-0 items-center gap-1">
-                    <Tag className="m-0" color={statusView.color}>{statusView.label}</Tag>
+                    <Tag className="!m-0" color={statusView.color}>{statusView.label}</Tag>
                     <Button size="small" icon={<Copy className="size-3.5" />} onClick={onCopy} />
                     <Button size="small" disabled={isFirst} icon={<ArrowUp className="size-3.5" />} onClick={onMoveUp} />
                     <Button size="small" disabled={isLast} icon={<ArrowDown className="size-3.5" />} onClick={onMoveDown} />

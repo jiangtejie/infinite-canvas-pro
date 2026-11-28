@@ -55,13 +55,13 @@ export function OverviewTrendChart({ data }: { data: AdminOverviewAITrend[] }) {
     }
     return (
         <div className="flex flex-col gap-5">
-            <TrendSeries label="调用次数" unit="次" data={data.map((item) => ({ date: item.date, value: item.calls }))} tone="acid" />
+            <TrendSeries label="调用次数" unit="次" data={data.map((item) => ({ date: item.date, value: item.calls }))} tone="brand" />
             <TrendSeries label="算力消耗" data={data.map((item) => ({ date: item.date, value: item.credits }))} tone="muted" />
         </div>
     );
 }
 
-function TrendSeries({ label, unit = "", data, tone }: { label: string; unit?: string; data: { date: string; value: number }[]; tone: "acid" | "muted" }) {
+function TrendSeries({ label, unit = "", data, tone }: { label: string; unit?: string; data: { date: string; value: number }[]; tone: "brand" | "muted" }) {
     const maxValue = Math.max(...data.map((item) => item.value));
     const max = maxValue > 0 ? maxValue : 1;
     const peak = maxValue;
@@ -78,7 +78,7 @@ function TrendSeries({ label, unit = "", data, tone }: { label: string; unit?: s
                     <div key={item.date} className="flex min-w-0 flex-1 flex-col items-center gap-1.5" title={`${item.date}：${formatNumber(item.value)}${unit}`}>
                         <div className="flex h-20 w-full items-end justify-center">
                             <div
-                                className={cn("w-1/2 rounded-t-[3px]", tone === "acid" ? "bg-acid/70" : "bg-muted-foreground/25")}
+                                className={cn("w-1/2 rounded-t-[3px]", tone === "brand" ? "bg-brand/70" : "bg-muted-foreground/25")}
                                 style={{ height: `${Math.max(3, (item.value / max) * 100)}%` }}
                             />
                         </div>

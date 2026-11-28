@@ -65,7 +65,7 @@ export function ComicReviewStage({ project, onChange }: { project: ComicProject;
                             const count = comicPageIssues(page).length;
                             const active = selected?.page.id === page.id;
                             return (
-                                <button key={page.id} type="button" className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${active ? "border-acid/50 bg-acid/10" : "border-transparent hover:bg-foreground/5"}`} onClick={() => setSelectedKey(`${chapter.id}:${page.id}`)}>
+                                <button key={page.id} type="button" className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${active ? "border-brand/50 bg-brand/10" : "border-transparent hover:bg-foreground/5"}`} onClick={() => setSelectedKey(`${chapter.id}:${page.id}`)}>
                                     {page.pageImage ? <span className="h-10 w-8 shrink-0 overflow-hidden rounded-sm border border-border/70 bg-white"><ComicImage image={page.pageImage} className="size-full object-cover" /></span> : <FileText className="size-3.5 shrink-0 opacity-55" />}
                                     <span className="min-w-0 flex-1"><span className="block truncate font-medium">{page.title}</span><span className="block truncate text-[10px] text-muted-foreground/60">{chapter.title}{count ? ` · ${count} 个问题` : ""}{page.pageImage ? " · 已合成" : ""}</span></span>
                                     <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[9px]" style={{ color: STATUS_STYLE[status].color, background: `color-mix(in oklch, ${STATUS_STYLE[status].color} 12%, transparent)` }}>{STATUS_STYLE[status].label}</span>

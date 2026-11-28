@@ -843,7 +843,7 @@ export default function ImagePage() {
                 <button
                     ref={workflowButtonRef}
                     type="button"
-                    className={`fixed z-40 hidden touch-none select-none items-center gap-2 rounded-lg border border-border bg-background/90 px-3.5 py-2.5 text-[13px] font-medium text-foreground shadow-lg backdrop-blur-xl transition hover:border-acid/45 hover:bg-accent lg:inline-flex ${hasCustomWorkflowButtonPosition ? "" : "bottom-6 right-6"}`}
+                    className={`fixed z-40 hidden touch-none select-none items-center gap-2 rounded-lg border border-border bg-background/90 px-3.5 py-2.5 text-[13px] font-medium text-foreground shadow-lg backdrop-blur-xl transition hover:border-brand/45 hover:bg-accent lg:inline-flex ${hasCustomWorkflowButtonPosition ? "" : "bottom-6 right-6"}`}
                     style={hasCustomWorkflowButtonPosition ? { left: workflowButtonPosition.x, top: workflowButtonPosition.y } : undefined}
                     onPointerDown={handleWorkflowButtonPointerDown}
                     onPointerMove={handleWorkflowButtonPointerMove}
@@ -857,8 +857,8 @@ export default function ImagePage() {
                         setWorkflowDrawerOpen(true);
                     }}
                 >
-                    <span className="size-1.5 rounded-full bg-acid shadow-[0_0_10px_var(--acid)]" aria-hidden />
-                    <WandSparkles className="size-4 text-acid-ink" />
+                    <span className="size-1.5 rounded-full bg-brand shadow-[0_0_10px_var(--brand)]" aria-hidden />
+                    <WandSparkles className="size-4 text-brand-ink" />
                     工作流
                 </button>
             ) : null}

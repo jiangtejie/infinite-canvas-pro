@@ -47,7 +47,7 @@ function WindowButton({ label, danger = false, onClick, children }: { label: str
             aria-label={label}
             title={label}
             className={cn(
-                "grid size-8 place-items-center rounded-md text-current opacity-70 transition hover:bg-black/5 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acid/50 dark:hover:bg-white/10",
+                "grid size-8 place-items-center rounded-md text-current opacity-70 transition hover:bg-black/5 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 dark:hover:bg-white/10",
                 danger && "hover:bg-red-500! hover:text-white!",
             )}
             onClick={() => onClick()}

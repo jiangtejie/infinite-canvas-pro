@@ -21,7 +21,7 @@ export function PromptDetailDialog({ prompt, onClose, onCopy, onSaveAsset }: { p
                             <div className="min-w-0">
                                 <div className="flex flex-wrap gap-1.5">
                                     {prompt.tags.map((tag) => (
-                                        <Tag key={tag} className="m-0">
+                                        <Tag key={tag} className="!m-0">
                                             {tag}
                                         </Tag>
                                     ))}

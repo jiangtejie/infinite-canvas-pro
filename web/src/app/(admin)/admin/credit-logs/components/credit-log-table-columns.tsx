@@ -5,6 +5,7 @@ import type { ProColumns } from "@ant-design/pro-components";
 import { Button, Space, Tag, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
 
+import { cn } from "@/lib/utils";
 import type { AdminCreditLog } from "@/services/api/admin";
 
 const creditLogTypeLabels: Record<string, string> = {
@@ -53,9 +54,9 @@ export function buildCreditLogColumns({
             width: 100,
             align: "right",
             render: (_, item) => (
-                <Typography.Text type={item.amount >= 0 ? "success" : "danger"} style={{ fontVariantNumeric: "tabular-nums" }}>
+                <span className={cn("tabular-nums", item.amount >= 0 ? "text-green-ink" : "text-rose-ink")}>
                     {item.amount > 0 ? `+${item.amount}` : item.amount}
-                </Typography.Text>
+                </span>
             ),
         },
         {

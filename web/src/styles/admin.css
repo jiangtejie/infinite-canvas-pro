@@ -20,8 +20,8 @@
 }
 
 /* ───────────────── 后台视觉基线 ───────────────── */
-/* 一张画布、一层细线、一个强调色：acid 只用于主操作与选中态，
- * 表格与卡片不再整体泛酸边；等宽字只留给数字、时间和 ID。 */
+/* 一张画布、一层细线、一个强调色：品牌色只用于主操作与选中态，
+ * 表格与卡片不再整片强调色描边；等宽字只留给数字、时间和 ID。 */
 .admin-shell {
     --admin-line: color-mix(in oklch, var(--foreground) 10%, transparent);
     --admin-line-strong: color-mix(in oklch, var(--foreground) 16%, transparent);
@@ -65,7 +65,7 @@
     padding-inline: 0;
 }
 
-/* 选中态：轻底色 + 左侧 acid 细线 */
+/* 选中态：轻底色 + 左侧品牌色细线 */
 .admin-shell .admin-nav-item::before {
     content: "";
     position: absolute;
@@ -73,13 +73,13 @@
     inset-inline-start: 0;
     width: 2px;
     border-radius: 999px;
-    background: var(--acid);
+    background: var(--brand);
     opacity: 0;
     transition: opacity 0.16s ease;
 }
 
 .admin-shell .admin-nav-item[data-active="true"] {
-    background: color-mix(in oklch, var(--acid) 9%, transparent);
+    background: color-mix(in oklch, var(--brand) 9%, transparent);
     color: var(--foreground);
     font-weight: 500;
 }
@@ -115,9 +115,9 @@
 }
 
 .admin-shell .admin-action-btn-danger:hover {
-    border-color: color-mix(in oklch, var(--hot) 45%, transparent) !important;
-    background: color-mix(in oklch, var(--hot) 7%, transparent) !important;
-    color: color-mix(in oklch, var(--hot) 85%, var(--foreground)) !important;
+    border-color: color-mix(in oklch, var(--red-ink) 45%, transparent) !important;
+    background: color-mix(in oklch, var(--red-ink) 7%, transparent) !important;
+    color: color-mix(in oklch, var(--red-ink) 85%, var(--foreground)) !important;
 }
 
 /* ── 顶栏 ── */
@@ -165,12 +165,12 @@
 }
 
 .admin-shell .admin-user-menu .admin-user-menu-danger {
-    color: color-mix(in oklch, var(--hot) 85%, var(--foreground)) !important;
+    color: color-mix(in oklch, var(--red-ink) 85%, var(--foreground)) !important;
 }
 
 .admin-shell .admin-user-menu .admin-user-menu-danger:hover {
-    background: color-mix(in oklch, var(--hot) 10%, transparent) !important;
-    color: color-mix(in oklch, var(--hot) 92%, var(--foreground)) !important;
+    background: color-mix(in oklch, var(--red-ink) 10%, transparent) !important;
+    color: color-mix(in oklch, var(--red-ink) 92%, var(--foreground)) !important;
 }
 
 /* ── 页头 ── */
@@ -247,11 +247,11 @@
 }
 
 .admin-shell .ant-table-tbody > tr.ant-table-row-selected > td {
-    background: color-mix(in oklch, var(--acid) 7%, transparent) !important;
+    background: color-mix(in oklch, var(--brand) 7%, transparent) !important;
 }
 
 .admin-shell .ant-table-tbody > tr.ant-table-row-selected > td:first-child {
-    box-shadow: inset 2px 0 0 var(--acid);
+    box-shadow: inset 2px 0 0 var(--brand);
 }
 
 .admin-shell .ant-table-content {
@@ -291,12 +291,12 @@
 }
 
 .admin-shell .ant-table-tbody .ant-btn-dangerous {
-    color: color-mix(in oklch, var(--hot) 82%, var(--foreground));
+    color: color-mix(in oklch, var(--red-ink) 82%, var(--foreground));
 }
 
 .admin-shell .ant-table-tbody .ant-btn-dangerous:not(:disabled):hover {
-    background: color-mix(in oklch, var(--hot) 10%, transparent) !important;
-    color: color-mix(in oklch, var(--hot) 88%, var(--foreground)) !important;
+    background: color-mix(in oklch, var(--red-ink) 10%, transparent) !important;
+    color: color-mix(in oklch, var(--red-ink) 88%, var(--foreground)) !important;
 }
 
 /* ── 标签：胶囊形，只靠颜色表达状态 ── */
@@ -309,19 +309,19 @@
 }
 
 .admin-shell .ant-tag-success {
-    border-color: color-mix(in oklch, var(--acid) 42%, transparent);
-    background: color-mix(in oklch, var(--acid) 10%, transparent);
-    color: color-mix(in oklch, var(--acid) 85%, var(--foreground));
+    border-color: color-mix(in oklch, var(--brand) 42%, transparent);
+    background: color-mix(in oklch, var(--brand) 10%, transparent);
+    color: color-mix(in oklch, var(--brand) 85%, var(--foreground));
 }
 
 .admin-shell .ant-tag-gold,
 .admin-shell .ant-tag-warning {
-    border-color: color-mix(in oklch, var(--hot) 42%, transparent);
-    background: color-mix(in oklch, var(--hot) 10%, transparent);
-    color: color-mix(in oklch, var(--hot) 82%, var(--foreground));
+    border-color: color-mix(in oklch, var(--red-ink) 42%, transparent);
+    background: color-mix(in oklch, var(--red-ink) 10%, transparent);
+    color: color-mix(in oklch, var(--red-ink) 82%, var(--foreground));
 }
 
-/* ── 按钮：圆角与描边统一，hover 走中性色而非整片 acid ── */
+/* ── 按钮：圆角与描边统一，hover 走中性色而非整片品牌色 ── */
 .admin-shell .ant-btn {
     border-radius: var(--admin-radius-control);
 }
@@ -338,17 +338,17 @@
 }
 
 .admin-shell .ant-btn-default.ant-btn-dangerous {
-    border-color: color-mix(in oklch, var(--hot) 30%, transparent);
-    color: color-mix(in oklch, var(--hot) 85%, var(--foreground));
+    border-color: color-mix(in oklch, var(--red-ink) 30%, transparent);
+    color: color-mix(in oklch, var(--red-ink) 85%, var(--foreground));
 }
 
 .admin-shell .ant-btn-default.ant-btn-dangerous:not(:disabled):hover {
-    border-color: color-mix(in oklch, var(--hot) 55%, transparent) !important;
-    background: color-mix(in oklch, var(--hot) 8%, transparent) !important;
-    color: color-mix(in oklch, var(--hot) 88%, var(--foreground)) !important;
+    border-color: color-mix(in oklch, var(--red-ink) 55%, transparent) !important;
+    background: color-mix(in oklch, var(--red-ink) 8%, transparent) !important;
+    color: color-mix(in oklch, var(--red-ink) 88%, var(--foreground)) !important;
 }
 
-/* ── 表单控件：圆角 + 酸性 focus 环 ── */
+/* ── 表单控件：圆角 + 品牌色 focus 环 ── */
 .admin-shell .ant-input,
 .admin-shell .ant-input-affix-wrapper,
 .admin-shell .ant-input-number,
@@ -359,8 +359,8 @@
 .admin-shell .ant-input:focus,
 .admin-shell .ant-input-affix-wrapper-focused,
 .admin-shell .ant-input-affix-wrapper:focus-within {
-    border-color: color-mix(in oklch, var(--acid) 55%, transparent) !important;
-    box-shadow: 0 0 0 3px color-mix(in oklch, var(--acid) 12%, transparent) !important;
+    border-color: color-mix(in oklch, var(--brand) 55%, transparent) !important;
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--brand) 12%, transparent) !important;
 }
 
 .admin-shell .ant-form-item-label > label {
@@ -376,8 +376,8 @@
 }
 
 .admin-shell .ant-pagination-item-active {
-    border-color: var(--acid);
-    background: var(--acid);
+    border-color: var(--brand);
+    background: var(--brand);
 }
 
 .admin-shell .ant-pagination-item-active a {

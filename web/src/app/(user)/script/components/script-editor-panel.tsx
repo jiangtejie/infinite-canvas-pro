@@ -97,7 +97,7 @@ export function ScriptEditorPanel({ project, episodeId, selectedSceneId, onSelec
     return (
         <>
         <div className="script-editor-shell grid gap-3 lg:grid-cols-4" style={{ minHeight: "calc(100vh - 240px)" }}>
-            <aside className="punk-panel flex max-h-[70vh] flex-col overflow-hidden rounded-xl">
+            <aside className="surface-panel flex max-h-[70vh] flex-col overflow-hidden rounded-xl">
                 <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-2">
                     <span className="font-mono text-[9px] tracking-[0.16em] text-muted-foreground/60 uppercase">场次</span>
                     <Button size="small" type="text" aria-label="添加场景" icon={<Plus className="size-3.5" />} onClick={addScene} />
@@ -111,11 +111,11 @@ export function ScriptEditorPanel({ project, episodeId, selectedSceneId, onSelec
                                 key={item.id}
                                 type="button"
                                 onClick={() => onSelectScene(item.id)}
-                                className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors", active ? "bg-acid/10 text-acid-ink" : "text-foreground/80 hover:bg-foreground/5")}
+                                className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors", active ? "bg-brand/10 text-brand-ink" : "text-foreground/80 hover:bg-foreground/5")}
                             >
                                 <span className="font-mono text-[9px] text-muted-foreground/60">{String(item.no).padStart(2, "0")}</span>
                                 <span className="min-w-0 flex-1 truncate text-[11px]">{scriptSceneHeading(item)}</span>
-                                <span className={cn("size-1.5 shrink-0 rounded-full", missing ? "bg-hot/70" : "bg-acid/70")} />
+                                <span className={cn("size-1.5 shrink-0 rounded-full", missing ? "bg-red/70" : "bg-brand/70")} />
                             </button>
                         );
                     })}
@@ -123,7 +123,7 @@ export function ScriptEditorPanel({ project, episodeId, selectedSceneId, onSelec
                 <div className="shrink-0 border-t border-border/60 px-3 py-2 font-mono text-[9px] text-muted-foreground/50">共 {scenes.length} 场</div>
             </aside>
 
-            <section className="punk-panel flex min-h-0 flex-col overflow-hidden rounded-xl lg:col-span-3">
+            <section className="surface-panel flex min-h-0 flex-col overflow-hidden rounded-xl lg:col-span-3">
                 <div className="grid shrink-0 gap-2 border-b border-border/60 bg-background/25 p-3">
                     <div className="flex flex-wrap items-center gap-2">
                         <Select size="small" className="w-24" value={scene.interiorExterior || undefined} placeholder="内景" options={[{ value: "内景" }, { value: "外景" }, { value: "内外景" }]} onChange={(value: ScriptScene["interiorExterior"]) => updateScene({ interiorExterior: value })} />

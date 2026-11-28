@@ -18,7 +18,7 @@ export function SearchField({ value, onChange, placeholder, trailing, inputRef, 
     ariaLabel?: string;
 }) {
     return (
-        <div className={cn("flex h-11 w-full items-center gap-2 rounded-lg border border-border bg-card/70 px-3.5 backdrop-blur-xl transition-colors focus-within:border-acid/50 lg:max-w-md", className)}>
+        <div className={cn("flex h-11 w-full items-center gap-2 rounded-lg border border-border bg-card/70 px-3.5 backdrop-blur-xl transition-colors focus-within:border-brand/50 lg:max-w-md", className)}>
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <Input
                 ref={inputRef}

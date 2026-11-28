@@ -15,8 +15,8 @@ import { diffScriptSnapshots } from "../utils/script-version";
 type ScriptVersionsModalProps = { open: boolean; project: ScriptProjectDocument; initialEpisodeId?: string; onClose: () => void };
 const EMPTY_VERSIONS: ScriptVersion[] = [];
 const STATUS_STYLE = {
-    added: { label: "新增", className: "border-acid/35 text-acid-ink" },
-    removed: { label: "删除", className: "border-hot/35 text-hot" },
+    added: { label: "新增", className: "border-brand/35 text-brand-ink" },
+    removed: { label: "删除", className: "border-red/35 text-red-ink" },
     changed: { label: "修改", className: "border-amber-400/30 text-amber-500" },
     same: { label: "不变", className: "border-border/60 text-muted-foreground/60" },
 };
@@ -58,9 +58,9 @@ export function ScriptVersionsModal({ open, project, initialEpisodeId, onClose }
                         {!filtered.length ? <p className="px-1 py-3 text-center text-[11px] text-muted-foreground/60">这个范围还没有版本</p> : null}
                         {filtered.map((version) => {
                             const protectedVersion = project.lockedVersionId === version.id || project.episodes.some((episode) => episode.lockedVersionId === version.id) || project.publications.some((publication) => publication.sourceVersionIds.includes(version.id));
-                            return <div key={version.id} className={cn("flex items-center gap-1 rounded-md border px-2 py-1.5", selected?.id === version.id ? "border-acid/40 bg-acid/[0.05]" : "border-border/40 bg-background/20")}>
+                            return <div key={version.id} className={cn("flex items-center gap-1 rounded-md border px-2 py-1.5", selected?.id === version.id ? "border-brand/40 bg-brand/[0.05]" : "border-border/40 bg-background/20")}>
                                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSelectedId(version.id)}>
-                                    <span className="flex items-center gap-1 truncate text-[11px] font-medium text-foreground/85">{version.kind === "locked" ? <Lock className="size-3 text-acid-ink" /> : null}{version.label}</span>
+                                    <span className="flex items-center gap-1 truncate text-[11px] font-medium text-foreground/85">{version.kind === "locked" ? <Lock className="size-3 text-brand-ink" /> : null}{version.label}</span>
                                     <span className="mt-0.5 block font-mono text-[9px] text-muted-foreground/50">{version.scope === "project" ? "全项目" : project.episodes.find((episode) => episode.id === version.episodeId)?.title || "本集"} · {new Date(version.createdAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                                 </button>
                                 {!protectedVersion ? <Button size="small" type="text" danger aria-label="删除版本" icon={<Trash2 className="size-3" />} onClick={() => void run(async () => { const ok = await confirm({ title: "删除版本", description: `确定删除「${version.label}」吗？`, tone: "danger" }); if (ok) await useScriptStore.getState().deleteVersion(project.id, version.id); })} /> : <span className="chip">保护</span>}
@@ -70,7 +70,7 @@ export function ScriptVersionsModal({ open, project, initialEpisodeId, onClose }
                 </aside>
                 <section className="grid min-w-0 gap-2">
                     {!selected || !diff ? <EmptyState className="rounded-lg border border-dashed border-border/70 bg-background/25 py-10" icon={<History className="size-5" />} title="先保存一个版本" description="保存后可查看场次级差异。" /> : <>
-                        <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[10px] text-muted-foreground/60">当前稿 vs {selected.label}</span><span className="chip border-acid/30 text-acid-ink">+{diff.added}</span><span className="chip border-hot/30 text-hot">-{diff.removed}</span><span className="chip">{diff.changed} 场修改</span><Button className="ml-auto" size="small" icon={<RotateCcw className="size-3.5" />} loading={busy} onClick={() => void run(async () => useScriptStore.getState().restoreVersion(project.id, selected.id))}>恢复</Button></div>
+                        <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[10px] text-muted-foreground/60">当前稿 vs {selected.label}</span><span className="chip border-brand/30 text-brand-ink">+{diff.added}</span><span className="chip border-red/30 text-red-ink">-{diff.removed}</span><span className="chip">{diff.changed} 场修改</span><Button className="ml-auto" size="small" icon={<RotateCcw className="size-3.5" />} loading={busy} onClick={() => void run(async () => useScriptStore.getState().restoreVersion(project.id, selected.id))}>恢复</Button></div>
                         {diff.characterChanges.map((change) => <p key={change} className="text-[11px] text-muted-foreground/70">{change}</p>)}
                         <div className="thin-scrollbar grid max-h-[52vh] gap-1 overflow-y-auto pr-1">{diff.scenes.map((scene) => { const style = STATUS_STYLE[scene.status]; return <div key={scene.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border/40 bg-background/25 px-2.5 py-1.5"><span className="font-mono text-[9px] text-muted-foreground/50">{String(scene.no).padStart(2, "0")}</span><span className="min-w-0 flex-1 truncate text-[11px]">{scene.heading}</span><span className="text-[10px] text-muted-foreground/60">{scene.changedFields.join("、")}</span><span className={cn("chip", style.className)}>{style.label}</span></div>; })}</div>
                         <p className="text-[10px] text-muted-foreground/50">登录账号的版本操作需联网；恢复前会自动保存安全稿。</p>

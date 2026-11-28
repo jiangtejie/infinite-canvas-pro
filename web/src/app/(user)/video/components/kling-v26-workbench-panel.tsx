@@ -346,7 +346,7 @@ function KlingSection({ title, count, extra, children }: { title: string; count?
             <div className="flex items-center justify-between gap-2 px-3 py-2">
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">{title}</span>
-                    {typeof count === "number" ? <Tag className="m-0 text-xs">{count}</Tag> : null}
+                    {typeof count === "number" ? <Tag className="!m-0 !text-xs">{count}</Tag> : null}
                 </div>
                 {extra}
             </div>
@@ -383,7 +383,7 @@ function KlingElementListSection({ items, onAddElement, onRemoveElement, onUpdat
                         <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
                             <div className="flex items-center gap-2">
                                 <span className="text-sm font-medium">{TEXT.elementList}{index + 1}</span>
-                                <Tag className="m-0 text-xs">{item.references.length}</Tag>
+                                <Tag className="!m-0 !text-xs">{item.references.length}</Tag>
                             </div>
                             <div className="flex items-center gap-1">
                                 <Button size="small" type="text" title={TEXT.addElement} className="!h-6 !w-6 !p-0" icon={<Plus className="size-3.5" />} disabled={items.length >= 3} onClick={onAddElement} />

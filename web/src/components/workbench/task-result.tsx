@@ -22,13 +22,13 @@ export function TaskIconButton({ label, className, ...props }: ButtonProps & { l
 
 export function TaskStatusTag({ status, label, className }: { status: "pending" | "stopping" | "stopped" | "success" | "failed" | "partial" | "生成中" | "停止中" | "已停止" | "成功" | "失败"; label?: string; className?: string }) {
     const config: Record<typeof status, { label: string; className: string; dot?: string }> = {
-        pending: { label: "生成中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-brand shadow-[0_0_6px_var(--brand)]" },
+        pending: { label: "生成中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-[var(--signal)] shadow-[0_0_6px_var(--signal)]" },
         stopping: { label: "停止中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-brand" },
         stopped: { label: "已停止", className: "!border-border !bg-muted/40 !text-muted-foreground" },
         success: { label: "成功", className: "!border-green/30 !bg-green/10 !text-green-ink", dot: "bg-green shadow-[0_0_6px_var(--green)]" },
         failed: { label: "失败", className: "!border-red/30 !bg-red/10 !text-red-ink", dot: "bg-red shadow-[0_0_6px_var(--red)]" },
         partial: { label: "部分失败", className: "!border-red/30 !bg-red/10 !text-red-ink", dot: "bg-red" },
-        生成中: { label: "生成中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-brand shadow-[0_0_6px_var(--brand)]" },
+        生成中: { label: "生成中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-[var(--signal)] shadow-[0_0_6px_var(--signal)]" },
         停止中: { label: "停止中", className: "!border-brand/30 !bg-brand/10 !text-brand-ink", dot: "bg-brand" },
         已停止: { label: "已停止", className: "!border-border !bg-muted/40 !text-muted-foreground" },
         成功: { label: "成功", className: "!border-green/30 !bg-green/10 !text-green-ink", dot: "bg-green shadow-[0_0_6px_var(--green)]" },
@@ -36,7 +36,7 @@ export function TaskStatusTag({ status, label, className }: { status: "pending" 
     };
     const current = config[status];
     return (
-        <Tag variant="filled" className={cn("m-0 !inline-flex !items-center !gap-1 !text-[10px]", current.className, className)}>
+        <Tag variant="filled" className={cn("!m-0 !inline-flex !items-center !gap-1 !text-[10px]", current.className, className)}>
             {current.dot ? <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", current.dot)} /> : null}
             {label || current.label}
         </Tag>
@@ -207,7 +207,7 @@ export function MediaResultCard({ media, mediaClassName, mediaBackgroundClassNam
     onCopyPrompt?: (text: string) => void | Promise<void>;
 }) {
     return (
-        <div className={`punk-card overflow-hidden rounded-2xl border border-border/70 bg-background ${className}`}>
+        <div className={`surface-card overflow-hidden rounded-2xl border border-border/70 bg-background ${className}`}>
             <div className={`relative ${mediaClassName} ${mediaBackgroundClassName}`}>
                 {overlay}
                 <ReferenceThumbnailOverlay references={references} className="left-1.5 top-1.5" />

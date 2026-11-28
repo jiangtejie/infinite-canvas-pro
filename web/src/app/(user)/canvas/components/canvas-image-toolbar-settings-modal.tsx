@@ -196,7 +196,7 @@ export function ImageToolSettingsModal({
                     label={
                         <Space size={8}>
                             <span>快捷工具</span>
-                            <Tag className="m-0">
+                            <Tag className="!m-0">
                                 {selectedTools.length}/{tools.length}
                             </Tag>
                         </Space>

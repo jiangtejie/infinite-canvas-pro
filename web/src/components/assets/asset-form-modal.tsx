@@ -236,12 +236,12 @@ export function AssetFormModal({ open, asset = null, onClose }: AssetFormModalPr
                                 <div className="mt-2 flex flex-wrap gap-1.5">
                                     {tags.length ? (
                                         tags.map((tag) => (
-                                            <Tag key={tag} className="m-0">
+                                            <Tag key={tag} className="!m-0">
                                                 {tag}
                                             </Tag>
                                         ))
                                     ) : (
-                                        <Tag className="m-0">未打标签</Tag>
+                                        <Tag className="!m-0">未打标签</Tag>
                                     )}
                                 </div>
                             </div>

@@ -47,7 +47,7 @@ export function AssetBrowserCard({ item, index, onOpen, actions }: { item: Asset
     const tone = KIND_TONES[item.kind];
     const hasVisual = Boolean(item.coverUrl || item.videoUrl);
     return (
-        <article className="punk-card group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground transition-[border-color,box-shadow] duration-200" style={{ "--kind": tone.line, "--kind-ink": tone.ink } as CSSProperties}>
+        <article className="surface-card group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground transition-[border-color,box-shadow] duration-200" style={{ "--kind": tone.line, "--kind-ink": tone.ink } as CSSProperties}>
             <button type="button" className="relative block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-muted/50 text-left" onClick={onOpen} aria-label={`查看 ${item.title}`}>
                 {item.coverUrl ? (
                     <img loading="lazy" decoding="async" src={item.coverUrl} alt={item.title} className="size-full object-cover" />

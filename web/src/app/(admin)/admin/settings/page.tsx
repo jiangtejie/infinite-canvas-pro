@@ -156,7 +156,7 @@ export default function AdminSettingsPage() {
                                             aria-current={active ? "location" : undefined}
                                             className={cn(
                                                 "flex h-9 w-full items-center rounded-lg px-2.5 text-left text-[13px] transition-colors",
-                                                active ? "bg-acid/10 font-medium text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+                                                active ? "bg-brand/10 font-medium text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
                                             )}
                                         >
                                             {item.label}
@@ -178,7 +178,7 @@ export default function AdminSettingsPage() {
 
             <div className="fixed bottom-6 left-1/2 z-30 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--admin-line)] bg-card/95 py-1.5 pl-4 pr-1.5 shadow-[0_18px_48px_-24px_rgba(0,0,0,0.55)] backdrop-blur">
                 <div className="flex items-center gap-2 text-[12px]" aria-live="polite">
-                    <span className={cn("size-1.5 shrink-0 rounded-full", anyDirty ? "bg-acid" : "bg-muted-foreground/40")} />
+                    <span className={cn("size-1.5 shrink-0 rounded-full", anyDirty ? "bg-brand" : "bg-muted-foreground/40")} />
                     <span className={anyDirty ? "text-foreground" : "text-muted-foreground"}>{anyDirty ? "有未保存的修改" : "已保存"}</span>
                 </div>
                 <Button type="primary" size="small" icon={<SaveOutlined />} loading={isSaving} disabled={!anyDirty} onClick={() => void saveSettings()}>
@@ -216,13 +216,13 @@ function ScopeSwitch({
                         onClick={() => onSelect(tab)}
                         className={cn(
                             "flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors",
-                            active ? "border-acid/30 bg-acid/10" : "border-[var(--admin-line)] bg-card/40 hover:bg-foreground/5",
+                            active ? "border-brand/30 bg-brand/10" : "border-[var(--admin-line)] bg-card/40 hover:bg-foreground/5",
                         )}
                     >
                         <span
                             className={cn(
                                 "grid size-8 shrink-0 place-items-center rounded-lg border",
-                                active ? "border-acid/30 bg-acid/10 text-foreground" : "border-border/60 bg-muted/40 text-muted-foreground",
+                                active ? "border-brand/30 bg-brand/10 text-foreground" : "border-border/60 bg-muted/40 text-muted-foreground",
                             )}
                         >
                             <Icon className="size-4" />
@@ -233,7 +233,7 @@ function ScopeSwitch({
                         </span>
                         <span className="flex shrink-0 items-center gap-1.5">
                             <span className="text-[10px] tabular-nums text-muted-foreground">{SETTINGS_SECTIONS[tab].length}</span>
-                            {dirtyTabs[tab] ? <span role="img" aria-label="有未保存的修改" title="有未保存的修改" className="size-1.5 rounded-full bg-acid" /> : null}
+                            {dirtyTabs[tab] ? <span role="img" aria-label="有未保存的修改" title="有未保存的修改" className="size-1.5 rounded-full bg-brand" /> : null}
                         </span>
                     </button>
                 );

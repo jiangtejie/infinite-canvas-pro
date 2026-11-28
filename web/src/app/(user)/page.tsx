@@ -246,7 +246,7 @@ export default function IndexPage() {
                                     type="button"
                                     disabled={submitting}
                                     onClick={() => applyStarter(starterPrompt)}
-                                    className="rounded-sm px-1 py-0.5 text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-acid focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="rounded-sm px-1 py-0.5 text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {label}
                                 </button>
@@ -258,10 +258,10 @@ export default function IndexPage() {
                         <div className="mt-5 flex w-full max-w-[860px] min-w-0 items-center gap-2 sm:gap-3" role="group" aria-label="继续最近画布">
                             <span className="shrink-0 text-xs text-muted-foreground">继续创作</span>
                             <Link href={`/canvas/${recentProjects[0].id}`} className="group flex min-w-0 flex-1 items-center gap-2 rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-brand/40 hover:bg-card">
-                                <Maximize2 className="size-4 shrink-0 text-muted-foreground group-hover:text-acid-ink" aria-hidden />
+                                <Maximize2 className="size-4 shrink-0 text-muted-foreground group-hover:text-brand-ink" aria-hidden />
                                 <span className="truncate">{recentProjects[0].title || "未命名画布"}</span>
                                 <span className="hidden shrink-0 text-xs font-normal text-muted-foreground sm:inline">{formatRecentTime(recentProjects[0].updatedAt)}</span>
-                                <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/50 group-hover:text-acid-ink" aria-hidden />
+                                <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/50 group-hover:text-brand-ink" aria-hidden />
                             </Link>
                             <Button size="small" href="/canvas">全部画布</Button>
                         </div>
@@ -333,7 +333,7 @@ export default function IndexPage() {
                 </section>
 
                 <section className="relative mt-16 mb-16 sm:mt-20" aria-labelledby="home-showcase-title">
-                    <div className="punk-rule mb-9" />
+                    <div className="brand-rule mb-9" />
                     <div className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                         <div className="max-w-xl">
                             <span className="eyebrow">灵感沉淀</span>
@@ -363,7 +363,7 @@ export default function IndexPage() {
                                     }}
                                     aria-label={`预览：${item.title}`}
                                     className={cn(
-                                        "punk-card punk-card-loud enter-up group relative cursor-pointer overflow-hidden rounded-xl border border-border bg-muted text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
+                                        "surface-card surface-card-loud enter-up group relative cursor-pointer overflow-hidden rounded-xl border border-border bg-muted text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
                                         index === 0 && "lg:col-span-2 lg:row-span-2",
                                         index === 3 && "lg:col-span-2",
                                     )}

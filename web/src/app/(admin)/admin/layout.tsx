@@ -61,13 +61,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         return (
             <>
                 <Link href="/admin" onClick={onNavigate} className={cn("flex h-14 shrink-0 items-center border-b border-[var(--admin-line)]", isCollapsed ? "justify-center px-0" : "gap-2.5 px-4")}>
-                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-acid">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-brand">
                         <span className="size-4 bg-[var(--brand-contrast)]" style={{ mask: "url(/logo.svg) center / contain no-repeat", WebkitMask: "url(/logo.svg) center / contain no-repeat" }} />
                     </span>
                     {isCollapsed ? null : (
                         <>
                             <span className="truncate text-[15px] font-semibold tracking-tight">矩灵画布</span>
-                            <span className="chip chip-acid !h-[18px] !px-1.5 !text-[9px]">ADMIN</span>
+                            <span className="chip chip-brand !h-[18px] !px-1.5 !text-[9px]">ADMIN</span>
                         </>
                     )}
                     {showClose ? (
@@ -102,7 +102,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                                                 title={isCollapsed ? item.label : undefined}
                                                 className={cn("admin-nav-item", isCollapsed && "is-collapsed")}
                                             >
-                                                <Icon className={cn("size-4 shrink-0", active ? "text-acid-ink" : "opacity-70")} />
+                                                <Icon className={cn("size-4 shrink-0", active ? "text-brand-ink" : "opacity-70")} />
                                                 {isCollapsed ? null : <span className="truncate">{item.label}</span>}
                                             </Link>
                                         );

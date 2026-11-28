@@ -19,7 +19,7 @@ function SkillCover({ skill }: { skill: AgentSkill }) {
         const initial = skill.name.trim().slice(0, 1).toUpperCase() || "S";
         return (
             <div className="flex size-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-muted/70 via-card to-muted/30">
-                <span className="grid size-12 place-items-center rounded-2xl border border-acid/30 bg-acid/10 text-lg font-semibold text-foreground">{initial}</span>
+                <span className="grid size-12 place-items-center rounded-2xl border border-brand/30 bg-brand/10 text-lg font-semibold text-foreground">{initial}</span>
                 <span className="text-[10px] tracking-[0.18em] text-muted-foreground/60">SKILL</span>
             </div>
         );
@@ -45,7 +45,7 @@ export function SkillGalleryCard({ skill, onEdit, onDelete }: { skill: AgentSkil
                 </div>
             </div>
             <div className="flex flex-1 flex-col gap-2 p-3.5">
-                <button type="button" onClick={() => onEdit(skill)} className="truncate text-left text-[13px] font-medium text-foreground transition-colors hover:text-acid-ink" title={skill.name}>
+                <button type="button" onClick={() => onEdit(skill)} className="truncate text-left text-[13px] font-medium text-foreground transition-colors hover:text-brand-ink" title={skill.name}>
                     {skill.name}
                 </button>
                 <p className="line-clamp-2 text-[11px] leading-5 text-muted-foreground">{skill.description || "未填写描述"}</p>

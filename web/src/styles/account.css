@@ -1,5 +1,5 @@
 /* ───────────────── 账户中心：精简皮肤 ───────────────── */
-/* 只保留 acid 强调色、等宽小字与细边框分区；不叠加斜纹/准星/编号。 */
+/* 只保留品牌色强调色、等宽小字与细边框分区；不叠加斜纹/准星/编号。 */
 .account-shell {
     --acct-line: color-mix(in oklch, var(--foreground) 13%, transparent);
     --acct-radius: 12px;
@@ -16,9 +16,9 @@
     transition: border-color 0.2s ease;
 }
 
-.account-shell .acct-card.punk-card:hover,
+.account-shell .acct-card.surface-card:hover,
 .account-shell .acct-stat:hover {
-    border-color: color-mix(in oklch, var(--acid) 32%, var(--border));
+    border-color: color-mix(in oklch, var(--brand) 32%, var(--border));
 }
 
 /* ── 页签：简洁下划线 ── */
@@ -80,7 +80,7 @@
     bottom: -1px;
     left: 14px;
     height: 2px;
-    background: var(--acid);
+    background: var(--brand);
 }
 
 /* ── 按钮 ── */
@@ -102,18 +102,18 @@
 .account-shell .ant-input:focus,
 .account-shell .ant-input-affix-wrapper-focused,
 .account-shell .ant-input-affix-wrapper:focus-within {
-    border-color: color-mix(in oklch, var(--acid) 55%, transparent) !important;
-    box-shadow: 0 0 0 3px color-mix(in oklch, var(--acid) 12%, transparent) !important;
+    border-color: color-mix(in oklch, var(--brand) 55%, transparent) !important;
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--brand) 12%, transparent) !important;
 }
 
-/* ── 表格：细线分隔，hover 一条 acid 指示线 ── */
+/* ── 表格：细线分隔，hover 一条品牌色指示线 ── */
 .account-shell .ant-table {
     background: transparent;
 }
 
 .account-shell .ant-table-thead > tr > th {
     background: color-mix(in oklch, var(--foreground) 3%, transparent) !important;
-    border-bottom: 1px solid color-mix(in oklch, var(--acid) 26%, var(--border)) !important;
+    border-bottom: 1px solid color-mix(in oklch, var(--brand) 26%, var(--border)) !important;
     padding-block: 13px !important;
     font-family: var(--font-mono);
     font-size: 10.5px;
@@ -136,7 +136,7 @@
 }
 
 .account-shell .ant-table-tbody > tr:hover > td {
-    background: color-mix(in oklch, var(--acid) 4%, transparent) !important;
+    background: color-mix(in oklch, var(--brand) 4%, transparent) !important;
 }
 
 .account-shell .ant-table-tbody > tr > td:first-child {
@@ -144,7 +144,7 @@
 }
 
 .account-shell .ant-table-tbody > tr:hover > td:first-child {
-    box-shadow: inset 2px 0 0 var(--acid);
+    box-shadow: inset 2px 0 0 var(--brand);
 }
 
 /* ── 标签 ── */
@@ -158,15 +158,15 @@
 }
 
 .account-shell .ant-tag-green {
-    border-color: color-mix(in oklch, var(--acid) 42%, transparent);
-    background: color-mix(in oklch, var(--acid) 10%, transparent);
-    color: color-mix(in oklch, var(--acid) 85%, var(--foreground));
+    border-color: color-mix(in oklch, var(--brand) 42%, transparent);
+    background: color-mix(in oklch, var(--brand) 10%, transparent);
+    color: color-mix(in oklch, var(--brand) 85%, var(--foreground));
 }
 
 .account-shell .ant-tag-gold {
-    border-color: color-mix(in oklch, var(--hot) 42%, transparent);
-    background: color-mix(in oklch, var(--hot) 10%, transparent);
-    color: color-mix(in oklch, var(--hot) 82%, var(--foreground));
+    border-color: color-mix(in oklch, var(--red-ink) 42%, transparent);
+    background: color-mix(in oklch, var(--red-ink) 10%, transparent);
+    color: color-mix(in oklch, var(--red-ink) 82%, var(--foreground));
 }
 
 /* ── 分页 / 头像 ── */
@@ -177,12 +177,12 @@
 }
 
 .account-shell .ant-pagination-item-active {
-    border-color: color-mix(in oklch, var(--acid) 55%, transparent);
-    background: color-mix(in oklch, var(--acid) 12%, transparent);
+    border-color: color-mix(in oklch, var(--brand) 55%, transparent);
+    background: color-mix(in oklch, var(--brand) 12%, transparent);
 }
 
 .account-shell .ant-pagination-item-active a {
-    color: color-mix(in oklch, var(--acid) 85%, var(--foreground));
+    color: color-mix(in oklch, var(--brand) 85%, var(--foreground));
 }
 
 /* 微信扫码支付弹窗（portal 在 .account-shell 之外，单独用类名作用域） */

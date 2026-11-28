@@ -903,7 +903,7 @@ export function CreativeWorkflowWorkspace({
                         description="把固定提示词与参数沉淀成模板，每次只填变量，就能批量复用同一套创作方法。"
                         meta={
                             <>
-                                <span className="chip chip-acid">{filteredWorkflows.length} 个模板</span>
+                                <span className="chip chip-brand">{filteredWorkflows.length} 个模板</span>
                                 {runningTaskCount ? <span className="chip">{runningTaskCount} 运行中</span> : null}
                             </>
                         }
@@ -917,7 +917,7 @@ export function CreativeWorkflowWorkspace({
                             <div className="flex items-center gap-2 text-sm font-medium">
                                 <LoaderCircle className="size-4 animate-spin" />
                                 运行中任务
-                                <Tag className="m-0" color="processing">{runningTaskCount}</Tag>
+                                <Tag className="!m-0" color="processing">{runningTaskCount}</Tag>
                             </div>
                             <span className="text-xs text-muted-foreground">完成后结果会写入生图历史，可随时停止</span>
                         </div>
@@ -966,9 +966,9 @@ export function CreativeWorkflowWorkspace({
                             <div className="flex items-center gap-2 text-base font-semibold">
                                 <LoaderCircle className={`size-4 ${runningTaskCount ? "animate-spin" : ""}`} />
                                 工作流任务
-                                <Tag className="m-0">{workflowTasks.length} 个</Tag>
+                                <Tag className="!m-0">{workflowTasks.length} 个</Tag>
                                 {runningTaskCount ? (
-                                    <Tag className="m-0" color="processing">
+                                    <Tag className="!m-0" color="processing">
                                         {runningTaskCount} 运行中
                                     </Tag>
                                 ) : null}
@@ -990,7 +990,7 @@ export function CreativeWorkflowWorkspace({
                         <div className="flex items-center gap-2 text-base font-semibold">
                             <Sparkles className="size-4" />
                             最近运行结果
-                            <Tag className="m-0">{runResults.length} 张</Tag>
+                            <Tag className="!m-0">{runResults.length} 张</Tag>
                         </div>
                         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
                             {runResults.map((result, index) => (
@@ -999,11 +999,11 @@ export function CreativeWorkflowWorkspace({
                                     <div className="space-y-1 p-2 text-xs">
                                         <div className="line-clamp-1 font-medium">{result.workflowName}</div>
                                         <div className="flex flex-wrap gap-1 text-muted-foreground">
-                                            <Tag className="m-0 text-[10px]">
+                                            <Tag className="!m-0 !text-[10px]">
                                                 {result.width}x{result.height}
                                             </Tag>
-                                            <Tag className="m-0 text-[10px]">{formatBytes(result.bytes)}</Tag>
-                                            <Tag className="m-0 text-[10px]">{formatDuration(result.durationMs)}</Tag>
+                                            <Tag className="!m-0 !text-[10px]">{formatBytes(result.bytes)}</Tag>
+                                            <Tag className="!m-0 !text-[10px]">{formatDuration(result.durationMs)}</Tag>
                                         </div>
                                         <div className="flex justify-end gap-1">
                                             <Button size="small" icon={<Copy className="size-3.5" />} onClick={() => copyText(result.prompt)} />
@@ -1139,7 +1139,7 @@ export function CreativeWorkflowWorkspace({
                                         <div className="flex items-center gap-2 text-sm font-medium">
                                             <Layers3 className="size-4" />
                                             多图提示词
-                                            <Tag className="m-0">{seriesDrafts.length} 条</Tag>
+                                            <Tag className="!m-0">{seriesDrafts.length} 条</Tag>
                                         </div>
                                         <div className="flex gap-2">
                                             {seriesDrafts.length ? (

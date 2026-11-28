@@ -48,7 +48,7 @@ export function ScriptConflictModal({ open, projectId, conflicts, onClose }: Scr
                     <section key={`${conflict.scope}:${conflict.id || "header"}`} className="grid gap-2 rounded-xl border border-border/70 bg-card/30 p-3">
                         <div className="flex items-center gap-2"><GitMerge className="size-3.5 text-amber-500" /><span className="text-xs font-medium">{conflict.scope === "header" ? "项目信息" : `场次 ${conflict.id}`}</span><span className="ml-auto font-mono text-[9px] text-muted-foreground/50">{index + 1} / {conflicts.length}</span></div>
                         <div className="grid gap-3 md:grid-cols-2">
-                            <div className="grid gap-2"><span className="font-mono text-[9px] text-acid-ink/80">本机</span><ConflictValue conflict={conflict} side="local" /><Button size="small" loading={busy} disabled={busy || !conflict.local} onClick={() => void choose(conflict, "local")}>保留本机</Button></div>
+                            <div className="grid gap-2"><span className="font-mono text-[9px] text-brand-ink/80">本机</span><ConflictValue conflict={conflict} side="local" /><Button size="small" loading={busy} disabled={busy || !conflict.local} onClick={() => void choose(conflict, "local")}>保留本机</Button></div>
                             <div className="grid gap-2"><span className="font-mono text-[9px] text-muted-foreground/60">云端</span><ConflictValue conflict={conflict} side="remote" /><Button size="small" loading={busy} disabled={busy || !conflict.remote} onClick={() => void choose(conflict, "remote")}>采用云端</Button></div>
                         </div>
                     </section>

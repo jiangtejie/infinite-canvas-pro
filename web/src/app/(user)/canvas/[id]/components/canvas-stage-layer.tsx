@@ -718,14 +718,14 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
                 {projectLoaded && !nodes.length && !nodeCreatePosition ? (
                     <div className="pointer-events-none absolute inset-0 z-[20] flex items-center justify-center px-6">
                         <div className="enter-up relative flex max-w-md flex-col items-center text-center">
-                            <span aria-hidden className="punk-signal mb-5" />
+                            <span aria-hidden className="signal-dot mb-5" />
                             <p className="font-mono text-[10px] tracking-[0.32em] text-muted-foreground/55 uppercase">Blank Canvas / 000</p>
                             <h2 className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-[28px]">双击任意位置，开始第一笔</h2>
                             <p className="mt-3 max-w-md text-balance text-sm leading-7 text-muted-foreground">图片、视频、文本与素材都可以成为节点，连起来就是一条创作链。</p>
                             <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-                                <button type="button" className="chip pointer-events-auto cursor-pointer transition-colors hover:border-acid/45 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => createNode(CanvasNodeType.Text)}>新建文本</button>
-                                <button type="button" className="chip pointer-events-auto cursor-pointer transition-colors hover:border-acid/45 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => handleUploadRequest()}>上传素材</button>
-                                <button type="button" className="chip pointer-events-auto cursor-pointer transition-colors hover:border-acid/45 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => { assetInsertPositionRef.current = null; setAssetPickerTab("library"); setAssetPickerOpen(true); }}>素材库</button>
+                                <button type="button" className="chip pointer-events-auto cursor-pointer transition-colors hover:border-brand/45 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => createNode(CanvasNodeType.Text)}>新建文本</button>
+                                <button type="button" className="chip pointer-events-auto cursor-pointer transition-colors hover:border-brand/45 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => handleUploadRequest()}>上传素材</button>
+                                <button type="button" className="chip pointer-events-auto cursor-pointer transition-colors hover:border-brand/45 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => { assetInsertPositionRef.current = null; setAssetPickerTab("library"); setAssetPickerOpen(true); }}>素材库</button>
                             </div>
                         </div>
                     </div>

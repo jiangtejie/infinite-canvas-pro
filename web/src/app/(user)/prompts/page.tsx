@@ -68,7 +68,7 @@ export default function PromptsPage() {
                         description="按标题、分类与标签快速检索，把好用的提示词收进素材库随时复用。"
                         meta={
                             <>
-                                <span className="chip chip-acid">{totalPrompts} 条提示词</span>
+                                <span className="chip chip-brand">{totalPrompts} 条提示词</span>
                                 <span className="chip">{categoryCount} 个分类</span>
                             </>
                         }

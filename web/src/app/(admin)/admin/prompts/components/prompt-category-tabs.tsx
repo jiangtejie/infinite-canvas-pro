@@ -33,7 +33,7 @@ export function PromptCategoryTabs({ categories, value, onChange }: { categories
                             className={cn(
                                 "max-w-[15rem] truncate rounded-full border px-3 py-1.5 text-[13px] transition-colors",
                                 active
-                                    ? "border-acid/40 bg-acid/10 font-medium text-foreground"
+                                    ? "border-brand/40 bg-brand/10 font-medium text-foreground"
                                     : "border-transparent text-muted-foreground hover:border-border/60 hover:bg-foreground/5 hover:text-foreground",
                             )}
                         >

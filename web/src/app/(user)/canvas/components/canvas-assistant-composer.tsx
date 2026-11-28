@@ -190,10 +190,10 @@ export function CanvasAssistantComposer({
                             type="button"
                             className="grid size-7 shrink-0 place-items-center rounded-full border transition-colors hover:opacity-90 active:scale-95"
                             style={{
-                                borderColor: reasoningEnabled ? "color-mix(in oklab, var(--acid) 45%, transparent)" : "color-mix(in oklab, var(--acid) 22%, transparent)",
-                                backgroundColor: reasoningEnabled ? "color-mix(in oklab, var(--acid) 12%, transparent)" : "transparent",
-                                color: reasoningEnabled ? "var(--acid)" : "color-mix(in oklab, var(--acid) 55%, transparent)",
-                                boxShadow: reasoningEnabled ? "0 0 12px -6px var(--acid)" : "none",
+                                borderColor: reasoningEnabled ? "color-mix(in oklab, var(--brand) 45%, transparent)" : "color-mix(in oklab, var(--brand) 22%, transparent)",
+                                backgroundColor: reasoningEnabled ? "color-mix(in oklab, var(--brand) 12%, transparent)" : "transparent",
+                                color: reasoningEnabled ? "var(--brand)" : "color-mix(in oklab, var(--brand) 55%, transparent)",
+                                boxShadow: reasoningEnabled ? "0 0 12px -6px var(--brand)" : "none",
                             }}
                             title={reasoningEnabled ? "推理已开启" : "推理已关闭"}
                             aria-label={reasoningEnabled ? "关闭推理" : "开启推理"}
@@ -206,10 +206,10 @@ export function CanvasAssistantComposer({
                             type="button"
                             className="grid size-8 shrink-0 place-items-center rounded-full border transition-colors hover:opacity-90 active:scale-95"
                             style={{
-                                borderColor: canSend ? "transparent" : "color-mix(in oklab, var(--acid) 28%, transparent)",
-                                backgroundColor: canSend ? "var(--acid)" : "color-mix(in oklab, var(--acid) 7%, transparent)",
-                                color: canSend ? "var(--brand-contrast)" : "color-mix(in oklab, var(--acid) 55%, transparent)",
-                                boxShadow: canSend ? "0 0 18px -7px var(--acid)" : "none",
+                                borderColor: canSend ? "transparent" : "color-mix(in oklab, var(--brand) 28%, transparent)",
+                                backgroundColor: canSend ? "var(--brand)" : "color-mix(in oklab, var(--brand) 7%, transparent)",
+                                color: canSend ? "var(--brand-contrast)" : "color-mix(in oklab, var(--brand) 55%, transparent)",
+                                boxShadow: canSend ? "0 0 18px -7px var(--brand)" : "none",
                             }}
                             disabled={!canSend}
                             onClick={() => (isRunning ? onStop?.() : void submit())}
