@@ -60,6 +60,21 @@ export function isConnectionFlowing(from: CanvasNodeData, to: CanvasNodeData) {
     return isNodeFlowActive(to) || (from.type === CanvasNodeType.Source && isNodeFlowActive(from));
 }
 
+/** 互为反向的一对连线：按节点 id 稳定分配到上下两条车道，避免两条边重合。 */
+export function mutualConnectionLanes(connections: CanvasConnection[], nodeById?: Map<string, CanvasNodeData>) {
+    const eligible = connections.filter((connection) => {
+        if (connection.kind === "context" && connection.data.source === "ai") return false;
+        return nodeById?.get(connection.fromNodeId)?.metadata?.remixRole !== "plan";
+    });
+    const directions = new Set(eligible.map((connection) => `${connection.fromNodeId}\u0000${connection.toNodeId}`));
+    const lanes = new Map<string, -1 | 1>();
+    for (const connection of eligible) {
+        if (!directions.has(`${connection.toNodeId}\u0000${connection.fromNodeId}`)) continue;
+        lanes.set(connection.id, connection.fromNodeId < connection.toNodeId ? -1 : 1);
+    }
+    return lanes;
+}
+
 export function isHiddenBatchConnectionEndpoint(node: CanvasNodeData, nodeById: Map<string, CanvasNodeData>) {
     const rootId = node.metadata?.batchRootId;
     if (!rootId) return false;

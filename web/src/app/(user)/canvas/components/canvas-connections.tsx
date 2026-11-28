@@ -13,6 +13,7 @@ export const ConnectionPath = memo(function ConnectionPath({
     active,
     dimmed = false,
     flowing = false,
+    lane = 0,
     onSelect,
     onContextMenu,
 }: {
@@ -22,6 +23,7 @@ export const ConnectionPath = memo(function ConnectionPath({
     active: boolean;
     dimmed?: boolean;
     flowing?: boolean;
+    lane?: -1 | 0 | 1;
     onSelect: (connectionId: string) => void;
     onContextMenu?: (event: ReactMouseEvent<SVGPathElement>, connectionId: string) => void;
 }) {
@@ -31,7 +33,9 @@ export const ConnectionPath = memo(function ConnectionPath({
     const structural = from.metadata?.remixRole === "plan";
     // AI 建立的上下文关系待确认，虚线并加 AI 标识，接受后转为人工实线。
     const pendingAi = connection.kind === "context" && connection.data.source === "ai";
-    const { startX, startY, endX, endY, pathD } = connectionAnchors(from, to);
+    const effectiveLane = structural || pendingAi ? 0 : lane;
+    const mutual = effectiveLane !== 0;
+    const { startX, startY, endX, endY, pathD } = connectionAnchors(from, to, effectiveLane);
     const groupRef = useRef<SVGGElement>(null);
     // 拖拽节点时直接改这些 path 的 d，避免整块连线层跟着重渲染。
     useEffect(() => {
@@ -62,9 +66,9 @@ export const ConnectionPath = memo(function ConnectionPath({
             />
             <path
                 d={pathD}
-                stroke={active ? theme.node.activeStroke : theme.node.muted}
-                strokeWidth={structural ? (active ? 2.5 : hovered ? 2 : 1.6) : active ? 3 : hovered ? 2.6 : 2}
-                strokeOpacity={structural ? (active ? 0.8 : hovered ? 0.78 : 0.55) : active ? 1 : hovered ? 1 : 0.82}
+                stroke={active || mutual ? theme.node.activeStroke : theme.node.muted}
+                strokeWidth={structural ? (active ? 2.5 : hovered ? 2 : 1.6) : mutual ? (active ? 3 : hovered ? 2.8 : 2.2) : active ? 3 : hovered ? 2.6 : 2}
+                strokeOpacity={structural ? (active ? 0.8 : hovered ? 0.78 : 0.55) : mutual ? (active ? 1 : hovered ? 0.95 : 0.82) : active ? 1 : hovered ? 1 : 0.82}
                 strokeDasharray={pendingAi ? "5 4" : structural ? "6 5" : undefined}
                 strokeLinecap={structural ? "round" : undefined}
                 fill="none"
@@ -108,16 +112,19 @@ export function ActiveConnectionPath({ node, handle, mouseWorld, target }: { nod
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     if (!node) return null;
 
-    const startX = handle.handleType === "source" ? node.position.x + node.width : mouseWorld.x;
-    const startY = handle.handleType === "source" ? node.position.y + node.height / 2 : mouseWorld.y;
-    const endX = handle.handleType === "source" ? mouseWorld.x : node.position.x;
-    const endY = handle.handleType === "source" ? mouseWorld.y : node.position.y + node.height / 2;
-    const snappedStartX = handle.handleType === "target" && target ? target.position.x + target.width : startX;
-    const snappedStartY = handle.handleType === "target" && target ? target.position.y + target.height / 2 : startY;
-    const snappedEndX = handle.handleType === "source" && target ? target.position.x : endX;
-    const snappedEndY = handle.handleType === "source" && target ? target.position.y + target.height / 2 : endY;
-    const distance = Math.abs(snappedEndX - snappedStartX);
-    const pathD = `M ${snappedStartX} ${snappedStartY} C ${snappedStartX + distance * 0.5} ${snappedStartY}, ${snappedEndX - distance * 0.5} ${snappedEndY}, ${snappedEndX} ${snappedEndY}`;
+    let pathD: string;
+    if (target) {
+        const from = handle.handleType === "source" ? node : target;
+        const to = handle.handleType === "source" ? target : node;
+        pathD = connectionAnchors(from, to).pathD;
+    } else {
+        const startX = handle.handleType === "source" ? node.position.x + node.width : mouseWorld.x;
+        const startY = handle.handleType === "source" ? node.position.y + node.height / 2 : mouseWorld.y;
+        const endX = handle.handleType === "source" ? mouseWorld.x : node.position.x;
+        const endY = handle.handleType === "source" ? mouseWorld.y : node.position.y + node.height / 2;
+        const distance = Math.abs(endX - startX);
+        pathD = `M ${startX} ${startY} C ${startX + distance * 0.5} ${startY}, ${endX - distance * 0.5} ${endY}, ${endX} ${endY}`;
+    }
 
     return <path d={pathD} stroke={theme.node.activeStroke} strokeWidth="2" fill="none" strokeDasharray="5,5" />;
 }

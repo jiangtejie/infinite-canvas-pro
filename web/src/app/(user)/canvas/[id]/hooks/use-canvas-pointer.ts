@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 
 import { connectionAnchors, getConnectionTargetAnchor, normalizeConnection } from "../lib/canvas-connections";
-import { indexCanvasNodes, isHiddenBatchChild } from "../lib/canvas-graph";
+import { indexCanvasNodes, isHiddenBatchChild, mutualConnectionLanes } from "../lib/canvas-graph";
 import { calculateCanvasAlignment, createCanvasAlignmentContext, type CanvasAlignmentContext, type CanvasAlignmentGuides } from "../../utils/canvas-alignment";
 import { findContainingGroupId, findGroupDropTarget, snapNodesIntoGroup } from "../../utils/canvas-group";
 import type { CanvasConnection, CanvasNodeData, ConnectionHandle, ContextMenuState, PendingConnectionCreate, Position, SelectionBox, ViewportTransform } from "../../types";
@@ -109,17 +109,22 @@ export function useCanvasPointer({
             needed.add(connection.toNodeId);
         }
         if (!touching.length) return { positions, paths };
+        const allNodes = indexCanvasNodes(nodesRef.current);
         const touchedNodes = new Map<string, CanvasNodeData>();
-        for (const node of nodesRef.current) {
-            if (needed.has(node.id)) touchedNodes.set(node.id, node);
+        for (const id of needed) {
+            const node = allNodes.get(id);
+            if (node) touchedNodes.set(id, node);
         }
+        const lanes = mutualConnectionLanes(connectionsRef.current, allNodes);
         for (const connection of touching) {
             const from = touchedNodes.get(connection.fromNodeId);
             const to = touchedNodes.get(connection.toNodeId);
             if (!from || !to) continue;
+            const lane = from.metadata?.remixRole === "plan" || (connection.kind === "context" && connection.data.source === "ai") ? 0 : lanes.get(connection.id) ?? 0;
             paths.set(connection.id, connectionAnchors(
                 { position: positions.get(from.id) ?? from.position, width: from.width, height: from.height },
                 { position: positions.get(to.id) ?? to.position, width: to.width, height: to.height },
+                lane,
             ));
         }
         return { positions, paths };

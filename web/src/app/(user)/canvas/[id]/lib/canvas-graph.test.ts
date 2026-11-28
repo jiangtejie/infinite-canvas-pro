@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { CanvasNodeType, type CanvasConnection, type CanvasNodeData } from "../../types";
-import { buildAngleLabel, buildAnglePrompt, findRetrySourceNode, indexCanvasNodes, isAudioFile, isConnectionFlowing, isHiddenBatchChild, isHiddenBatchConnectionEndpoint, isNodeFlowActive, sourceNodeReferenceImages } from "./canvas-graph";
+import { buildAngleLabel, buildAnglePrompt, findRetrySourceNode, indexCanvasNodes, isAudioFile, isConnectionFlowing, isHiddenBatchChild, isHiddenBatchConnectionEndpoint, isNodeFlowActive, mutualConnectionLanes, sourceNodeReferenceImages } from "./canvas-graph";
 
 const node = (id: string, type: CanvasNodeType, patch: Partial<CanvasNodeData> = {}): CanvasNodeData => ({
     id,
@@ -68,4 +68,29 @@ test("connection flow follows loading targets and source parsing", () => {
     assert.equal(isConnectionFlowing(source, node("idle", CanvasNodeType.Image)), true);
     assert.equal(isConnectionFlowing(node("idle-source", CanvasNodeType.Source), node("idle", CanvasNodeType.Image)), false);
     assert.equal(isConnectionFlowing(node("text", CanvasNodeType.Text), node("publish", CanvasNodeType.Publish, { metadata: { publishStatus: "generating" } })), true);
+});
+
+test("mutual connections get opposite lanes and one-way connections stay single", () => {
+    const lanes = mutualConnectionLanes([
+        { id: "ab", fromNodeId: "a", toNodeId: "b" },
+        { id: "ba", fromNodeId: "b", toNodeId: "a" },
+        { id: "ac", fromNodeId: "a", toNodeId: "c" },
+    ]);
+    assert.equal(lanes.get("ab"), -1);
+    assert.equal(lanes.get("ba"), 1);
+    assert.equal(lanes.has("ac"), false);
+});
+
+test("mutual lanes ignore plan structure and pending AI edges", () => {
+    const plan = node("plan", CanvasNodeType.Text, { metadata: { remixRole: "plan" } });
+    const text = node("text", CanvasNodeType.Text);
+    const byId = new Map([[plan.id, plan], [text.id, text]]);
+    assert.equal(mutualConnectionLanes([
+        { id: "p1", fromNodeId: "plan", toNodeId: "text" },
+        { id: "p2", fromNodeId: "text", toNodeId: "plan" },
+    ], byId).size, 0);
+    assert.equal(mutualConnectionLanes([
+        { id: "a1", fromNodeId: "text", toNodeId: "plan", kind: "context", data: { role: "character", source: "ai" } },
+        { id: "a2", fromNodeId: "plan", toNodeId: "text", kind: "context", data: { role: "character", source: "ai" } },
+    ]).size, 0);
 });

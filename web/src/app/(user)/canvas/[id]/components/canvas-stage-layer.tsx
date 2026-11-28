@@ -6,7 +6,7 @@ import { type CanvasBackgroundMode, type CanvasTheme } from "@/lib/canvas-theme"
 import { isCanvasImageNodeType } from "../../utils/canvas-panorama";
 import { NODE_STATUS_LOADING } from "../lib/canvas-node-constants";
 import { getInputSummary } from "../lib/canvas-node-builders";
-import { isConnectionFlowing } from "../lib/canvas-graph";
+import { isConnectionFlowing, mutualConnectionLanes } from "../lib/canvas-graph";
 import { sourceExpansionNeedsSync } from "../lib/canvas-source-plan";
 import { collectCollapsedRemixNodeIds, collectSourceRemixHistory, sourceRemixNeedsSync } from "../lib/canvas-source-remix";
 import type { CanvasPublishInputs } from "../lib/canvas-publish";
@@ -278,6 +278,23 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
 
     // 单选聚焦时淡出无关节点/连线；参考选择、连线中、框选中保持全亮以免干扰操作。
     const focusDim = selectionFocus && !referencePickerNodeId && !connectingParams && !selectionBox ? selectionFocus : null;
+    const connectionLanes = useMemo(() => mutualConnectionLanes(connections, nodeById), [connections, nodeById]);
+    // 互链是同一段关系的两条方向边：选中/关联其中一条时两条一起高亮并反向脉冲。
+    const activeConnectionIds = useMemo(() => {
+        const active = new Set<string>();
+        if (selectedConnectionId) active.add(selectedConnectionId);
+        relatedHighlight.connectionIds.forEach((id) => active.add(id));
+        if (!connectionLanes.size) return active;
+        const byId = new Map(connections.map((connection) => [connection.id, connection]));
+        for (const id of [...active]) {
+            const connection = byId.get(id);
+            if (!connection || !connectionLanes.has(id)) continue;
+            for (const reverse of connections) {
+                if (reverse.fromNodeId === connection.toNodeId && reverse.toNodeId === connection.fromNodeId) active.add(reverse.id);
+            }
+        }
+        return active;
+    }, [connections, connectionLanes, relatedHighlight.connectionIds, selectedConnectionId]);
     const [revealedRemixRunId, setRevealedRemixRunId] = useState<string | null>(null);
     const collapsedRemixNodeIds = useMemo(() => collectCollapsedRemixNodeIds(nodes, revealedRemixRunId), [nodes, revealedRemixRunId]);
 
@@ -559,7 +576,7 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
                                 const from = nodeById.get(connection.fromNodeId);
                                 const to = nodeById.get(connection.toNodeId);
                                 if (!from || !to) return null;
-                                const active = selectedConnectionId === connection.id || relatedHighlight.connectionIds.has(connection.id);
+                                const active = activeConnectionIds.has(connection.id);
 
                                 return (
                                     <ConnectionPath
@@ -570,6 +587,7 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
                                         active={active}
                                         dimmed={focusDim ? !focusDim.connectionIds.has(connection.id) : false}
                                         flowing={active || isConnectionFlowing(from, to)}
+                                        lane={connectionLanes.get(connection.id) ?? 0}
                                         onSelect={selectConnection}
                                         onContextMenu={openConnectionMenu}
                                     />

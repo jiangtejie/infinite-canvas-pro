@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { CanvasNodeType, type CanvasNodeData } from "../../types";
-import { getConnectionTargetAnchor, normalizeConnection } from "./canvas-connections";
+import { connectionAnchors, getConnectionTargetAnchor, normalizeConnection } from "./canvas-connections";
 
 const node = (id: string, type: CanvasNodeType, patch: Partial<CanvasNodeData> = {}): CanvasNodeData => ({
     id,
@@ -28,6 +28,25 @@ test("connection anchor follows the handle side and vertical center", () => {
     const image = node("image", CanvasNodeType.Image, { position: { x: 100, y: 100 } });
     assert.deepEqual(getConnectionTargetAnchor(image, { nodeId: "image", handleType: "source" }), { x: 100, y: 150 });
     assert.deepEqual(getConnectionTargetAnchor(image, { nodeId: "image", handleType: "target" }), { x: 300, y: 150 });
+});
+
+test("mutual lanes bow reverse connections to opposite sides", () => {
+    const left = { position: { x: 0, y: 100 }, width: 200, height: 100 };
+    const right = { position: { x: 400, y: 100 }, width: 200, height: 100 };
+    const forward = connectionAnchors(left, right, -1);
+    const reverse = connectionAnchors(right, left, 1);
+    assert.equal(forward.startX, 200);
+    assert.equal(forward.endX, 400);
+    assert.equal(reverse.startX, 400);
+    assert.equal(reverse.endX, 200);
+    assert.match(forward.pathD, /C 300 134, 300 134/);
+    assert.match(reverse.pathD, /C 300 166, 300 166/);
+});
+
+test("reverse single connections route from the facing side instead of looping", () => {
+    const left = { position: { x: 0, y: 100 }, width: 200, height: 100 };
+    const right = { position: { x: 400, y: 100 }, width: 200, height: 100 };
+    assert.equal(connectionAnchors(right, left).pathD, "M 400 150 C 300 150, 300 150, 200 150");
 });
 
 test("connection normalization rejects invalid endpoints", () => {
