@@ -9,6 +9,7 @@ import { createComicPipelineState } from "./comic-pipeline-brief";
 import { comicPipelineOutcome, comicPipelinePageApprovable } from "./comic-pipeline-machine";
 import { applyComicPlanDraft, requestComicPlan } from "./comic-plan-ai";
 import { runComicCharacterPortraits, runComicProduction } from "./comic-pipeline-runner";
+import { buildComicPageLetters } from "./comic-lettering-layout";
 import { comicPageCompositionWarnings } from "../utils/comic-image-generation";
 import { composeComicPage } from "../utils/comic-page-composition";
 import { resetComicReviewStatus, updateComicPage, updateComicPipeline } from "../utils/comic-project";
@@ -163,7 +164,8 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
                 ...chapter,
                 pages: chapter.pages.map((page) => ({
                     ...page,
-                    panels: page.panels.map((panel) => panel.task?.status === "failed" ? { ...panel, task: undefined, imageError: undefined } : panel),
+                    // 轮询错误保留 taskId 的任务要留给 runner 先停远端，避免重试后重复提交。
+                    panels: page.panels.map((panel) => panel.task?.status === "failed" ? { ...panel, task: panel.task.taskId ? panel.task : undefined, imageError: undefined } : panel),
                 })),
             })),
         }));
@@ -178,11 +180,19 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
         const imageConfig = resolveImageConfig();
         if (!imageConfig) throw new Error("请先配置图片模型");
         const options = { model: imageConfig.model, size: imageConfig.size };
+        // P1 的贴字只有 AI 气泡；重算一致才能让高级编辑里的对白改动进入成品页。
+        const rebuildLetters = !entry.page.letters || entry.page.letters.every((letter) => letter.source === "ai");
+        const page = rebuildLetters ? { ...entry.page, letters: buildComicPageLetters(entry.page, { format: current.format, direction: current.direction }) } : entry.page;
         // 重新合成视为用户确认过期/无上下文的页格，缺参考的页格保留为警告。
-        const warnings = comicPageCompositionWarnings(current, entry.page, options);
-        const result = await composeComicPage(current, entry.page, { ...options, confirmedPanelIds: [...warnings.stalePanelIds, ...warnings.unrecordedPanelIds] });
+        const warnings = comicPageCompositionWarnings(current, page, options);
+        const result = await composeComicPage(current, page, { ...options, confirmedPanelIds: [...warnings.stalePanelIds, ...warnings.unrecordedPanelIds] });
         if (result.missing > 0) throw new Error(`拼页缺少 ${result.missing} 张页格图`);
-        update((latest) => updateComicPage(latest, entry.chapter.id, pageId, { pageImage: result.image, compositionContext: result.compositionContext, reviewStatus: resetComicReviewStatus(entry.page.reviewStatus) }));
+        update((latest) => updateComicPage(latest, entry.chapter.id, pageId, {
+            ...(rebuildLetters ? { letters: page.letters } : {}),
+            pageImage: result.image,
+            compositionContext: result.compositionContext,
+            reviewStatus: resetComicReviewStatus(entry.page.reviewStatus),
+        }));
         return result.image;
     };
 

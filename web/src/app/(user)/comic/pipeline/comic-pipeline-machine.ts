@@ -32,7 +32,6 @@ export function comicPipelineCanSubmitImage(state?: ComicPipelineState) {
 
 export function comicPipelinePageIssues(page: ComicPage): ComicPagePipelineIssue[] {
     const issues: ComicPagePipelineIssue[] = [...comicPageIssues(page)];
-    if (!page.panels.length) issues.push({ level: "error", message: "本页没有页格" });
     page.panels.forEach((panel, index) => {
         if (!panel.image) issues.push({ level: "error", message: `第 ${index + 1} 格没有图片` });
         if (panel.task?.status === "failed") issues.push({ level: "error", message: `第 ${index + 1} 格生成失败：${panel.task.error || "未知错误"}` });

@@ -253,6 +253,8 @@ export type ComicPipelineState = {
     brief?: ComicPipelineBrief;
     budget?: ComicPipelineBudget;
     imageConfig?: ComicPipelineImageConfig;
+    portraitAttempts?: Record<string, number>;
+    warnings?: string[];
     lastError?: string;
     updatedAt: string;
 };

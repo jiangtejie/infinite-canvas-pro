@@ -50,6 +50,7 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
     const phase = project.pipeline?.phase || "idle";
     const budget = project.pipeline?.budget;
     const brief = project.pipeline?.brief;
+    const pipelineWarnings = project.pipeline?.warnings;
     const progress = comicPipelineProgress(project);
     const entries = comicPagesInBookOrder(project);
     const remaining = budget ? Math.max(0, budget.maxImages - budget.usedImages) : null;
@@ -102,6 +103,17 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
                     <Button icon={<PencilLine className="size-3.5" />} onClick={onOpenAdvanced}>高级编辑</Button>
                 </div>
             </div>
+
+            {pipelineWarnings?.length ? (
+                <section className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] leading-5 text-amber-700">
+                    <div className="flex items-start gap-1.5">
+                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                        <ul className="m-0 list-disc space-y-0.5 pl-4">
+                            {pipelineWarnings.map((warning) => <li key={warning}>{warning}</li>)}
+                        </ul>
+                    </div>
+                </section>
+            ) : null}
 
             {phase === "idle" ? (
                 <section className="rounded-xl border border-border/70 bg-card/40 p-6">

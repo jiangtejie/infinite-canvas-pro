@@ -179,6 +179,51 @@ test("persistent poll errors keep task id and fail without resubmitting", async 
     assert.equal(project.chapters[0]!.pages[0]!.panels[0]!.task?.status, "failed");
 });
 
+test("poll timeout stops the running task and persists a failed timeout", async () => {
+    let project = projectWithPage();
+    const chapter = project.chapters[0]!;
+    const page = chapter.pages[0]!;
+    const stopped: string[] = [];
+    const port: ComicImageTaskPort = {
+        create: async () => ({ id: "task-slow", status: "processing" }),
+        poll: async () => ({ id: "task-slow", status: "processing" }),
+        stop: async (taskId) => { stopped.push(taskId); },
+    };
+    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, pollTimeoutMs: 0, update: (mutator) => project = mutator(project) });
+    assert.deepEqual(result, { status: "failed", error: "图片任务超时" });
+    assert.deepEqual(stopped, ["task-slow"]);
+    const task = project.chapters[0]!.pages[0]!.panels[0]!.task;
+    assert.equal(task?.taskId, "task-slow");
+    assert.equal(task?.status, "failed");
+    assert.equal(task?.error, "图片任务超时");
+});
+
+test("retrying stops a retained failed task before creating a new one", async () => {
+    let project = projectWithPanelTask({ clientTaskId: "comic:stored:3", taskId: "task-retained", status: "failed", attempts: 3, error: "网络错误" });
+    const chapter = project.chapters[0]!;
+    const page = chapter.pages[0]!;
+    const events: string[] = [];
+    const port: ComicImageTaskPort = {
+        create: async () => { events.push("create"); return completed("blob:new"); },
+        poll: async () => completed("blob:new"),
+        stop: async (taskId) => { events.push(`stop:${taskId}`); },
+    };
+    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, update: (mutator) => project = mutator(project) });
+    assert.equal(result.status, "completed");
+    assert.deepEqual(events, ["stop:task-retained", "create"]);
+});
+
+test("prompt image poll timeout stops the task and throws a clear timeout", async () => {
+    const stopped: string[] = [];
+    const port: ComicImageTaskPort = {
+        create: async () => ({ id: "portrait-slow", status: "processing" }),
+        poll: async () => ({ id: "portrait-slow", status: "processing" }),
+        stop: async (taskId) => { stopped.push(taskId); },
+    };
+    await assert.rejects(runComicPromptImage({ prompt: "定妆", port, clientTaskId: "comic:portrait:1", signal: new AbortController().signal, pollIntervalMs: 0, pollTimeoutMs: 0 }), /图片任务超时/);
+    assert.deepEqual(stopped, ["portrait-slow"]);
+});
+
 test("prompt image abort stops the remote portrait task and returns no image", async () => {
     const controller = new AbortController();
     const stopped: string[] = [];

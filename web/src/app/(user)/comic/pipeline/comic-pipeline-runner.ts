@@ -31,26 +31,47 @@ export async function runComicCharacterPortraits(input: { project: ComicProject;
     if (!characters.length) return;
     setStage(input.update, "portrait");
     for (const character of characters) {
-        if (input.signal.aborted) return;
-        const reserved = reserveImage(input.update);
-        if (!reserved) return;
-        try {
-            const image = await runComicPromptImage({
-                prompt: comicCharacterPortraitPrompt(project, character),
-                port: input.port,
-                clientTaskId: `comic:${project.id}:portrait:${character.id}`,
-                signal: input.signal,
-                pollIntervalMs: input.pollIntervalMs,
-            });
-            project = input.update((current) => ({
-                ...current,
-                characters: current.characters.map((item) => item.id === character.id ? {
-                    ...item,
-                    references: { ...item.references, primary: applyComicReferenceSlot(item.references.primary, `${item.id}:primary`, createComicImageSlot(image)) },
-                } : item),
-            }));
-        } catch {
-            // 定妆图失败不阻断整本；页格生成会退回纯文字参考。
+        while (!input.signal.aborted) {
+            const failures = project.pipeline?.portraitAttempts?.[character.id] || 0;
+            if (failures >= 2) break;
+            const attempt = failures + 1;
+            const reserved = reserveImage(input.update);
+            if (!reserved) return;
+            try {
+                const image = await runComicPromptImage({
+                    prompt: comicCharacterPortraitPrompt(project, character),
+                    port: input.port,
+                    clientTaskId: `comic:${project.id}:portrait:${character.id}:${attempt}`,
+                    signal: input.signal,
+                    pollIntervalMs: input.pollIntervalMs,
+                });
+                project = input.update((current) => {
+                    const withPrimary = {
+                        ...current,
+                        characters: current.characters.map((item) => item.id === character.id ? {
+                            ...item,
+                            references: { ...item.references, primary: applyComicReferenceSlot(item.references.primary, `${item.id}:primary`, createComicImageSlot(image)) },
+                        } : item),
+                    };
+                    const attempts = current.pipeline?.portraitAttempts;
+                    if (!attempts?.[character.id]) return withPrimary;
+                    const rest = { ...attempts };
+                    delete rest[character.id];
+                    return updateComicPipeline(withPrimary, { portraitAttempts: rest });
+                });
+                break;
+            } catch {
+                if (input.signal.aborted) return;
+                project = input.update((current) => {
+                    if (!current.pipeline) return current;
+                    const warning = attempt >= 2 ? `角色「${character.name}」定妆图连续失败，已使用纯文字参考` : undefined;
+                    const warnings = current.pipeline.warnings || [];
+                    return updateComicPipeline(current, {
+                        portraitAttempts: { ...current.pipeline.portraitAttempts, [character.id]: attempt },
+                        ...(warning && !warnings.includes(warning) ? { warnings: [...warnings, warning] } : {}),
+                    });
+                });
+            }
         }
     }
 }

@@ -40,8 +40,9 @@ export function ComicCreateDialog({ open, onClose }: { open: boolean; onClose: (
     const submit = () => {
         const idea = draft.idea.trim();
         if (!idea) return void message.warning("先写一句想法，AI 才能展开整本方案");
+        const textConfig = resolveModelConfig("text");
         const imageConfig = resolveModelConfig("image");
-        if (!imageConfig) return;
+        if (!textConfig || !imageConfig) return;
         const brief: ComicPipelineBrief = {
             idea,
             genre: draft.genre.trim(),

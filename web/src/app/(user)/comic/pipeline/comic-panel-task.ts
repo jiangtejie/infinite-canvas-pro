@@ -15,6 +15,7 @@ export type ComicImageTaskPort = {
 
 const COMPLETED = ["completed", "complete", "done", "succeeded", "success"];
 const FAILED = ["failed", "error", "cancelled", "canceled", "refunded"];
+const DEFAULT_POLL_TIMEOUT_MS = 10 * 60_000;
 
 export function createCanvasComicImageTaskPort(config: SeedableImageConfig, projectId: string, pageId: string): ComicImageTaskPort {
     return {
@@ -61,6 +62,7 @@ type GenerateInput = {
     update: UpdateProject;
     anchor?: ComicPanelAnchor;
     pollIntervalMs?: number;
+    pollTimeoutMs?: number;
     maxAttempts?: number;
     reserveImage?: () => boolean;
 };
@@ -88,6 +90,12 @@ export async function runComicPanelGeneration(input: GenerateInput): Promise<{ s
     let project = input.project;
     const maxAttempts = input.maxAttempts ?? 3;
     const pollIntervalMs = input.pollIntervalMs ?? 1500;
+    const pollTimeoutMs = input.pollTimeoutMs ?? DEFAULT_POLL_TIMEOUT_MS;
+    // 轮询错误会保留 taskId；重试时先尽力停掉残留远端任务，避免新建任务后重复计费。
+    const retainedTask = project.chapters.find((item) => item.id === input.chapterId)?.pages.find((item) => item.id === input.pageId)?.panels.find((item) => item.id === input.panelId)?.task;
+    if (retainedTask?.taskId && (retainedTask.status === "failed" || retainedTask.status === "stopped")) {
+        await input.port.stop(retainedTask.taskId).catch(() => undefined);
+    }
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         const chapter = project.chapters.find((item) => item.id === input.chapterId);
         const page = chapter?.pages.find((item) => item.id === input.pageId);
@@ -116,6 +124,7 @@ export async function runComicPanelGeneration(input: GenerateInput): Promise<{ s
         }));
         let activeTaskId = resumeTaskId;
         let pollError = false;
+        const pollDeadline = Date.now() + pollTimeoutMs;
         try {
             let task = resumeTaskId
                 ? await pollWithRecovery(input.port, resumeTaskId, input.signal, pollIntervalMs).catch((error) => { pollError = true; throw error; })
@@ -132,6 +141,13 @@ export async function runComicPanelGeneration(input: GenerateInput): Promise<{ s
                         task: { clientTaskId, taskId: task.id, status: "stopped", attempts, startedAt },
                     }));
                     return { status: "stopped" };
+                }
+                if (Date.now() >= pollDeadline) {
+                    await input.port.stop(task.id).catch(() => undefined);
+                    project = input.update((current) => updateComicPanel(current, input.chapterId, input.pageId, input.panelId, {
+                        task: { clientTaskId, taskId: task.id, status: "failed", attempts, error: "图片任务超时", startedAt },
+                    }));
+                    return { status: "failed", error: "图片任务超时" };
                 }
                 task = await pollWithRecovery(input.port, task.id, input.signal, pollIntervalMs).catch((error) => { pollError = true; throw error; });
                 activeTaskId = task.id;
@@ -175,12 +191,18 @@ export async function runComicPanelGeneration(input: GenerateInput): Promise<{ s
     return { status: "failed", error: "图片任务失败" };
 }
 
-export async function runComicPromptImage(input: { prompt: string; port: ComicImageTaskPort; clientTaskId: string; signal: AbortSignal; pollIntervalMs?: number }): Promise<ComicImageRef> {
+export async function runComicPromptImage(input: { prompt: string; port: ComicImageTaskPort; clientTaskId: string; signal: AbortSignal; pollIntervalMs?: number; pollTimeoutMs?: number }): Promise<ComicImageRef> {
+    const pollTimeoutMs = input.pollTimeoutMs ?? DEFAULT_POLL_TIMEOUT_MS;
     let task = await input.port.create({ prompt: input.prompt, references: [], clientTaskId: input.clientTaskId, signal: input.signal });
+    const pollDeadline = Date.now() + pollTimeoutMs;
     try {
         while (taskStatus(task) === "running") {
             await wait(input.pollIntervalMs ?? 1500);
             if (input.signal.aborted) throw new Error("已停止");
+            if (Date.now() >= pollDeadline) {
+                await input.port.stop(task.id).catch(() => undefined);
+                throw new Error("图片任务超时");
+            }
             task = await input.port.poll(task.id, input.signal);
         }
         const ref = comicImageRefFromTask(task);

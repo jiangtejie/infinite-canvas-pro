@@ -44,6 +44,7 @@ test("approval requires a composed page, all panel images and no failed task", (
     assert.ok(comicPipelinePageIssues({ ...withImage, panels: [{ ...withImage.panels[0]!, image: undefined }] }).some((issue) => issue.level === "error"));
     const failed = { ...withImage, panels: [{ ...withImage.panels[0]!, task: { clientTaskId: "c1", status: "failed" as const, attempts: 3 } }] };
     assert.equal(comicPipelinePageApprovable(failed), false);
+    assert.equal(comicPipelinePageIssues({ ...page, panels: [] }).filter((issue) => issue.message === "本页没有页格").length, 1);
 });
 
 test("outcome waits for every page and surfaces failures", () => {

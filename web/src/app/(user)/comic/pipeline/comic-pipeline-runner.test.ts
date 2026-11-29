@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { CanvasImageTask } from "@/services/api/image/types";
-import { createComicProject } from "../utils/comic-project";
+import { createComicCharacter, createComicProject } from "../utils/comic-project";
 import type { ComicImageTaskPort } from "./comic-panel-task";
-import { runComicProduction } from "./comic-pipeline-runner";
+import { runComicCharacterPortraits, runComicProduction } from "./comic-pipeline-runner";
 
 function completed(id: string): CanvasImageTask {
     return { id, status: "completed", image_url: `blob:${id}`, storageKey: `image:${id}`, width: 800, height: 600 };
@@ -121,4 +121,43 @@ test("resuming a page anchors remaining panels on an existing panel image", asyn
     const second = project.chapters[0]!.pages[0]!.panels[1]!;
     assert.equal(JSON.parse(second.image!.generationContext!.inputSignature).anchor.panelId, firstId);
     assert.equal(project.pipeline?.budget?.usedImages, 1);
+});
+
+test("portrait failures cap at two attempts, warn once and are not re-reserved later", async () => {
+    let project = createComicProject({ title: "定妆" });
+    const character = { ...createComicCharacter(1), name: "沈迟", isMain: true, portraitPrompt: "黑白漫画风，风衣男半身定妆" };
+    project = {
+        ...project,
+        characters: [character],
+        pipeline: {
+            phase: "producing",
+            brief: { idea: "定妆", genre: "", style: "", format: "page", direction: "rtl", targetPages: 8, autoCharacterPortraits: true },
+            budget: { estimatedImages: 2, maxImages: 10, usedImages: 0 },
+            updatedAt: "2026-11-29T00:00:00.000Z",
+        },
+    };
+    const clientTaskIds: string[] = [];
+    const failingPort: ComicImageTaskPort = {
+        create: async (input) => { clientTaskIds.push(input.clientTaskId); return { id: `task-${clientTaskIds.length}`, status: "failed", error: { message: "上游失败" } }; },
+        poll: async () => completed("never"),
+        stop: async () => {},
+    };
+    await runComicCharacterPortraits({ project, update: (mutator) => project = mutator(project), imageConfig: { model: "test" }, port: failingPort, signal: new AbortController().signal, pollIntervalMs: 0 });
+    assert.deepEqual(clientTaskIds, [`comic:${project.id}:portrait:${character.id}:1`, `comic:${project.id}:portrait:${character.id}:2`]);
+    assert.equal(project.pipeline?.budget?.usedImages, 2);
+    assert.equal(project.pipeline?.portraitAttempts?.[character.id], 2);
+    assert.deepEqual(project.pipeline?.warnings, ["角色「沈迟」定妆图连续失败，已使用纯文字参考"]);
+    assert.equal(project.characters[0]!.references.primary, undefined);
+
+    let created = 0;
+    const idlePort: ComicImageTaskPort = {
+        create: async () => { created += 1; return completed("unexpected"); },
+        poll: async () => completed("unexpected"),
+        stop: async () => {},
+    };
+    await runComicCharacterPortraits({ project, update: (mutator) => project = mutator(project), imageConfig: { model: "test" }, port: idlePort, signal: new AbortController().signal, pollIntervalMs: 0 });
+    assert.equal(created, 0);
+    assert.equal(project.pipeline?.budget?.usedImages, 2);
+    assert.equal(project.pipeline?.warnings?.length, 1);
+    assert.equal(project.characters[0]!.references.primary, undefined);
 });
