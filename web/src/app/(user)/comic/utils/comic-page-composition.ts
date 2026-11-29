@@ -1,3 +1,4 @@
+import { drawComicLettering } from "@/app/(user)/canvas/utils/comic-lettering-draw";
 import { imageToDataUrl, uploadImage } from "@/services/image-storage";
 import type { ComicImageRef, ComicPage, ComicProject } from "../types";
 import { assertComicPageCompositionConfirmed, comicPageCompositionWarnings } from "./comic-image-generation";
@@ -27,10 +28,23 @@ export function comicPageCompositionInputSignature(project: ComicProject, page: 
             } : null,
             layout: comicPanelRect(page, panel, index),
         })),
+        letters: (page.letters || []).map((letter) => ({
+            id: letter.id,
+            kind: letter.kind,
+            text: letter.text,
+            x: letter.x,
+            y: letter.y,
+            width: letter.width,
+            fontSize: letter.fontSize,
+            align: letter.align,
+            tail: letter.tail,
+            tailX: letter.tailX,
+            template: letter.template,
+        })),
     });
 }
 
-export async function composeComicPage(project: ComicProject, page: ComicPage, options: ComicPageCompositionOptions = {}): Promise<ComicPageCompositionResult> {
+export async function renderComicPageCanvas(project: ComicProject, page: ComicPage, options: ComicPageCompositionOptions = {}) {
     const compositionWarnings = assertComicPageCompositionConfirmed(project, page, options.confirmedPanelIds || [], { model: options.model, size: options.size });
     const { width, height } = comicPageCompositionSize(project.format);
     const canvas = document.createElement("canvas");
@@ -40,13 +54,9 @@ export async function composeComicPage(project: ComicProject, page: ComicPage, o
     if (!context) throw new Error("当前浏览器不支持画布合成");
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, width, height);
-
     let missing = 0;
     for (const [index, panel] of page.panels.entries()) {
-        if (!panel.image) {
-            missing += 1;
-            continue;
-        }
+        if (!panel.image) { missing += 1; continue; }
         const rect = comicPanelRect(page, panel, index);
         const x = Math.round(rect.x * width);
         const y = Math.round(rect.y * height);
@@ -64,20 +74,25 @@ export async function composeComicPage(project: ComicProject, page: ComicPage, o
             missing += 1;
         }
     }
+    drawComicLettering(context, page.letters || [], width, height);
+    return { canvas, context, width, height, missing, warnings: compositionWarnings };
+}
 
+export async function composeComicPage(project: ComicProject, page: ComicPage, options: ComicPageCompositionOptions = {}): Promise<ComicPageCompositionResult> {
+    const rendered = await renderComicPageCanvas(project, page, options);
     const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((value) => value ? resolve(value) : reject(new Error("整页导出失败")), "image/png");
+        rendered.canvas.toBlob((value) => value ? resolve(value) : reject(new Error("整页导出失败")), "image/png");
     });
     const uploaded = await uploadImage(blob);
-    const hasWarnings = compositionWarnings.stalePanelIds.length || compositionWarnings.unrecordedPanelIds.length || compositionWarnings.incompletePanelIds.length;
+    const hasWarnings = rendered.warnings.stalePanelIds.length || rendered.warnings.unrecordedPanelIds.length || rendered.warnings.incompletePanelIds.length;
     return {
-        image: { url: uploaded.url, storageKey: uploaded.storageKey, width: uploaded.width || width, height: uploaded.height || height },
-        missing,
+        image: { url: uploaded.url, storageKey: uploaded.storageKey, width: uploaded.width || rendered.width, height: uploaded.height || rendered.height },
+        missing: rendered.missing,
         compositionContext: hasWarnings ? {
-            stalePanelIds: compositionWarnings.stalePanelIds,
-            unrecordedPanelIds: compositionWarnings.unrecordedPanelIds,
-            incompletePanelIds: compositionWarnings.incompletePanelIds,
-            confirmedAt: compositionWarnings.stalePanelIds.length || compositionWarnings.unrecordedPanelIds.length ? new Date().toISOString() : undefined,
+            stalePanelIds: rendered.warnings.stalePanelIds,
+            unrecordedPanelIds: rendered.warnings.unrecordedPanelIds,
+            incompletePanelIds: rendered.warnings.incompletePanelIds,
+            confirmedAt: rendered.warnings.stalePanelIds.length || rendered.warnings.unrecordedPanelIds.length ? new Date().toISOString() : undefined,
         } : undefined,
     };
 }
