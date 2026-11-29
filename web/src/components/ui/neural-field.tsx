@@ -7,24 +7,21 @@ import { cn } from "@/lib/utils";
 const ORB_VIDEO = "/media/orb.mp4";
 const ORB_POSTER = "/media/orb.jpg";
 
-export function NeuralField({ className, origin, scale = 0.46, interactive = false }: {
+export function NeuralField({ className, origin, scale = 0.46 }: {
     className?: string;
     origin?: { x: number; y: number };
     scale?: number;
-    interactive?: boolean;
 }) {
     const originX = origin?.x ?? 0.5;
     const originY = origin?.y ?? 0.46;
     const containerRef = useRef<HTMLDivElement>(null);
     const orbRef = useRef<HTMLDivElement>(null);
-    const glowRef = useRef<HTMLDivElement>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
         const container = containerRef.current;
         const orb = orbRef.current;
-        const glow = glowRef.current;
         const video = videoRef.current;
         const canvas = canvasRef.current;
         if (!container || !orb || !video || !canvas) return;
@@ -35,19 +32,16 @@ export function NeuralField({ className, origin, scale = 0.46, interactive = fal
         const poster = new Image();
         poster.src = ORB_POSTER;
         let raf = 0;
+        let vfc = 0;
         let running = false;
         let width = 0;
         let height = 0;
-        let glowX = 0;
-        let glowY = 0;
-        let targetX = 0;
-        let targetY = 0;
 
         const draw = () => {
             const clientWidth = canvas.clientWidth;
             const clientHeight = canvas.clientHeight;
             if (!clientWidth || !clientHeight) return;
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
             const pixelWidth = Math.round(clientWidth * dpr);
             const pixelHeight = Math.round(clientHeight * dpr);
             if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -66,47 +60,34 @@ export function NeuralField({ className, origin, scale = 0.46, interactive = fal
             context.drawImage(source, (sourceWidth - drawWidth) / 2, (sourceHeight - drawHeight) / 2, drawWidth, drawHeight, 0, 0, pixelWidth, pixelHeight);
         };
 
-        const frame = () => {
+        const videoFrameCallbackSupported = typeof video.requestVideoFrameCallback === "function";
+        const schedule = () => {
             if (!running) return;
-            draw();
-            if (glow) {
-                glowX += (targetX - glowX) * 0.08;
-                glowY += (targetY - glowY) * 0.08;
-                glow.style.transform = `translate3d(${(glowX - 320).toFixed(1)}px, ${(glowY - 320).toFixed(1)}px, 0)`;
-                const nx = width ? Math.max(-1, Math.min(1, (glowX - width / 2) / (width / 2))) : 0;
-                const ny = height ? Math.max(-1, Math.min(1, (glowY - height / 2) / (height / 2))) : 0;
-                orb.style.setProperty("--orb-dx", `${(-nx * 16).toFixed(1)}px`);
-                orb.style.setProperty("--orb-dy", `${(-ny * 12).toFixed(1)}px`);
-            }
-            raf = requestAnimationFrame(frame);
-        };
-
-        const onPointerMove = (event: PointerEvent) => {
-            if (!glow || event.pointerType !== "mouse" || reduced.matches) return;
-            const bounds = container.getBoundingClientRect();
-            const inside = event.clientX >= bounds.left && event.clientX <= bounds.left + bounds.width
-                && event.clientY >= bounds.top && event.clientY <= bounds.top + bounds.height;
-            if (!inside) {
-                glow.classList.remove("is-active");
+            if (videoFrameCallbackSupported) {
+                vfc = video.requestVideoFrameCallback(onVideoFrame);
                 return;
             }
-            glow.classList.add("is-active");
-            targetX = event.clientX - bounds.left;
-            targetY = event.clientY - bounds.top;
+            raf = requestAnimationFrame(onVideoFrame);
         };
-        const trackPointer = interactive && window.matchMedia("(pointer: fine)").matches;
-        if (trackPointer) window.addEventListener("pointermove", onPointerMove, { passive: true });
+        const onVideoFrame = () => {
+            if (!running) return;
+            draw();
+            schedule();
+        };
 
         const start = () => {
             if (running || reduced.matches || document.hidden || !width || !height) return;
             running = true;
             void video.play().catch(() => {});
-            raf = requestAnimationFrame(frame);
+            schedule();
         };
 
         const stop = () => {
             running = false;
             cancelAnimationFrame(raf);
+            raf = 0;
+            if (vfc) video.cancelVideoFrameCallback(vfc);
+            vfc = 0;
             video.pause();
         };
 
@@ -114,16 +95,11 @@ export function NeuralField({ className, origin, scale = 0.46, interactive = fal
             width = container.clientWidth;
             height = container.clientHeight;
             if (!width || !height) return;
-            const size = Math.max(200, Math.min(760, Math.min(width, height) * scale));
+            const size = Math.max(200, Math.min(1280, Math.min(width, height) * scale));
             orb.style.width = `${size}px`;
             orb.style.height = `${size}px`;
             orb.style.left = `${originX * width}px`;
             orb.style.top = `${originY * height}px`;
-            if (glow && !glowX && !glowY) {
-                glowX = targetX = width / 2;
-                glowY = targetY = height / 2;
-                glow.style.transform = `translate3d(${(glowX - 320).toFixed(1)}px, ${(glowY - 320).toFixed(1)}px, 0)`;
-            }
             draw();
         };
 
@@ -156,7 +132,6 @@ export function NeuralField({ className, origin, scale = 0.46, interactive = fal
 
         return () => {
             stop();
-            if (trackPointer) window.removeEventListener("pointermove", onPointerMove);
             poster.removeEventListener("load", draw);
             video.removeEventListener("loadeddata", draw);
             resizeObserver.disconnect();
@@ -164,11 +139,10 @@ export function NeuralField({ className, origin, scale = 0.46, interactive = fal
             document.removeEventListener("visibilitychange", onVisibility);
             reduced.removeEventListener("change", onMedia);
         };
-    }, [originX, originY, scale, interactive]);
+    }, [originX, originY, scale]);
 
     return (
         <div ref={containerRef} className={cn("pointer-events-none absolute inset-0 overflow-visible", className)} aria-hidden="true">
-            {interactive ? <div ref={glowRef} className="neural-pointer-glow" /> : null}
             <div ref={orbRef} className="neural-video-orb">
                 <div className="neural-video-orb-halo" />
                 <video ref={videoRef} className="absolute inset-0 h-full w-full opacity-0" poster={ORB_POSTER} muted loop playsInline preload="auto">

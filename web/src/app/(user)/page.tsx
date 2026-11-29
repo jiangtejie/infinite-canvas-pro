@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, Clapperboard, ExternalLink, Images, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clapperboard, ExternalLink, History, Images, Sparkles, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { type CSSProperties, type ChangeEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App, Button, Image, Tag } from "antd";
@@ -217,19 +217,25 @@ export default function IndexPage() {
         <main className="relative h-full overflow-x-hidden overflow-y-auto bg-transparent text-foreground">
             <link rel="preload" as="image" href="/banners/88-anim-480.webp" imageSrcSet="/banners/88-anim-480.webp 480w" imageSizes="(max-width: 639px) calc(100vw - 2rem), 460px" fetchPriority="high" />
             <div className="page-shell relative">
-                <section className="relative isolate flex flex-col items-center pb-8 pt-12 sm:pt-16 lg:pt-20" style={{ minHeight: "max(620px, calc(100dvh - var(--app-chrome-height)))" }} aria-labelledby="home-title">
+                <section className="relative isolate flex flex-col items-center justify-center py-10 sm:py-12" style={{ minHeight: "max(620px, calc(100dvh - var(--app-chrome-height)))" }} aria-labelledby="home-title">
                     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden [mask-image:radial-gradient(ellipse_82%_80%_at_50%_50%,#000_32%,transparent_92%)]">
-                        <NeuralField className="absolute inset-0 h-full w-full opacity-40" origin={{ x: 0.5, y: 0.62 }} scale={0.82} interactive />
+                        <NeuralField className="absolute inset-0 h-full w-full opacity-[0.35]" origin={{ x: 0.5, y: 0.55 }} scale={1.15} />
                         <div className="absolute inset-x-0 top-0 h-[45%] bg-[linear-gradient(180deg,var(--background)_0%,color-mix(in_oklch,var(--background)_84%,transparent)_45%,transparent_100%)]" />
                     </div>
                     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_92%_82%_at_50%_38%,transparent_58%,color-mix(in_oklch,var(--background)_62%,transparent)_100%)]" />
                     <div className="hero-rise relative flex max-w-3xl flex-col items-center text-center" style={{ "--rise-delay": "80ms" } as CSSProperties}>
-                        <h1 id="home-title" className="hero-title text-4xl font-semibold leading-[1.08] sm:text-5xl">
-                            从一个想法开始创作
-                        </h1>
+                        <span className="mb-4 inline-flex items-center gap-2.5 text-[11px] font-medium tracking-[0.3em] text-brand-ink/75">
+                            <span aria-hidden className="h-px w-7 bg-gradient-to-r from-transparent to-brand/50" />
+                            AI 画布创作工作台
+                            <span aria-hidden className="h-px w-7 bg-gradient-to-l from-transparent to-brand/50" />
+                        </span>
+                        <HomeHeroTitle />
+                        <p className="mt-5 max-w-xl text-sm leading-7 text-muted-foreground sm:text-[15px]">
+                            描述故事、宣传片或现有素材，Agent 会与你沟通，并直接在当前画布上开始创作。
+                        </p>
                     </div>
-                    <div className="hero-rise relative isolate mt-12 w-full max-w-[860px] sm:mt-14" style={{ "--rise-delay": "220ms" } as CSSProperties}>
-                        <div aria-hidden className="stage-halo pointer-events-none absolute -inset-8 -z-10 rounded-[40px] bg-[radial-gradient(ellipse_at_center,var(--brand-soft),transparent_70%)] blur-2xl" />
+                    <div className="hero-rise relative isolate mt-10 w-full max-w-[960px] sm:mt-12" style={{ "--rise-delay": "220ms" } as CSSProperties}>
+                        <div aria-hidden className="stage-halo pointer-events-none absolute -inset-10 -z-10 rounded-[40px] bg-[radial-gradient(ellipse_at_center,var(--brand-soft),transparent_70%)] blur-2xl" />
                         <div ref={composerRef} className="relative">
                             <CanvasAssistantComposer
                                 prompt={prompt}
@@ -250,28 +256,27 @@ export default function IndexPage() {
                             />
                         </div>
                     </div>
-                    <div className="hero-rise mt-4 flex w-full max-w-[860px] flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground" style={{ "--rise-delay": "340ms" } as CSSProperties} role="group" aria-label="创作示例，点击填入输入框">
-                        <span className="text-muted-foreground/65">试试</span>
-                        {HOME_STARTERS.map(({ label, prompt: starterPrompt }, index) => (
-                            <span key={label} className="inline-flex items-center">
-                                <button
-                                    type="button"
-                                    disabled={submitting}
-                                    onClick={() => applyStarter(starterPrompt)}
-                                    className="rounded-sm px-1 py-0.5 text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    {label}
-                                </button>
-                                {index < HOME_STARTERS.length - 1 ? <span aria-hidden className="text-border">·</span> : null}
-                            </span>
+                    <div className="hero-rise mt-5 flex w-full max-w-[960px] flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground" style={{ "--rise-delay": "340ms" } as CSSProperties} role="group" aria-label="创作示例，点击填入输入框">
+                        <span className="mr-1 text-muted-foreground/60">试试</span>
+                        {HOME_STARTERS.map(({ label, prompt: starterPrompt }) => (
+                            <button
+                                key={label}
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => applyStarter(starterPrompt)}
+                                className="rounded-full border border-border/70 px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-brand/40 hover:bg-brand/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {label}
+                            </button>
                         ))}
                     </div>
                     {hydrated && recentProjects.length ? (
-                        <div className="hero-rise mt-5 flex w-full max-w-[860px] min-w-0 items-center justify-center gap-2 text-xs" style={{ "--rise-delay": "400ms" } as CSSProperties} role="group" aria-label="继续最近画布">
-                            <span className="shrink-0 text-muted-foreground/55">继续</span>
-                            <Link href={`/canvas/${recentProjects[0].id}`} className="group inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground/85 transition-colors hover:text-brand-ink">
-                                <span className="truncate">{recentProjects[0].title || "未命名画布"}</span>
-                                <span className="shrink-0 font-mono text-[10px] font-normal text-muted-foreground/45">{formatRecentTime(recentProjects[0].updatedAt)}</span>
+                        <div className="hero-rise mt-4 flex w-full max-w-[960px] min-w-0 items-center justify-center text-xs" style={{ "--rise-delay": "400ms" } as CSSProperties} role="group" aria-label="继续最近画布">
+                            <Link href={`/canvas/${recentProjects[0].id}`} className="group inline-flex min-w-0 items-center gap-2 rounded-full border border-border/70 bg-card/25 px-3.5 py-1.5 transition-colors hover:border-brand/40 hover:bg-brand/5">
+                                <History className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-brand-ink" aria-hidden />
+                                <span className="shrink-0 text-muted-foreground/60">继续上次</span>
+                                <span className="truncate text-[13px] font-medium text-foreground/85 transition-colors group-hover:text-brand-ink">{recentProjects[0].title || "未命名画布"}</span>
+                                <span className="shrink-0 font-mono text-[10px] text-muted-foreground/45">{formatRecentTime(recentProjects[0].updatedAt)}</span>
                                 <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/45 transition-colors group-hover:text-brand-ink" aria-hidden />
                             </Link>
                         </div>
@@ -527,4 +532,90 @@ function formatRecentTime(value: string) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
     return new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+}
+
+const HOME_HERO_PHRASES = ["从一个想法开始创作", "把灵感变成画面", "让 Agent 直接动手"];
+
+function HomeHeroTitle() {
+    const [reduced, setReduced] = useState(false);
+    const [entryDone, setEntryDone] = useState(false);
+    const [phraseIndex, setPhraseIndex] = useState(0);
+    const [count, setCount] = useState(HOME_HERO_PHRASES[0].length);
+
+    useEffect(() => {
+        const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const sync = () => setReduced(media.matches);
+        sync();
+        media.addEventListener("change", sync);
+        return () => media.removeEventListener("change", sync);
+    }, []);
+
+    // 首屏保留一次逐字入场（CSS），结束后交给循环打字，交接时两帧都是整句。
+    useEffect(() => {
+        if (reduced) return;
+        const timer = window.setTimeout(() => setEntryDone(true), 1900);
+        return () => window.clearTimeout(timer);
+    }, [reduced]);
+
+    useEffect(() => {
+        if (!entryDone || reduced) return;
+        let cancelled = false;
+        let timer = 0;
+        const sleep = (ms: number) => new Promise<void>((resolve) => {
+            timer = window.setTimeout(resolve, ms);
+        });
+        const between = (min: number, max: number) => min + Math.random() * (max - min);
+        void (async () => {
+            let index = 0;
+            let length = HOME_HERO_PHRASES[0].length;
+            await sleep(2600);
+            while (!cancelled) {
+                while (length > 0 && !cancelled) {
+                    length -= 1;
+                    setCount(length);
+                    await sleep(between(45, 80));
+                }
+                if (cancelled) return;
+                await sleep(550);
+                if (cancelled) return;
+                index = (index + 1) % HOME_HERO_PHRASES.length;
+                setPhraseIndex(index);
+                length = 0;
+                setCount(0);
+                await sleep(260);
+                const text = HOME_HERO_PHRASES[index];
+                for (let i = 1; i <= text.length && !cancelled; i += 1) {
+                    length = i;
+                    setCount(i);
+                    await sleep(Math.random() < 0.15 ? between(190, 270) : between(75, 160));
+                }
+                if (cancelled) return;
+                await sleep(2600);
+            }
+        })();
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+        };
+    }, [entryDone, reduced]);
+
+    return (
+        <h1 id="home-title" className="relative text-4xl font-semibold leading-[1.06] sm:text-6xl">
+            <span className="sr-only">{HOME_HERO_PHRASES[0]}</span>
+            <span aria-hidden className="invisible block">{HOME_HERO_PHRASES[phraseIndex]}</span>
+            {reduced ? (
+                <span aria-hidden className="hero-title absolute inset-0 block overflow-hidden whitespace-nowrap">{HOME_HERO_PHRASES[0]}</span>
+            ) : !entryDone ? (
+                <span className="hero-title-type absolute inset-0 block overflow-hidden whitespace-nowrap">
+                    <span aria-hidden className="hero-title">{HOME_HERO_PHRASES[0]}</span>
+                    <span aria-hidden className="hero-title-caret-shell"><span className="hero-title-caret" /></span>
+                </span>
+            ) : (
+                <span aria-hidden className="absolute inset-0 block overflow-hidden whitespace-nowrap">
+                    <span className="hero-title [animation:none]">{HOME_HERO_PHRASES[phraseIndex].slice(0, count)}</span>
+                    <span className="hero-caret" />
+                </span>
+            )}
+        </h1>
+    );
 }

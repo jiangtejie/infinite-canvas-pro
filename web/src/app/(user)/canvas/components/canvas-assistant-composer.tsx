@@ -86,7 +86,7 @@ export function CanvasAssistantComposer({
 
     return (
         <div className="px-2 pb-2" onWheelCapture={(event) => event.stopPropagation()}>
-            <div className={cn("rounded-[18px] border px-3", homeMode ? "pb-2 pt-2.5" : "pb-2.5 pt-3", homeMode && "composer-beam")} style={{
+            <div className={cn("border", homeMode ? "rounded-[24px] px-4 pb-3 pt-4 composer-beam" : "rounded-[18px] px-3 pb-2.5 pt-3")} style={{
                 background: `linear-gradient(160deg, color-mix(in srgb, ${theme.toolbar.panel} 78%, transparent), color-mix(in srgb, ${theme.node.panel} 58%, transparent))`,
                 borderColor: `color-mix(in srgb, ${theme.node.stroke} 65%, transparent)`,
                 backdropFilter: "blur(16px) saturate(145%)",
@@ -103,12 +103,12 @@ export function CanvasAssistantComposer({
                     onReferenceIdsChange={onReferenceIdsChange}
                     onPasteImage={onPasteImage}
                     onSubmit={submit}
-                    className={cn("thin-scrollbar w-full px-1 py-0 text-sm leading-5", homeMode ? "min-h-10 max-h-[180px]" : "min-h-14 max-h-[220px]")}
+                    className={cn("thin-scrollbar w-full px-1 py-0", homeMode ? "min-h-12 max-h-[200px] text-[15px] leading-6" : "min-h-14 max-h-[220px] text-sm leading-5")}
                     style={{ color: theme.node.text }}
                     placeholder="描述创作目标，或让我继续操作画布"
                     placeholderClassName="!left-1 !top-0"
                 />
-                <div className="@container mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                <div className={cn("@container grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2", homeMode ? "mt-3" : "mt-2.5")}>
                     <div className="flex min-w-0 flex-wrap items-center gap-1">
                         <div ref={assetMenuRef} className="relative">
                             <Button type="text" shape="circle" className="!h-7 !w-7 !min-w-7" style={{ color: theme.node.text, background: assetMenuOpen ? theme.toolbar.activeBg : undefined }} icon={<Plus className="size-3.5" />} title="添加素材" aria-label="添加素材" aria-haspopup="menu" aria-expanded={assetMenuOpen} onClick={() => {

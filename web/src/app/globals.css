@@ -1430,9 +1430,8 @@ html[data-desktop-shell] .desktop-window-fallback {
 /* 视频光球：隐藏 video 负责解码，canvas 逐帧绘制以兼容内置浏览器 */
 .neural-video-orb {
     position: absolute;
-    transform: translate(calc(-50% + var(--orb-dx, 0px)), calc(-50% + var(--orb-dy, 0px)));
+    transform: translate(-50%, -50%);
     pointer-events: none;
-    will-change: transform;
     animation: neural-orb-reveal 1.6s ease-out 0.15s both;
 }
 
@@ -1518,30 +1517,7 @@ html[data-desktop-shell] .desktop-window-fallback {
     }
 }
 
-/* ───────────────── 首页光效与指针交互 ───────────────── */
-
-/* 指针聚光：跟随鼠标的香槟柔光，由 NeuralField 逐帧定位 */
-.neural-pointer-glow {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 640px;
-    height: 640px;
-    border-radius: 50%;
-    background: radial-gradient(circle closest-side, color-mix(in oklch, var(--brand) 34%, transparent), transparent 72%);
-    filter: blur(36px);
-    opacity: 0;
-    transition: opacity 0.7s ease;
-    will-change: transform, opacity;
-}
-
-.neural-pointer-glow.is-active {
-    opacity: 0.95;
-}
-
-.dark .neural-pointer-glow {
-    mix-blend-mode: screen;
-}
+/* 首屏光效 */
 
 /* 标题：银白到香槟的渐变字，入场时一道高光扫过 */
 .hero-title {
@@ -1570,6 +1546,81 @@ html[data-desktop-shell] .desktop-window-fallback {
 
     to {
         background-position: -80% 0, 0 0;
+    }
+}
+
+/* 首屏标题逐字键入：宽度按字数步进揭示，香槟光标跟随右缘 */
+.hero-title-type {
+    animation: hero-title-type 1.15s steps(9, end) 0.55s both;
+}
+
+.hero-title-caret-shell {
+    position: absolute;
+    top: 0.12em;
+    bottom: 0.12em;
+    right: 1px;
+    width: 3px;
+    animation: hero-title-caret-out 0.4s ease 1.85s both;
+}
+
+.hero-title-caret {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--brand-ink);
+    box-shadow: 0 0 10px color-mix(in oklch, var(--brand) 60%, transparent);
+    animation: hero-title-caret-blink 0.9s steps(1, end) infinite;
+}
+
+/* 循环打字的内联光标：跟随当前短语末尾 */
+.hero-caret {
+    display: inline-block;
+    width: 3px;
+    height: 0.86em;
+    margin-left: 3px;
+    border-radius: 999px;
+    background: var(--brand-ink);
+    box-shadow: 0 0 10px color-mix(in oklch, var(--brand) 60%, transparent);
+    vertical-align: -0.06em;
+    animation: hero-title-caret-blink 0.9s steps(1, end) infinite;
+}
+
+@keyframes hero-title-type {
+    from {
+        width: 0;
+    }
+
+    to {
+        width: 100%;
+    }
+}
+
+@keyframes hero-title-caret-blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+@keyframes hero-title-caret-out {
+    to {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-title-type {
+        animation: none;
+        width: 100%;
+    }
+
+    .hero-title-caret-shell {
+        animation: none;
+        opacity: 0;
+    }
+
+    .hero-title-caret {
+        animation: none;
     }
 }
 
