@@ -58,7 +58,7 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
     const activeStep = stage === "layout" ? 0 : stage === "panel" || stage === "portrait" ? 1 : stage === "lettering" || stage === "compose" ? 2 : 3;
 
     const start = () => {
-        if (!resolveModelConfig("image")) return;
+        if (!resolveModelConfig("text") || !resolveModelConfig("image")) return;
         pipeline.startFromExisting();
     };
     const composePage = async (pageId: string) => {
@@ -214,12 +214,9 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
                             <label className="block space-y-1 text-xs"><span className="text-muted-foreground">新的图片上限</span><InputNumber min={Math.max(1, (budget?.usedImages ?? 0) + 1)} max={500} precision={0} value={limitDraft ?? budget?.maxImages} suffix="张" onChange={(value) => setLimitDraft(typeof value === "number" ? value : null)} className="w-40" /></label>
                             <Button type="primary" icon={<Play className="size-3.5" />} disabled={limitDraft === null || limitDraft <= (budget?.usedImages ?? 0)} onClick={applyBudget}>调高上限并继续</Button>
                         </div>
-                    ) : (
-                        <div className="mt-3 flex flex-wrap gap-2">
-                            <Button icon={<Play className="size-3.5" />} onClick={() => pipeline.resume()}>继续</Button>
-                            {project.pipeline?.pauseReason === "error" ? <Button icon={<RefreshCw className="size-3.5" />} onClick={() => pipeline.retryFailed()}>重试失败项</Button> : null}
-                        </div>
-                    )}
+                    ) : project.pipeline?.pauseReason === "error" ? (
+                        <div className="mt-3 flex flex-wrap gap-2"><Button icon={<RefreshCw className="size-3.5" />} onClick={() => pipeline.retryFailed()}>重试失败项</Button></div>
+                    ) : null}
                 </section>
             ) : null}
 
