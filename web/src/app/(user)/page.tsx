@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, ExternalLink, Maximize2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clapperboard, ExternalLink, Images, Maximize2, Sparkles, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { type CSSProperties, type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App, Button, Image, Tag } from "antd";
@@ -75,6 +75,15 @@ const HOME_TOOL_TONES: Record<NavigationToolSlug, { line: string; ink: string }>
     prompts: { line: "var(--mint)", ink: "var(--mint-ink)" },
 };
 
+const HOME_TOOL_GROUPS: Array<{ label: string; icon: LucideIcon; slugs: NavigationToolSlug[] }> = [
+    { label: "创作工具", icon: Sparkles, slugs: ["image", "video", "comic", "workflows"] },
+    { label: "影视创作", icon: Clapperboard, slugs: ["film", "script"] },
+    { label: "资产与资料", icon: Images, slugs: ["marketing", "assets", "prompts"] },
+];
+
+const HOME_TOOL_BY_SLUG = new Map(navigationTools.map((tool) => [tool.slug, tool]));
+const HOME_CANVAS_TOOL = HOME_TOOL_BY_SLUG.get("canvas")!;
+
 function toPendingAgentAsset(payload: InsertAssetPayload, label: string): PendingAgentAsset {
     const nodeId = nanoid();
     let reference: CanvasAssistantReference;
@@ -119,6 +128,7 @@ export default function IndexPage() {
     const uploadInputRef = useRef<HTMLInputElement>(null);
     const pendingAssetCountsRef = useRef<Record<InsertAssetPayload["kind"], number>>({ text: 0, image: 0, video: 0, audio: 0 });
     const recentProjects = useMemo(() => [...projects].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 3), [projects]);
+    const CanvasIcon = HOME_CANVAS_TOOL.icon;
 
     const loadPromptShowcase = useCallback(() => {
         setPromptShowcaseStatus("loading");
@@ -205,9 +215,9 @@ export default function IndexPage() {
         <main className="relative h-full overflow-x-hidden overflow-y-auto bg-transparent text-foreground">
             <link rel="preload" as="image" href="/banners/88-anim-480.webp" imageSrcSet="/banners/88-anim-480.webp 480w" imageSizes="(max-width: 639px) calc(100vw - 2rem), 460px" fetchPriority="high" />
             <div className="page-shell relative">
-                <section className="relative isolate flex flex-col items-center pb-8 pt-12 sm:pt-16 lg:pt-20" aria-labelledby="home-title">
-                    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[560px] overflow-hidden [mask-image:radial-gradient(ellipse_82%_78%_at_50%_46%,#000_34%,transparent_90%)]">
-                        <NeuralField className="absolute inset-0 h-full w-full opacity-70" density={30} interactive dust intro introKey="home" origin={{ x: 0.5, y: 0.6 }} />
+                <section className="relative isolate flex min-h-[620px] flex-col items-center pb-8 pt-12 sm:min-h-[680px] sm:pt-16 lg:pt-20" aria-labelledby="home-title">
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[620px] overflow-hidden [mask-image:radial-gradient(ellipse_82%_80%_at_50%_50%,#000_32%,transparent_92%)] sm:h-[680px]">
+                        <NeuralField className="absolute inset-0 h-full w-full opacity-70" density={30} interactive dust intro introKey="home" origin={{ x: 0.5, y: 0.66 }} />
                     </div>
                     <div className="relative flex max-w-3xl flex-col items-center text-center">
                         <span className="eyebrow">AI 创作</span>
@@ -283,42 +293,132 @@ export default function IndexPage() {
                     <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                         <div>
                             <span className="eyebrow">工作台</span>
-                            <h2 id="home-tools-title" className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[28px]">一条链路，{navigationTools.length} 种创作入口</h2>
+                            <h2 id="home-tools-title" className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[28px]">从一个入口开始</h2>
                         </div>
-                        <p className="max-w-sm text-xs leading-6 text-muted-foreground sm:text-right">从灵感到成片，每个环节都独立可编排，也能在画布里串起来。</p>
+                        <p className="max-w-sm text-xs leading-6 text-muted-foreground sm:text-right">画布组织灵感，生成工具完成产出，影视与资产让项目继续生长。</p>
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {navigationTools.map(({ slug, label, icon: Icon }, index) => (
-                            <Link
-                                key={slug}
-                                href={`/${slug}`}
-                                className="enter-up group relative flex min-h-[112px] items-start gap-4 overflow-hidden rounded-xl border border-border bg-card/60 p-5 transition-[translate,border-color,background-color,box-shadow] duration-300 before:absolute before:left-0 before:top-5 before:bottom-5 before:w-px before:bg-[var(--tool)] before:opacity-30 before:transition-opacity before:content-[''] hover:-translate-y-[3px] hover:border-[color-mix(in_oklch,var(--tool)_45%,var(--border))] hover:shadow-[0_16px_36px_-28px_rgba(28,25,23,0.4)] hover:before:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:shadow-[0_20px_48px_rgba(0,0,0,0.35)]"
-                                style={{ "--enter-index": index + 4, "--tool": HOME_TOOL_TONES[slug].line, "--tool-ink": HOME_TOOL_TONES[slug].ink } as CSSProperties}
-                            >
-                                <span aria-hidden className="absolute right-3.5 top-3 font-mono text-[10px] tracking-[0.16em] text-muted-foreground/35 tabular-nums">
-                                    {String(index + 1).padStart(2, "0")}
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
+                        <Link
+                            href="/canvas"
+                            className="group relative flex min-h-[210px] flex-col justify-between overflow-hidden rounded-xl border border-border bg-card/60 p-5 transition-[translate,border-color,background-color,box-shadow] duration-300 hover:-translate-y-[3px] hover:border-brand/40 hover:shadow-[0_16px_36px_-28px_rgba(28,25,23,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2 lg:col-span-4 dark:hover:shadow-[0_20px_48px_rgba(0,0,0,0.35)]"
+                        >
+                            <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 size-56 rounded-full bg-[radial-gradient(circle,var(--brand-soft),transparent_70%)] opacity-70 blur-2xl" />
+                            <div className="relative">
+                                <span className="grid size-12 place-items-center rounded-lg border border-border/70 bg-background/45 text-foreground/80">
+                                    <CanvasIcon className="size-5" />
                                 </span>
-                                <span aria-hidden className="absolute left-0 top-[40px] h-px w-5 bg-[var(--tool)] opacity-0 transition-opacity group-hover:opacity-90" />
-                                <span
-                                    className="relative grid size-10 shrink-0 place-items-center rounded-[6px] border transition-colors"
-                                    style={{
-                                        borderColor: "color-mix(in oklch, var(--tool) 40%, var(--border))",
-                                        backgroundColor: "color-mix(in oklch, var(--tool) 10%, transparent)",
-                                        color: "var(--tool-ink)",
-                                    }}
-                                >
-                                    <Icon className="size-[18px]" />
-                                    <span aria-hidden className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-[var(--tool)] shadow-[0_0_10px_var(--tool)]" />
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors group-hover:text-[var(--tool-ink)]">
-                                        {label}
-                                        <ArrowUpRight className="size-3.5 -translate-y-px text-muted-foreground/0 transition group-hover:text-[var(--tool-ink)]" aria-hidden />
-                                    </span>
-                                    <span className="mt-1.5 block text-xs leading-6 text-muted-foreground">{HOME_TOOL_COPY[slug]}</span>
-                                </span>
-                            </Link>
-                        ))}
+                                <h3 className="mt-4 text-lg font-semibold text-foreground">我的画布</h3>
+                                <p className="mt-2 max-w-[26ch] text-xs leading-6 text-muted-foreground">{HOME_TOOL_COPY.canvas}</p>
+                            </div>
+                            <div className="relative mt-6 flex items-center justify-between border-t border-border/60 pt-3 text-xs">
+                                <span className="font-mono text-[10px] text-muted-foreground/60">{hydrated ? `${projects.length} 个画布` : "正在读取"}</span>
+                                <span className="inline-flex items-center gap-1 font-medium text-brand-ink">进入画布 <ArrowUpRight className="size-3.5" aria-hidden /></span>
+                            </div>
+                        </Link>
+
+                        <div className="rounded-xl border border-border/70 bg-card/40 p-4 sm:col-span-2 lg:col-span-8">
+                            <div className="flex items-center gap-2">
+                                <Sparkles className="size-4 text-muted-foreground" aria-hidden />
+                                <h3 className="text-xs font-medium text-foreground">创作工具</h3>
+                                <span className="ml-auto font-mono text-[10px] text-muted-foreground/50">04</span>
+                            </div>
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                                {HOME_TOOL_GROUPS[0].slugs.map((slug) => {
+                                    const tool = HOME_TOOL_BY_SLUG.get(slug);
+                                    if (!tool) return null;
+                                    const Icon = tool.icon;
+                                    const tone = HOME_TOOL_TONES[slug];
+                                    return (
+                                        <Link
+                                            key={slug}
+                                            href={`/${slug}`}
+                                            className="group flex items-start gap-3 rounded-lg border border-border/60 bg-background/20 p-3 transition-colors hover:border-border hover:bg-background/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                            style={{ "--tool": tone.line, "--tool-ink": tone.ink } as CSSProperties}
+                                        >
+                                            <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border/70 bg-background/40" style={{ color: tone.ink }}>
+                                                <Icon className="size-4" />
+                                            </span>
+                                            <span className="min-w-0 flex-1">
+                                                <span className="flex items-center gap-1 text-[13px] font-medium text-foreground transition-colors group-hover:text-[var(--tool-ink)]">
+                                                    {tool.label}
+                                                    <ArrowUpRight className="size-3 -translate-y-px text-muted-foreground/0 transition group-hover:text-[var(--tool-ink)]" aria-hidden />
+                                                </span>
+                                                <span className="mt-1 block line-clamp-1 text-[11px] leading-5 text-muted-foreground">{HOME_TOOL_COPY[slug]}</span>
+                                            </span>
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <div className="flex h-full flex-col rounded-xl border border-border/70 bg-card/40 p-4 lg:col-span-6">
+                            <div className="flex items-center gap-2">
+                                <Clapperboard className="size-4 text-muted-foreground" aria-hidden />
+                                <h3 className="text-xs font-medium text-foreground">影视创作</h3>
+                                <span className="ml-auto font-mono text-[10px] text-muted-foreground/50">02</span>
+                            </div>
+                            <div className="mt-3 grid gap-1.5">
+                                {HOME_TOOL_GROUPS[1].slugs.map((slug) => {
+                                    const tool = HOME_TOOL_BY_SLUG.get(slug);
+                                    if (!tool) return null;
+                                    const Icon = tool.icon;
+                                    const tone = HOME_TOOL_TONES[slug];
+                                    return (
+                                        <Link
+                                            key={slug}
+                                            href={`/${slug}`}
+                                            className="group flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                            style={{ "--tool": tone.line, "--tool-ink": tone.ink } as CSSProperties}
+                                        >
+                                            <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border/70 bg-background/40" style={{ color: tone.ink }}>
+                                                <Icon className="size-4" />
+                                            </span>
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block text-[13px] font-medium text-foreground transition-colors group-hover:text-[var(--tool-ink)]">{tool.label}</span>
+                                                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{HOME_TOOL_COPY[slug]}</span>
+                                            </span>
+                                            <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/25 transition-colors group-hover:text-[var(--tool-ink)]" aria-hidden />
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+                            <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3 font-mono text-[10px] text-muted-foreground/55">
+                                <span>剧本</span><span aria-hidden>→</span><span>角色</span><span aria-hidden>→</span><span>分镜</span><span aria-hidden>→</span><span>成片</span>
+                            </div>
+                        </div>
+
+                        <div className="self-start rounded-xl border border-border/70 bg-card/40 p-4 lg:col-span-6">
+                            <div className="flex items-center gap-2">
+                                <Images className="size-4 text-muted-foreground" aria-hidden />
+                                <h3 className="text-xs font-medium text-foreground">资产与资料</h3>
+                                <span className="ml-auto font-mono text-[10px] text-muted-foreground/50">03</span>
+                            </div>
+                            <div className="mt-3 grid gap-1.5">
+                                {HOME_TOOL_GROUPS[2].slugs.map((slug) => {
+                                    const tool = HOME_TOOL_BY_SLUG.get(slug);
+                                    if (!tool) return null;
+                                    const Icon = tool.icon;
+                                    const tone = HOME_TOOL_TONES[slug];
+                                    return (
+                                        <Link
+                                            key={slug}
+                                            href={`/${slug}`}
+                                            className="group flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                            style={{ "--tool": tone.line, "--tool-ink": tone.ink } as CSSProperties}
+                                        >
+                                            <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border/70 bg-background/40" style={{ color: tone.ink }}>
+                                                <Icon className="size-4" />
+                                            </span>
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block text-[13px] font-medium text-foreground transition-colors group-hover:text-[var(--tool-ink)]">{tool.label}</span>
+                                                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{HOME_TOOL_COPY[slug]}</span>
+                                            </span>
+                                            <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/25 transition-colors group-hover:text-[var(--tool-ink)]" aria-hidden />
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+                        </div>
                     </div>
                 </section>
 

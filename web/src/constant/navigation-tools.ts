@@ -16,7 +16,7 @@ export type NavigationGroup = {
 
 export type NavigationSection = NavigationTool | { label: string; icon: LucideIcon; groups: NavigationGroup[] };
 
-// 一级导航按单一轴分：主舞台（画布）/ 创作（产出内容的工具）/ 影视（项目与剧本）/ 资产（可复用资源）。
+// 一级导航按单一轴分：主舞台（画布）/ 创作（产出内容的工具）/ 影视（项目与剧本）/ 资产与资料（客户资料与可复用资源）。
 // 四个一级：影视从创作工作台拆出，避免单个下拉堆 5 项，也让影视项目与剧本创作同域。
 export const navigationSections: NavigationSection[] = [
     { slug: "canvas", label: "我的画布", icon: Maximize2 },
@@ -47,9 +47,15 @@ export const navigationSections: NavigationSection[] = [
         ],
     },
     {
-        label: "素材与提示词",
+        label: "资产与资料",
         icon: Images,
         groups: [
+            {
+                label: "客户资料",
+                items: [
+                    { slug: "marketing", label: "营销资料", icon: Building2 },
+                ],
+            },
             {
                 label: "素材",
                 items: [
@@ -58,9 +64,8 @@ export const navigationSections: NavigationSection[] = [
                 ],
             },
             {
-                label: "资料与提示词",
+                label: "提示词",
                 items: [
-                    { slug: "marketing", label: "营销资料", icon: Building2 },
                     { slug: "prompts", label: "提示词库", icon: FileText },
                 ],
             },

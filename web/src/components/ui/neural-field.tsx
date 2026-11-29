@@ -166,7 +166,7 @@ export function NeuralField({ className, density = 28, interactive = false, dust
 
         const buildScene = () => {
             const base = Math.min(width, height);
-            focalCoreSize = clamp(base * 0.26, 120, 190);
+            focalCoreSize = clamp(base * 0.20, 96, 150);
             const hubOrbit = base * 0.2;
             const midOrbit = base * 0.36;
             const hubCount = 7;
@@ -182,7 +182,7 @@ export function NeuralField({ className, density = 28, interactive = false, dust
                 return {
                     angle: -Math.PI / 2 + index * Math.PI * 2 / hubCount + (random() - 0.5) * 0.16,
                     orbit: hubOrbit * (0.94 + random() * 0.12),
-                    radius: 3.2 + random() * 1.6,
+                    radius: 4.2 + random() * 1.8,
                     color: colors[colorIndex],
                     sprite: colorSprites[colorIndex],
                     seed: random() * Math.PI * 2,
@@ -198,7 +198,7 @@ export function NeuralField({ className, density = 28, interactive = false, dust
                 return {
                     angle: focalNodes[hub].angle + (index % 3 - 1) * 0.2 + (random() - 0.5) * 0.12,
                     orbit: midOrbit * (0.9 + random() * 0.18),
-                    radius: 1.8 + random() * 1.2,
+                    radius: 2.2 + random() * 1.2,
                     color: colors[colorIndex],
                     sprite: colorSprites[colorIndex],
                     seed: random() * Math.PI * 2,
@@ -323,11 +323,11 @@ export function NeuralField({ className, density = 28, interactive = false, dust
             const coreScale = (0.4 + 0.6 * easeOut(coreAppear)) * breathe;
             const coreSize = focalCoreSize * coreScale;
             if (coreSprite && haloSprite) {
-                const haloSize = coreSize * 2.6;
+                const haloSize = coreSize * 1.9;
                 ctx.globalCompositeOperation = blend;
-                ctx.globalAlpha = (darkStage ? 0.85 : 0.9) * coreAppear;
+                ctx.globalAlpha = (darkStage ? 0.78 : 0.85) * coreAppear;
                 ctx.drawImage(coreSprite, originPX - coreSize / 2, originPY - coreSize / 2, coreSize, coreSize);
-                ctx.globalAlpha = (darkStage ? 0.45 : 0.38) * coreAppear;
+                ctx.globalAlpha = (darkStage ? 0.32 : 0.22) * coreAppear;
                 ctx.drawImage(haloSprite, originPX - haloSize / 2, originPY - haloSize / 2, haloSize, haloSize);
                 ctx.globalCompositeOperation = "source-over";
                 ctx.globalAlpha = 0.35 * coreAppear;
@@ -389,8 +389,8 @@ export function NeuralField({ className, density = 28, interactive = false, dust
                 const coreLink = link.kind === "core";
                 ctx.globalCompositeOperation = "source-over";
                 ctx.strokeStyle = coreLink ? coreLinkColor : linkColor;
-                ctx.globalAlpha = (coreLink ? 0.45 : link.kind === "hub" ? 0.26 : 0.12) * geometry.reveal * geometry.reveal;
-                ctx.lineWidth = coreLink ? 1.2 : link.kind === "hub" ? 0.8 : 0.7;
+                ctx.globalAlpha = (coreLink ? 0.55 : link.kind === "hub" ? 0.34 : 0.12) * geometry.reveal * geometry.reveal;
+                ctx.lineWidth = coreLink ? 1.4 : link.kind === "hub" ? 0.9 : 0.7;
                 ctx.beginPath();
                 ctx.moveTo(geometry.sx, geometry.sy);
                 ctx.quadraticCurveTo(geometry.mx, geometry.my, geometry.ex, geometry.ey);
@@ -408,10 +408,10 @@ export function NeuralField({ className, density = 28, interactive = false, dust
                     const inv = 1 - u;
                     const x = inv * inv * geometry.sx + 2 * inv * u * geometry.mx + u * u * geometry.ex;
                     const y = inv * inv * geometry.sy + 2 * inv * u * geometry.my + u * u * geometry.ey;
-                    const alpha = Math.sin(u * Math.PI) * pulseReveal * (link.kind === "core" ? 0.85 : 0.5) * Math.min(1, geometry.reveal * 1.5);
+                    const alpha = Math.sin(u * Math.PI) * pulseReveal * (link.kind === "core" ? 0.95 : 0.6) * Math.min(1, geometry.reveal * 1.5);
                     if (alpha <= 0.01) continue;
                     ctx.globalAlpha = alpha;
-                    ctx.drawImage(pulseSprite, x - 6, y - 6, 12, 12);
+                    ctx.drawImage(pulseSprite, x - 7, y - 7, 14, 14);
                 }
                 ctx.globalCompositeOperation = "source-over";
             }
@@ -423,16 +423,16 @@ export function NeuralField({ className, density = 28, interactive = false, dust
                 const fade = progress * progress;
                 const radius = node.radius * (0.6 + 0.4 * progress);
                 if (node.tier === "hub") {
-                    ctx.globalAlpha = 0.3 * fade;
+                    ctx.globalAlpha = 0.4 * fade;
                     ctx.drawImage(node.sprite, x - radius * 4.5, y - radius * 4.5, radius * 9, radius * 9);
-                    ctx.globalAlpha = 0.35 * fade;
+                    ctx.globalAlpha = 0.45 * fade;
                     ctx.strokeStyle = node.color;
-                    ctx.lineWidth = 0.7;
+                    ctx.lineWidth = 1;
                     ctx.beginPath();
                     ctx.arc(x, y, radius + 3, 0, Math.PI * 2);
                     ctx.stroke();
                 }
-                ctx.globalAlpha = (node.tier === "hub" ? 0.75 : 0.55) * fade;
+                ctx.globalAlpha = (node.tier === "hub" ? 0.9 : 0.68) * fade;
                 ctx.fillStyle = node.color;
                 ctx.beginPath();
                 ctx.arc(x, y, radius, 0, Math.PI * 2);

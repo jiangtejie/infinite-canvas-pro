@@ -107,7 +107,7 @@ export default function MarketingPage() {
     };
     const editorWorkspace = editing?.kind === "workspace" ? editing.item : detail;
     return <main className="h-full overflow-y-auto text-foreground"><div className="page-shell space-y-7 py-10 sm:py-12">
-        <PageHeader eyebrow="素材与提示词" title="营销资料" description="集中维护企业、品牌、门店和商品事实，在复刻时明确选择本次使用的资料。" actions={<div className="flex flex-wrap gap-2"><Button icon={<RefreshCw className="size-4" />} loading={loading} onClick={() => void refresh()}>刷新</Button><Button icon={<Store className="size-4" />} onClick={() => setQuickOpen(true)}>快速创建单店</Button><Button type="primary" icon={<Plus className="size-4" />} onClick={createWorkspace}>新建资料空间</Button></div>} />
+        <PageHeader eyebrow="资产与资料" title="营销资料" description="集中维护企业、品牌、门店和商品事实，在复刻时明确选择本次使用的资料。" actions={<div className="flex flex-wrap gap-2"><Button icon={<RefreshCw className="size-4" />} loading={loading} onClick={() => void refresh()}>刷新</Button><Button icon={<Store className="size-4" />} onClick={() => setQuickOpen(true)}>快速创建单店</Button><Button type="primary" icon={<Plus className="size-4" />} onClick={createWorkspace}>新建资料空间</Button></div>} />
         {!token ? <Alert type="info" showIcon title="当前保存在本机浏览器" description="登录后可将游客资料接管到账户。图片复用“我的素材”，跨设备使用前需要同步图片文件。" /> : null}
         {offline ? <Alert type="info" showIcon title="当前使用本机缓存" description="网络不可用，展示上次加载的营销资料；恢复网络后请刷新。" /> : null}
         {error ? <Alert type="error" showIcon title={error} action={<Button size="small" onClick={() => void refresh()}>重试</Button>} /> : null}
