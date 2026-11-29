@@ -23,6 +23,7 @@ import { geminiTtsVoiceOptions, normalizeGeminiTtsVoice } from "@/lib/gemini-tts
 import { isMiniMaxTtsConfig, miniMaxTtsFormatOptions, normalizeMiniMaxTtsFormat, normalizeMiniMaxTtsSpeed, normalizeMiniMaxTtsVoice } from "@/lib/minimax-tts";
 import { miniMaxTtsVoiceOptions } from "@/lib/minimax-tts-voices";
 import { isMimoPresetTtsModel, isMimoTtsModel, isMimoVoiceCloneModel, isMimoVoiceDesignModel, mimoTtsFormatOptions, mimoTtsVoiceOptions } from "@/lib/mimo-tts";
+import type { TeamorouterVideoModelSpecs } from "@/lib/teamorouter-video";
 import { isWorkflowProtocol, modelChannelApiKeyUrls, modelChannelDefaultBaseUrls, modelChannelProtocolOptions } from "@/lib/model-channel";
 import { startTokenDanceOAuth } from "@/lib/tokendance-oauth";
 import { nowMs } from "@/lib/now";
@@ -65,6 +66,7 @@ export function AppConfigModal() {
     const [loadingModels, setLoadingModels] = useState(false);
     const [savingConfig, setSavingConfig] = useState(false);
     const [modelSelectChannelId, setModelSelectChannelId] = useState("");
+    const [localModelSpecs, setLocalModelSpecs] = useState<TeamorouterVideoModelSpecs>({});
     const [parameterTranslation, setParameterTranslation] = useState<string>();
     const [workflowEntries, setWorkflowEntries] = useState<WorkflowEntry[]>([]);
     const accountConfigRef = useRef<{ ready: boolean; workflowChannels?: WorkflowChannelData[] }>({ ready: false });
@@ -268,7 +270,7 @@ export function AppConfigModal() {
             const updated = new Map(channels.map((channel, index) => [channel.id, results[index]] as const));
             updateLocalChannels(allChannels.map((channel) => {
                 const result = updated.get(channel.id);
-                return result?.status === "fulfilled" ? { ...channel, models: result.value } : channel;
+                return result?.status === "fulfilled" ? { ...channel, models: result.value.models, videoModelSpecs: result.value.videoModelSpecs || {} } : channel;
             }));
             const failedCount = results.filter((result) => result.status === "rejected").length;
             if (failedCount) message.warning(`${failedCount} 个渠道拉取失败，已保留原有模型，可在“选择”中手动增加模型`);
@@ -326,9 +328,15 @@ export function AppConfigModal() {
             .catch((error) => message.error(errorMessage(error, "TokenDance 登录失败")));
     };
 
-    const openLocalModelSelector = (channel: LocalModelChannel) => setModelSelectChannelId(channel.id);
+    const openLocalModelSelector = (channel: LocalModelChannel) => {
+        setLocalModelSpecs(channel.videoModelSpecs || {});
+        setModelSelectChannelId(channel.id);
+    };
 
-    const closeLocalModelSelector = () => setModelSelectChannelId("");
+    const closeLocalModelSelector = () => {
+        setModelSelectChannelId("");
+        setLocalModelSpecs({});
+    };
 
     const confirmLocalModelSelector = async (models: string[], modelCapabilities: ModelCapabilities, source: string) => {
         if (!modelSelectChannelId) return;
@@ -340,7 +348,7 @@ export function AppConfigModal() {
             await useChannelTranslationStore.getState().save(accountId, modelSelectChannelId, source);
             if ((useUserStore.getState().user?.id || "guest") !== accountId) throw new Error("登录状态已变化");
         }
-        patchLocalChannel(modelSelectChannelId, { models, modelCapabilities });
+        patchLocalChannel(modelSelectChannelId, { models, modelCapabilities, videoModelSpecs: Object.fromEntries(Object.entries(localModelSpecs).filter(([model]) => models.includes(model))) });
         closeLocalModelSelector();
     };
 
@@ -403,7 +411,9 @@ export function AppConfigModal() {
             message.error("请先填写该渠道的 Base URL 和 API Key");
             return;
         }
-        return uniqueModels(await fetchImageModels(configForLocalChannel(config, modelSelectChannel)));
+        const result = await fetchImageModels(configForLocalChannel(config, modelSelectChannel));
+        setLocalModelSpecs(result.videoModelSpecs || {});
+        return uniqueModels(result.models);
     };
 
 

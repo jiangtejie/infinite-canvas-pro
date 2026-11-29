@@ -8,6 +8,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { accountLocalStorage } from "@/lib/account-storage";
 import { isTeamorouterBaseUrl } from "@/lib/gemini";
+import type { TeamorouterVideoModelSpecs } from "@/lib/teamorouter-video";
 import { directAIProviderForProtocol, isWorkflowProtocol, type DirectAIProvider, type ModelChannelProtocol } from "@/lib/model-channel";
 import type { WorkflowRef, WorkflowSummary } from "@/lib/workflow-channel";
 import { apiGet } from "@/services/api/request";
@@ -22,6 +23,7 @@ export type LocalModelChannel = {
     apiKey: string;
     models: string[];
     modelCapabilities?: ModelCapabilities;
+    videoModelSpecs?: TeamorouterVideoModelSpecs;
     uploadApiKey?: string;
     bridgeId?: string;
     comfyUrl?: string;
@@ -101,7 +103,7 @@ export type AiConfig = {
         workflowAgent: string;
     };
     localChannels: LocalModelChannel[];
-    publicChannels: Array<{ id?: string; protocol?: LocalModelChannel["protocol"]; name?: string; baseUrl?: string; models?: string[]; modelCapabilities?: ModelCapabilities; parameterTranslationModels?: string[]; workflows?: WorkflowSummary[]; weight?: number; timeout?: number; enabled?: boolean; remark?: string }>;
+    publicChannels: Array<{ id?: string; protocol?: LocalModelChannel["protocol"]; name?: string; baseUrl?: string; models?: string[]; modelCapabilities?: ModelCapabilities; videoModelSpecs?: TeamorouterVideoModelSpecs; parameterTranslationModels?: string[]; workflows?: WorkflowSummary[]; weight?: number; timeout?: number; enabled?: boolean; remark?: string }>;
     syncStorageConfig: boolean;
     syncWebDAVStorageConfig: boolean;
     activeChannelId: string;
@@ -555,6 +557,7 @@ export function normalizeLocalChannels(config: Partial<AiConfig>): LocalModelCha
         apiKey: channel.apiKey || "",
         models: Array.isArray(channel.models) ? channel.models.filter(Boolean) : [],
         modelCapabilities: channel.modelCapabilities || {},
+        videoModelSpecs: channel.videoModelSpecs || {},
         ...(isWorkflowProtocol(channel.protocol || "") ? {
             uploadApiKey: channel.uploadApiKey || "",
             bridgeId: channel.bridgeId || "",

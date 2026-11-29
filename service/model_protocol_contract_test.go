@@ -54,8 +54,8 @@ func TestModelProtocolStaticDiscoveryPrecedence(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := AdminChannelModels(nil, model.ModelChannel{Protocol: test.protocol, BaseURL: test.baseURL, APIKey: "test-key"})
-			if err != nil || !reflect.DeepEqual(got, test.want) {
-				t.Fatalf("got %v, %v; want %v", got, err, test.want)
+			if err != nil || !reflect.DeepEqual(got.Models, test.want) {
+				t.Fatalf("got %v, %v; want %v", got.Models, err, test.want)
 			}
 		})
 	}
@@ -82,8 +82,8 @@ func TestModelProtocolGeminiDiscoveryContract(t *testing.T) {
 	// Gemini must win even when the URL also looks like a KIE channel.
 	got, err := AdminChannelModels(nil, model.ModelChannel{Protocol: "gemini", BaseURL: "https://api.kie.ai/v1beta", APIKey: "test-key"})
 	want := []string{"a", "imagen-b", "veo-a", "z"}
-	if err != nil || !reflect.DeepEqual(got, want) || calls != 2 {
-		t.Fatalf("Gemini discovery got %v, %v, %d calls; want %v, 2 calls", got, err, calls, want)
+	if err != nil || !reflect.DeepEqual(got.Models, want) || calls != 2 {
+		t.Fatalf("Gemini discovery got %v, %v, %d calls; want %v, 2 calls", got.Models, err, calls, want)
 	}
 }
 
@@ -100,17 +100,56 @@ func TestTeamorouterDiscoveryUsesVideoCatalogue(t *testing.T) {
 						t.Errorf("unexpected catalogue request: %s %v", request.URL, request.Header)
 					}
 					if request.URL.Query().Get("type") == "video" {
-						return protocolAdminResponse(`{"data":[{"id":"seedance-2-0-text-to-video-basic","model_spec":{"offline":false}}]}`), nil
+						return protocolAdminResponse(`{"data":[{"id":"seedance-2-0-text-to-video-basic","model_spec":{"name":"Seedance 2.0","offline":false,"constraints":{"durations":["4s","5s","15s"],"resolutions":["480p","720p","1080p","4k"],"aspect_ratios":["16:9","9:16","1:1","4:3","3:4","21:9"],"prompt_character_limit":2500,"model_type":"text-to-video","image_input":false,"video_input":false,"audio_input":false,"audio":true,"audio_configurable":true,"end_image_input":false,"reference_images":false}}},{"id":"offline-video","model_spec":{"offline":true}}]}`), nil
 					}
 					return protocolAdminResponse(`{"data":[{"id":"deepseek-flash"},{"id":"gpt-image-2"},{"id":"seedance-2.0"},{"id":"MiniMax-H3"}]}`), nil
 				})
 				got, err := AdminChannelModels(nil, model.ModelChannel{Protocol: protocol, BaseURL: baseURL, APIKey: "test-key"})
 				want := []string{"deepseek-flash", "gpt-image-2", "seedance-2-0-text-to-video-basic"}
-				if err != nil || !reflect.DeepEqual(got, want) || calls != 2 {
-					t.Fatalf("got %v, %v, %d calls; want %v, 2 calls", got, err, calls, want)
+				wantSpec := model.TeamorouterVideoModelSpec{
+					Name:                 "Seedance 2.0",
+					Durations:            []string{"4s", "5s", "15s"},
+					Resolutions:          []string{"480p", "720p", "1080p", "4k"},
+					AspectRatios:         []string{"16:9", "9:16", "1:1", "4:3", "3:4", "21:9"},
+					PromptCharacterLimit: 2500,
+					ModelType:            "text-to-video",
+					Audio:                true,
+					AudioConfigurable:    true,
+				}
+				if err != nil || !reflect.DeepEqual(got.Models, want) || calls != 2 {
+					t.Fatalf("got %v, %v, %d calls; want %v, 2 calls", got.Models, err, calls, want)
+				}
+				if spec, ok := got.VideoModelSpecs["seedance-2-0-text-to-video-basic"]; !ok || !reflect.DeepEqual(spec, wantSpec) {
+					t.Fatalf("video spec = %#v, %v; want %#v", spec, ok, wantSpec)
+				}
+				if _, ok := got.VideoModelSpecs["offline-video"]; ok {
+					t.Fatal("offline video model spec should be filtered")
 				}
 			})
 		}
+	}
+}
+
+func TestTeamorouterDiscoveryFillsSpecsFromCatalogue(t *testing.T) {
+	calls := 0
+	stubProtocolAdminHTTP(t, func(request *http.Request) (*http.Response, error) {
+		calls++
+		switch {
+		case request.URL.Query().Get("type") == "video":
+			return protocolAdminResponse(`{"data":[{"id":"seedance-2-0-text-to-video-basic","model_spec":{"offline":false}}]}`), nil
+		case request.URL.Path == "/v1/videos/catalog":
+			return protocolAdminResponse(`{"data":[{"id":"seedance-2-0-text-to-video-basic","model_spec":{"name":"Seedance 2.0","constraints":{"durations":["4s","15s"],"resolutions":["720p","4k"],"aspect_ratios":["16:9"],"audio":true,"audio_configurable":true}}}]}`), nil
+		default:
+			return protocolAdminResponse(`{"data":[{"id":"deepseek-flash"}]}`), nil
+		}
+	})
+	got, err := AdminChannelModels(nil, model.ModelChannel{Protocol: "gemini", BaseURL: "https://api.teamorouter.com", APIKey: "test-key"})
+	if err != nil || calls != 3 {
+		t.Fatalf("got %v, %v, %d calls; want catalogue fallback in 3 calls", got.Models, err, calls)
+	}
+	spec := got.VideoModelSpecs["seedance-2-0-text-to-video-basic"]
+	if !reflect.DeepEqual(spec.Durations, []string{"4s", "15s"}) || !reflect.DeepEqual(spec.Resolutions, []string{"720p", "4k"}) || !reflect.DeepEqual(spec.AspectRatios, []string{"16:9"}) || !spec.AudioConfigurable {
+		t.Fatalf("catalogue spec = %#v", spec)
 	}
 }
 

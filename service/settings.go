@@ -122,12 +122,28 @@ func SaveSettings(settings model.Settings) (model.Settings, error) {
 	return hidePrivateAPIKeys(result), err
 }
 
-func AdminChannelModels(index *int, channel model.ModelChannel) ([]string, error) {
+type AdminChannelModelDiscovery struct {
+	Models          []string                         `json:"models"`
+	VideoModelSpecs model.TeamorouterVideoModelSpecs `json:"videoModelSpecs,omitempty"`
+}
+
+func AdminChannelModels(index *int, channel model.ModelChannel) (AdminChannelModelDiscovery, error) {
 	resolved, err := resolveAdminChannel(index, channel)
 	if err != nil {
-		return nil, err
+		return AdminChannelModelDiscovery{}, err
 	}
-	return fetchAdminChannelModels(resolved)
+	if IsTeamorouterBaseURL(resolved.BaseURL) {
+		models, specs, err := fetchTeamorouterAdminDiscovery(resolved)
+		if err != nil {
+			return AdminChannelModelDiscovery{}, err
+		}
+		return AdminChannelModelDiscovery{Models: models, VideoModelSpecs: specs}, nil
+	}
+	models, err := fetchAdminChannelModels(resolved)
+	if err != nil {
+		return AdminChannelModelDiscovery{}, err
+	}
+	return AdminChannelModelDiscovery{Models: models}, nil
 }
 
 func AdminTestChannelModel(index *int, channel model.ModelChannel, modelName string) (string, error) {
@@ -879,6 +895,12 @@ func publicChannelInfos(channels []model.ModelChannel, availableModels, availabl
 				modelCapabilities[name] = capability
 			}
 		}
+		videoModelSpecs := model.TeamorouterVideoModelSpecs{}
+		for _, name := range models {
+			if spec, ok := channel.VideoModelSpecs[name]; ok {
+				videoModelSpecs[name] = spec
+			}
+		}
 		translated, _ := ParameterTranslationModels(channel.ParameterTranslation)
 		translated = filterEnabledModels(translated, models)
 		result = append(result, model.PublicModelChannelInfo{
@@ -894,6 +916,7 @@ func publicChannelInfos(channels []model.ModelChannel, availableModels, availabl
 			Remark:                     channel.Remark,
 
 			ModelCapabilities: modelCapabilities,
+			VideoModelSpecs:   videoModelSpecs,
 		})
 	}
 	return result

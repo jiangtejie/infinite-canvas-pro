@@ -33,6 +33,8 @@ type ModelChannel struct {
 
 	ModelCapabilities    map[string]string `json:"modelCapabilities,omitempty"`
 	ParameterTranslation string            `json:"parameterTranslation,omitempty"`
+
+	VideoModelSpecs TeamorouterVideoModelSpecs `json:"videoModelSpecs,omitempty"`
 }
 
 type WorkflowFieldMapping struct {
@@ -129,6 +131,8 @@ type PublicModelChannelInfo struct {
 	Workflows                  []WorkflowSummary `json:"workflows,omitempty"`
 
 	ModelCapabilities map[string]string `json:"modelCapabilities,omitempty"`
+
+	VideoModelSpecs TeamorouterVideoModelSpecs `json:"videoModelSpecs,omitempty"`
 }
 
 // PublicContentSetting 内容解析功能的公开开关（由私有配置派生）。

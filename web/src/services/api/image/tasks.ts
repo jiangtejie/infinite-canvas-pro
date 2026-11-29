@@ -4,6 +4,7 @@ import { isMiniMaxChannel, miniMaxModels } from "@/lib/minimax-video";
 import { dataUrlToFile } from "@/lib/image-utils";
 import { isKIESeedreamLayerDecompositionModel } from "@/lib/kie-models";
 import { isMimoChannel, mimoModels } from "@/lib/mimo-tts";
+import { normalizeTeamorouterVideoModelSpec, type RawTeamorouterVideoModelSpec, type TeamorouterVideoModelSpecs } from "@/lib/teamorouter-video";
 import { modelChannelAttributionHeaders } from "@/lib/model-channel";
 import { geminiErrorMessage, isGeminiConfig, isTeamorouterBaseUrl, normalizeGeminiBaseUrl } from "@/lib/gemini";
 import { autoSyncImage, imageToDataUrl, resolveImageUrl } from "@/services/image-storage";
@@ -227,33 +228,37 @@ async function createCanvasImageTaskRequest(config: SeedableImageConfig, prompt:
     };
 }
 
-export async function fetchImageModels(config: AiConfig) {
-    if (config.channelMode === "remote") return config.models;
+export type FetchedModelList = { models: string[]; videoModelSpecs?: TeamorouterVideoModelSpecs };
+
+export async function fetchImageModels(config: AiConfig): Promise<FetchedModelList> {
+    if (config.channelMode === "remote") return { models: config.models };
     const channel = localChannelForActiveModel(config);
     if (channel && isTeamorouterBaseUrl(channel.baseUrl)) return fetchTeamorouterModels(channel.baseUrl, channel.apiKey);
-    if (channel?.protocol === "gemini") return fetchGeminiModels(channel.baseUrl, channel.apiKey);
-    if (channel?.protocol === "autodl") return (await fetchAutoDLWorkflows(channel.baseUrl)).map((workflow) => workflow.uuid);
-    if (isMiniMaxChannel(channel)) return [...miniMaxModels];
-    if (isMimoChannel(channel || { baseUrl: config.baseUrl })) return [...mimoModels];
-    if (channel?.protocol === "ark" && buildApiUrl(channel.baseUrl, "").toLowerCase().endsWith("/api/plan/v3")) return [
-        "doubao-seed-2.0-mini",
-        "doubao-seed-2.0-lite",
-        "deepseek-v4-flash",
-        "glm-5.3-flash",
-        "doubao-seed-2.1-turbo",
-        "doubao-seed-evolving",
-        "minimax-m3",
-        "glm-5.3",
-        "kimi-k2.7-code",
-        "deepseek-v4-pro",
-        "kimi-k3",
-        "deepseek-v4.1-flash",
-        "doubao-seedance-2.5",
-        "doubao-seedance-2.0",
-        "doubao-seedance-2.0-fast",
-        "doubao-seedance-2.0-mini",
-        "doubao-seedance-1.5-pro",
-    ];
+    if (channel?.protocol === "gemini") return { models: await fetchGeminiModels(channel.baseUrl, channel.apiKey) };
+    if (channel?.protocol === "autodl") return { models: (await fetchAutoDLWorkflows(channel.baseUrl)).map((workflow) => workflow.uuid) };
+    if (isMiniMaxChannel(channel)) return { models: [...miniMaxModels] };
+    if (isMimoChannel(channel || { baseUrl: config.baseUrl })) return { models: [...mimoModels] };
+    if (channel?.protocol === "ark" && buildApiUrl(channel.baseUrl, "").toLowerCase().endsWith("/api/plan/v3")) return {
+        models: [
+            "doubao-seed-2.0-mini",
+            "doubao-seed-2.0-lite",
+            "deepseek-v4-flash",
+            "glm-5.3-flash",
+            "doubao-seed-2.1-turbo",
+            "doubao-seed-evolving",
+            "minimax-m3",
+            "glm-5.3",
+            "kimi-k2.7-code",
+            "deepseek-v4-pro",
+            "kimi-k3",
+            "deepseek-v4.1-flash",
+            "doubao-seedance-2.5",
+            "doubao-seedance-2.0",
+            "doubao-seedance-2.0-fast",
+            "doubao-seedance-2.0-mini",
+            "doubao-seedance-1.5-pro",
+        ],
+    };
     try {
         const response = await axios.get<{ data?: Array<{ id?: string }>; error?: { message?: string } }>(buildApiUrl(config.baseUrl, "/models"), {
             headers: {
@@ -262,30 +267,36 @@ export async function fetchImageModels(config: AiConfig) {
             },
             timeout: IMAGE_REQUEST_TIMEOUT_SECONDS * 1000,
         });
-        return (response.data.data || [])
-            .map((model) => model.id)
-            .filter((id): id is string => Boolean(id))
-            .sort((a, b) => a.localeCompare(b));
+        return {
+            models: (response.data.data || [])
+                .map((model) => model.id)
+                .filter((id): id is string => Boolean(id))
+                .sort((a, b) => a.localeCompare(b)),
+        };
     } catch (error) {
         throw new Error(readAxiosError(error, "读取模型失败"));
     }
 }
 
-async function fetchTeamorouterModels(baseUrl: string, apiKey: string) {
+export async function fetchTeamorouterModels(baseUrl: string, apiKey: string): Promise<FetchedModelList> {
     const headers = { Authorization: `Bearer ${apiKey}` };
     const timeout = IMAGE_REQUEST_TIMEOUT_SECONDS * 1000;
     const [general, video] = await Promise.all([
         axios.get<{ data?: Array<{ id?: string }> }>(buildApiUrl(baseUrl, "/models"), { headers, timeout }),
-        axios.get<{ data?: Array<{ id?: string; model_spec?: { offline?: boolean } }> }>(buildApiUrl(baseUrl, "/models?type=video"), { headers, timeout }),
+        axios.get<{ data?: Array<{ id?: string; model_spec?: RawTeamorouterVideoModelSpec & { offline?: boolean } }> }>(buildApiUrl(baseUrl, "/models?type=video"), { headers, timeout }),
     ]);
-    const videoIds = new Set((video.data.data || []).filter((item) => item.id && !item.model_spec?.offline).map((item) => item.id!));
+    const videoEntries = (video.data.data || []).filter((item) => item.id && !item.model_spec?.offline);
+    const videoModelSpecs: TeamorouterVideoModelSpecs = {};
+    for (const item of videoEntries) {
+        videoModelSpecs[item.id!] = normalizeTeamorouterVideoModelSpec(item.model_spec);
+    }
     const models = [
         ...(general.data.data || []).map((item) => item.id || "").filter((name) => name && !/embed|embedding/i.test(name) && !/seedance|minimax-h3|video/i.test(name)),
-        ...videoIds,
+        ...videoEntries.map((item) => item.id!),
     ];
     const unique = Array.from(new Set(models)).sort((a, b) => a.localeCompare(b));
     if (!unique.length) throw new Error("TeamoRouter 模型列表为空");
-    return unique;
+    return { models: unique, videoModelSpecs };
 }
 
 async function fetchGeminiModels(baseUrl: string, apiKey: string) {

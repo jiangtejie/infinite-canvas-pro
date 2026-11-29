@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import axios from "axios";
 import { defaultConfig, type AiConfig } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
-import { createCanvasImageTask } from "./tasks";
+import { createCanvasImageTask, fetchTeamorouterModels } from "./tasks";
 
 const remixApproval = { approvalId: "approval-1", slotId: "slot-1" };
 
@@ -73,5 +74,51 @@ test("参数翻译图片任务携带复刻审批信封", async () => {
         assert.equal(headers.get("X-Canvas-Remix-Slot-ID"), "slot-1");
     } finally {
         useUserStore.setState({ token: originalToken });
+    }
+});
+
+test("TeamoRouter 本地目录返回视频规格并过滤 offline", async () => {
+    const originalAdapter = axios.defaults.adapter;
+    axios.defaults.adapter = async (request) => {
+        const url = String(request.url);
+        if (url.includes("type=video")) {
+            return {
+                data: {
+                    data: [
+                        {
+                            id: "seedance-2-0-text-to-video-basic",
+                            model_spec: {
+                                name: "Seedance 2.0",
+                                offline: false,
+                                constraints: {
+                                    durations: ["4s", "15s"],
+                                    resolutions: ["480p", "720p", "1080p", "4k"],
+                                    aspect_ratios: ["16:9", "9:16"],
+                                    audio: true,
+                                    audio_configurable: true,
+                                },
+                            },
+                        },
+                        { id: "offline-video", model_spec: { offline: true } },
+                    ],
+                },
+                status: 200,
+                statusText: "OK",
+                headers: {},
+                config: request,
+            };
+        }
+        return { data: { data: [{ id: "deepseek-chat" }, { id: "seedance-2.0" }] }, status: 200, statusText: "OK", headers: {}, config: request };
+    };
+    try {
+        const result = await fetchTeamorouterModels("https://api.teamorouter.com/v1", "sk-teamo");
+        assert.deepEqual(result.models, ["deepseek-chat", "seedance-2-0-text-to-video-basic"]);
+        const spec = result.videoModelSpecs?.["seedance-2-0-text-to-video-basic"];
+        assert.deepEqual(spec?.durations, ["4s", "15s"]);
+        assert.deepEqual(spec?.resolutions, ["480p", "720p", "1080p", "4k"]);
+        assert.equal(spec?.audioConfigurable, true);
+        assert.equal(result.videoModelSpecs?.["offline-video"], undefined);
+    } finally {
+        axios.defaults.adapter = originalAdapter;
     }
 });

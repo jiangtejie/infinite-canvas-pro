@@ -10,6 +10,7 @@ import { isMiniMaxH3Config } from "@/lib/minimax-video";
 import { boolConfig, isSeedance25Model, isSeedanceFastOrMiniModel, isSeedanceVideoModel, normalizeSeedanceRatio, normalizeSeedanceResolution, seedancePixelLabel, seedanceRatioOptions, seedanceResolutionOptions } from "@/lib/seedance-video";
 import { type CanvasTheme } from "@/lib/canvas-theme";
 import { COGVIDEOX3_DURATIONS, isAgnesVideoV25Model, isCogVideoX3Model, modelKey, supportsVideoAudioGeneration, videoDurationOptionsForModel } from "@/lib/video-model-capabilities";
+import { teamorouterAspectRatio, teamorouterDurationOptions, teamorouterRatioPreview, teamorouterResolution, teamorouterVideoSpec, type TeamorouterVideoModelSpec } from "@/lib/teamorouter-video";
 import { grokVideoModeOptions, isAPIMartKlingV26Config, isAPIMartKlingV3Config, isKIEGrokVideoModel, isKIEKlingV3Config, normalizeKlingV26Ratio } from "@/services/api/protocols/kling-models";
 import { klingModeItems, klingRatioItems, klingSecondsOptions, klingV3SecondsRange } from "@/components/workbench/kling-parameter-options";
 import { type AiConfig } from "@/stores/use-config-store";
@@ -53,6 +54,10 @@ export function VideoSettingsPanel({ config, modelName, onConfigChange, theme, s
     const { data: workflow } = useAutoDLWorkflow(config, model);
     if (isAPIMartKlingV26Config(config, modelName || config.model || config.videoModel) || isAPIMartKlingV3Config(config, modelName || config.model || config.videoModel) || isKIEKlingV3Config(config, modelName || config.model || config.videoModel)) {
         return <KlingV26VideoSettingsPanel config={config} modelName={modelName} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} hideNegativePrompt={hideNegativePrompt} visualOnly={visualOnly} />;
+    }
+    const teamorouterSpec = teamorouterVideoSpec(config, model);
+    if (teamorouterSpec) {
+        return <TeamorouterVideoSettingsPanel config={config} spec={teamorouterSpec} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} visualOnly={visualOnly} />;
     }
     if (!autodl && isSeedanceVideoModel(model)) {
         return <SeedanceVideoSettingsPanel config={config} modelName={modelName} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} visualOnly={visualOnly} />;
@@ -244,6 +249,78 @@ function KlingV26VideoSettingsPanel({ config, modelName, onConfigChange, theme, 
                         <AudioGenerationSetting checked={generateAudio} hint={isV3 ? undefined : "仅专业模式，仅一张参考图可用"} theme={theme} onChange={(checked) => onConfigChange("videoGenerateAudio", String(checked))} />
                     </>
                 ) : null}
+            </div>
+        </ImageSettingsTheme>
+    );
+}
+
+function TeamorouterVideoSettingsPanel({ config, spec, onConfigChange, theme, showTitle, className, visualOnly }: {
+    config: AiConfig;
+    spec: TeamorouterVideoModelSpec;
+    onConfigChange: VideoSettingsPanelProps["onConfigChange"];
+    theme: CanvasTheme;
+    showTitle?: boolean;
+    className: string;
+    visualOnly: boolean;
+}) {
+    const resolution = teamorouterResolution(spec, config.vquality);
+    const ratio = teamorouterAspectRatio(spec, config.size);
+    const durations = teamorouterDurationOptions(spec);
+    const audio = boolConfig(config.videoGenerateAudio, false);
+    const capabilities = [
+        spec.imageInput ? "首帧" : "",
+        spec.endImageInput ? "尾帧" : "",
+        spec.referenceImages ? "多图参考" : "",
+        spec.videoInput ? "视频参考" : "",
+        spec.audioInput ? "音频参考" : "",
+    ].filter(Boolean).join(" / ");
+
+    return (
+        <ImageSettingsTheme theme={theme}>
+            <div className={className} style={{ color: theme.node.text }} onMouseDown={(event) => event.stopPropagation()}>
+                {showTitle ? <div className="text-lg font-semibold">视频设置</div> : null}
+                {spec.resolutions.length ? (
+                    <SettingGroup title="分辨率" color={theme.node.muted}>
+                        <div className="grid grid-cols-3 gap-2.5">
+                            {spec.resolutions.map((item) => (
+                                <OptionPill key={item} selected={resolution === item} theme={theme} onClick={() => onConfigChange("vquality", item)}>
+                                    {item}
+                                </OptionPill>
+                            ))}
+                        </div>
+                    </SettingGroup>
+                ) : null}
+                {spec.aspectRatios.length ? (
+                    <SettingGroup title="比例" color={theme.node.muted}>
+                        <div className="grid grid-cols-3 gap-2.5">
+                            {spec.aspectRatios.map((item) => {
+                                const preview = teamorouterRatioPreview(item);
+                                return (
+                                    <button
+                                        key={item}
+                                        type="button"
+                                        className="flex h-[68px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border bg-transparent px-1 text-sm transition hover:opacity-80"
+                                        style={{ borderColor: ratio === item ? theme.node.text : theme.node.stroke, color: theme.node.text }}
+                                        onMouseDown={(event) => event.stopPropagation()}
+                                        onClick={() => onConfigChange("size", item)}
+                                    >
+                                        <SizePreview width={preview.width} height={preview.height} color={theme.node.text} />
+                                        <span>{item}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </SettingGroup>
+                ) : null}
+                {!visualOnly && durations.length ? (
+                    <SettingGroup title="时长" color={theme.node.muted}>
+                        <VideoDurationField value={config.videoSeconds} options={durations} theme={theme} onChange={(value) => onConfigChange("videoSeconds", value)} />
+                    </SettingGroup>
+                ) : null}
+                {!visualOnly && spec.audioConfigurable ? (
+                    <AudioGenerationSetting checked={audio} theme={theme} onChange={(checked) => onConfigChange("videoGenerateAudio", String(checked))} />
+                ) : null}
+                {!visualOnly && capabilities ? <div className="text-[11px] leading-4 opacity-55">支持输入：{capabilities}</div> : null}
             </div>
         </ImageSettingsTheme>
     );

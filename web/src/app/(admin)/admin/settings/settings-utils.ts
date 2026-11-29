@@ -164,6 +164,7 @@ export function normalizeChannel(item: Partial<AdminModelChannel> = {}): AdminMo
         apiKey: item.apiKey || "",
         models: item.models || [],
         modelCapabilities: item.modelCapabilities || {},
+        videoModelSpecs: Object.fromEntries(Object.entries(item.videoModelSpecs || {}).filter(([model]) => (item.models || []).includes(model))),
         parameterTranslation: item.parameterTranslation || "",
         uploadApiKey: item.uploadApiKey || "",
         bridgeId: item.bridgeId || "",

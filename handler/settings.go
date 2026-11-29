@@ -46,12 +46,12 @@ func AdminSaveSettings(w http.ResponseWriter, r *http.Request) {
 func AdminChannelModels(w http.ResponseWriter, r *http.Request) {
 	var request adminChannelActionRequest
 	_ = json.NewDecoder(r.Body).Decode(&request)
-	models, err := service.AdminChannelModels(request.Index, request.Channel)
+	discovery, err := service.AdminChannelModels(request.Index, request.Channel)
 	if err != nil {
 		FailError(w, err)
 		return
 	}
-	OK(w, models)
+	OK(w, discovery)
 }
 
 func AdminTestChannelModel(w http.ResponseWriter, r *http.Request) {

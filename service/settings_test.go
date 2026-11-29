@@ -81,3 +81,29 @@ func TestBuildModelChannelURLZhipuV4(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicChannelInfosProjectTeamorouterVideoSpecs(t *testing.T) {
+	channel := model.ModelChannel{
+		ID:       "teamo",
+		Protocol: "openai",
+		Name:     "teamo",
+		BaseURL:  "https://api.teamorouter.com",
+		Enabled:  true,
+		Models:   []string{"enabled-video", "disabled-video"},
+		VideoModelSpecs: model.TeamorouterVideoModelSpecs{
+			"enabled-video":  {Durations: []string{"4s"}, Resolutions: []string{"720p"}},
+			"disabled-video": {Durations: []string{"5s"}, Resolutions: []string{"1080p"}},
+		},
+	}
+	got := publicChannelInfos([]model.ModelChannel{channel}, []string{"enabled-video"}, nil)
+	if len(got) != 1 {
+		t.Fatalf("channels = %d, want 1", len(got))
+	}
+	if len(got[0].VideoModelSpecs) != 1 {
+		t.Fatalf("video specs = %#v, want only enabled-video", got[0].VideoModelSpecs)
+	}
+	spec, ok := got[0].VideoModelSpecs["enabled-video"]
+	if !ok || !reflect.DeepEqual(spec.Durations, []string{"4s"}) || !reflect.DeepEqual(spec.Resolutions, []string{"720p"}) {
+		t.Fatalf("enabled spec = %#v, %v", spec, ok)
+	}
+}

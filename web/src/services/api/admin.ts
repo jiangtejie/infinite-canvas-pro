@@ -1,4 +1,5 @@
 import type { ModelChannelProtocol } from "@/lib/model-channel";
+import type { TeamorouterVideoModelSpecs } from "@/lib/teamorouter-video";
 import type { ModelCapabilities } from "@/stores/use-config-store";
 import type { WorkflowEntry, WorkflowSummary } from "@/lib/workflow-channel";
 import { apiDelete, apiGet, apiPost, compactApiParams } from "@/services/api/request";
@@ -188,6 +189,7 @@ export type AdminModelChannel = {
     apiKey: string;
     models: string[];
     modelCapabilities?: ModelCapabilities;
+    videoModelSpecs?: TeamorouterVideoModelSpecs;
     parameterTranslation?: string;
     weight: number;
     timeout: number;
@@ -234,6 +236,7 @@ export type AdminPublicModelChannelInfo = {
     baseUrl: string;
     models: string[];
     modelCapabilities?: ModelCapabilities;
+    videoModelSpecs?: TeamorouterVideoModelSpecs;
     weight: number;
     timeout: number;
     enabled: boolean;
@@ -382,8 +385,13 @@ export type AdminChannelActionRequest = {
     model?: string;
 };
 
+export type AdminChannelModelDiscovery = {
+    models: string[];
+    videoModelSpecs?: TeamorouterVideoModelSpecs;
+};
+
 export async function fetchChannelModels(token: string, payload: AdminChannelActionRequest) {
-    return apiPost<string[]>("/api/admin/settings/channel-models", payload, token);
+    return apiPost<AdminChannelModelDiscovery>("/api/admin/settings/channel-models", payload, token);
 }
 
 export async function testChannelModel(token: string, payload: AdminChannelActionRequest) {

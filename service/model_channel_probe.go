@@ -287,56 +287,146 @@ func fetchGeminiAdminChannelModels(channel model.ModelChannel) ([]string, error)
 	return result, nil
 }
 
+type teamorouterModelConstraints struct {
+	Durations            []string `json:"durations"`
+	Resolutions          []string `json:"resolutions"`
+	AspectRatios         []string `json:"aspect_ratios"`
+	PromptCharacterLimit int      `json:"prompt_character_limit"`
+	ModelType            string   `json:"model_type"`
+	ImageInput           bool     `json:"image_input"`
+	VideoInput           bool     `json:"video_input"`
+	AudioInput           bool     `json:"audio_input"`
+	Audio                bool     `json:"audio"`
+	AudioConfigurable    bool     `json:"audio_configurable"`
+	EndImageInput        bool     `json:"end_image_input"`
+	ReferenceImages      bool     `json:"reference_images"`
+}
+
+type teamorouterModelEntry struct {
+	ID        string `json:"id"`
+	ModelSpec struct {
+		Name        string                      `json:"name"`
+		Offline     bool                        `json:"offline"`
+		Constraints teamorouterModelConstraints `json:"constraints"`
+	} `json:"model_spec"`
+}
+
+type teamorouterModelPayload struct {
+	Data []teamorouterModelEntry `json:"data"`
+}
+
+func (entry teamorouterModelEntry) videoSpec() model.TeamorouterVideoModelSpec {
+	c := entry.ModelSpec.Constraints
+	return model.TeamorouterVideoModelSpec{
+		Name:                 strings.TrimSpace(entry.ModelSpec.Name),
+		Durations:            c.Durations,
+		Resolutions:          c.Resolutions,
+		AspectRatios:         c.AspectRatios,
+		PromptCharacterLimit: c.PromptCharacterLimit,
+		ModelType:            c.ModelType,
+		ImageInput:           c.ImageInput,
+		VideoInput:           c.VideoInput,
+		AudioInput:           c.AudioInput,
+		Audio:                c.Audio,
+		AudioConfigurable:    c.AudioConfigurable,
+		EndImageInput:        c.EndImageInput,
+		ReferenceImages:      c.ReferenceImages,
+	}
+}
+
 func fetchTeamorouterAdminChannelModels(channel model.ModelChannel) ([]string, error) {
+	models, _, err := fetchTeamorouterAdminDiscovery(channel)
+	return models, err
+}
+
+func fetchTeamorouterAdminDiscovery(channel model.ModelChannel) ([]string, model.TeamorouterVideoModelSpecs, error) {
 	models := []string{}
 	videoModels := map[string]bool{}
+	specs := model.TeamorouterVideoModelSpecs{}
 	for _, query := range []string{"", "?type=video"} {
 		request, err := http.NewRequest(http.MethodGet, BuildModelChannelURL(channel, "/models"+query), nil)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		SetModelChannelAuthHeader(request, channel)
 		response, err := adminModelHTTPClient.Do(request)
 		if err != nil {
-			return nil, safeMessageError{message: "读取模型失败：上游接口无响应或网络不可达"}
+			return nil, nil, safeMessageError{message: "读取模型失败：上游接口无响应或网络不可达"}
 		}
 		body := readAdminModelTestBody(response.Body)
 		response.Body.Close()
 		if response.StatusCode >= http.StatusBadRequest {
-			return nil, readAdminChannelError(body, response.StatusCode, "读取模型失败")
+			return nil, nil, readAdminChannelError(body, response.StatusCode, "读取模型失败")
 		}
-		var payload struct {
-			Data []struct {
-				ID        string `json:"id"`
-				ModelSpec struct {
-					Offline bool `json:"offline"`
-				} `json:"model_spec"`
-			} `json:"data"`
-		}
+		var payload teamorouterModelPayload
 		if json.Unmarshal(body, &payload) != nil {
-			return nil, safeMessageError{message: "读取模型失败：上游响应无法解析"}
+			return nil, nil, safeMessageError{message: "读取模型失败：上游响应无法解析"}
 		}
 		for _, item := range payload.Data {
 			name := strings.TrimSpace(item.ID)
-			if name == "" || strings.Contains(strings.ToLower(name), "embed") || query != "" && item.ModelSpec.Offline {
+			if name == "" || strings.Contains(strings.ToLower(name), "embed") {
 				continue
 			}
-			if query != "" {
-				videoModels[name] = true
-			} else if !isVideoModelName(name) {
-				models = append(models, name)
+			if query == "" {
+				if !isVideoModelName(name) {
+					models = append(models, name)
+				}
+				continue
 			}
+			if item.ModelSpec.Offline {
+				continue
+			}
+			videoModels[name] = true
+			specs[name] = item.videoSpec()
 		}
 	}
+	fillTeamorouterVideoSpecsFromCatalogue(channel, specs)
 	for name := range videoModels {
 		models = append(models, name)
 	}
 	models = uniqueModelNames(models)
 	sort.Strings(models)
 	if len(models) == 0 {
-		return nil, safeMessageError{message: "TeamoRouter 模型列表为空"}
+		return nil, nil, safeMessageError{message: "TeamoRouter 模型列表为空"}
 	}
-	return models, nil
+	return models, specs, nil
+}
+
+// /models?type=video 未声明 constraints 时，用公开视频目录补齐已授权模型的规格。
+func fillTeamorouterVideoSpecsFromCatalogue(channel model.ModelChannel, specs model.TeamorouterVideoModelSpecs) {
+	needsCatalogue := false
+	for _, spec := range specs {
+		if len(spec.Durations) == 0 || len(spec.Resolutions) == 0 {
+			needsCatalogue = true
+			break
+		}
+	}
+	if !needsCatalogue {
+		return
+	}
+	request, err := http.NewRequest(http.MethodGet, BuildModelChannelURL(channel, "/videos/catalog"), nil)
+	if err != nil {
+		return
+	}
+	response, err := adminModelHTTPClient.Do(request)
+	if err != nil {
+		return
+	}
+	defer response.Body.Close()
+	if response.StatusCode >= http.StatusBadRequest {
+		return
+	}
+	var payload teamorouterModelPayload
+	if json.Unmarshal(readAdminModelTestBody(response.Body), &payload) != nil {
+		return
+	}
+	for _, item := range payload.Data {
+		name := strings.TrimSpace(item.ID)
+		if _, ok := specs[name]; !ok || item.ModelSpec.Offline {
+			continue
+		}
+		specs[name] = item.videoSpec()
+	}
 }
 
 func testGeminiChannelModel(channel model.ModelChannel, modelName string) (string, error) {
