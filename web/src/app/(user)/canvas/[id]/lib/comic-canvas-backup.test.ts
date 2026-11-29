@@ -35,7 +35,6 @@ function comicDocument() {
             summary: "门口",
             reviewStatus: "pending",
             reviewNotes: "待确认",
-            pendingPanelTask: { panelIds: ["panel-1"], startedAt: 123 },
             panels: [{ id: "panel-1", description: "门口特写", dialogue: "谁？", caption: "", sfx: "", characterBindings: [] }],
             pageImage: { url: "data:image/png;base64,AA==", storageKey: "image:page-1", width: 1080, height: 1920 },
         }] }],

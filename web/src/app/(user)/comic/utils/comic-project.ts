@@ -311,13 +311,7 @@ export function updateComicPage(project: ComicProject, chapterId: string, pageId
     return {
         ...project,
         chapters: project.chapters.map((chapter) => chapter.id === chapterId
-            ? { ...chapter, pages: chapter.pages.map((page) => {
-                if (page.id !== pageId) return page;
-                const next = { ...page, ...patch };
-                const panelIds = new Set(next.panels.map((panel) => panel.id));
-                const pendingPanelIds = next.pendingPanelTask?.panelIds.filter((id) => panelIds.has(id));
-                return { ...next, pendingPanelTask: pendingPanelIds?.length ? { ...next.pendingPanelTask!, panelIds: pendingPanelIds } : undefined };
-            }) }
+            ? { ...chapter, pages: chapter.pages.map((page) => page.id === pageId ? { ...page, ...patch } : page) }
             : chapter),
     };
 }
@@ -334,26 +328,6 @@ export function updateComicPanel(project: ComicProject, chapterId: string, pageI
 export function updateComicPipeline(project: ComicProject, patch: Partial<ComicPipelineState>): ComicProject {
     const base: ComicPipelineState = project.pipeline || { phase: "idle", updatedAt: new Date().toISOString() };
     return { ...project, pipeline: { ...base, ...patch, updatedAt: new Date().toISOString() } };
-}
-
-export function recordComicPanelGenerationResult(
-    project: ComicProject,
-    chapterId: string,
-    pageId: string,
-    panelId: string,
-    result: Partial<Pick<ComicPanel, "image" | "imageError">>,
-    remainingPanelIds: string[],
-    startedAt: number,
-): ComicProject {
-    const currentPage = project.chapters.find((chapter) => chapter.id === chapterId)?.pages.find((page) => page.id === pageId);
-    const panelIds = new Set(currentPage?.panels.map((panel) => panel.id) || []);
-    const remaining = remainingPanelIds.filter((id) => panelIds.has(id));
-    const next = updateComicPanel(project, chapterId, pageId, panelId, result);
-    const invalidation = result.image && currentPage ? { pageImage: undefined, compositionContext: undefined, reviewStatus: resetComicReviewStatus(currentPage.reviewStatus) } : {};
-    return updateComicPage(next, chapterId, pageId, {
-        pendingPanelTask: remaining.length ? { panelIds: remaining, startedAt } : undefined,
-        ...invalidation,
-    });
 }
 
 function invalidateComicPage(page: ComicPage): ComicPage {

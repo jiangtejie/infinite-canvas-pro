@@ -20,7 +20,6 @@ const pageNode = (): CanvasNodeData => ({
             panels: [{ id: "panel-1", description: "原画面", dialogue: "原对白", caption: "", sfx: "", characterBindings: [] }],
             reviewStatus: "approved",
             reviewNotes: "保留审稿备注",
-            pendingPanelTask: { panelIds: ["panel-1"], startedAt: 123 },
         },
     },
 });
@@ -35,13 +34,12 @@ const imageNode = (): CanvasNodeData => ({
     metadata: { content: "data:image/png;base64,test", storageKey: "image:1", naturalWidth: 900, naturalHeight: 1200 },
 });
 
-test("comic replacement keeps page identity, panels and recovery state", () => {
+test("comic replacement keeps page identity and panels", () => {
     const payload = comicPageReplacementPayload([pageNode()], "missing-page", imageNode());
     assert.equal(payload.title, "原页面");
     assert.equal(payload.summary, "保留摘要");
     assert.equal(payload.panels[0]?.dialogue, "原对白");
     assert.equal(payload.reviewStatus, "draft");
-    assert.deepEqual(payload.pendingPanelTask, { panelIds: ["panel-1"], startedAt: 123 });
     assert.deepEqual(payload.pageImage, { url: "data:image/png;base64,test", storageKey: "image:1", width: 900, height: 1200 });
 });
 

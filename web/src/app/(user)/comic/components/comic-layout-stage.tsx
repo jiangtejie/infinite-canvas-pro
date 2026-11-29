@@ -6,13 +6,13 @@ import { Eye, FileText, Grid2x2, Layers, LayoutPanelTop, LoaderCircle, Plus, Row
 
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useModelConfig } from "@/hooks/use-model-config";
-import { requestImages } from "@/services/api/image/request";
 import type { SeedableImageConfig } from "@/services/api/image";
 import { errorMessage } from "@/lib/utils";
 import type { ComicImageRef, ComicPanel, ComicPanelLayout, ComicPage, ComicProject, ComicProjectUpdater } from "../types";
-import { comicPageCompositionWarnings, createComicGeneratedPanelImage, createComicGenerationContext, createComicPanelGenerationSnapshot, currentComicPanelInputSignature, isComicPanelGenerationSnapshotCurrent, loadComicPanelReferences, resolveComicPanelImageState, type ComicPanelAnchor } from "../utils/comic-image-generation";
+import { comicPageCompositionWarnings, currentComicPanelInputSignature, resolveComicPanelImageState, type ComicPanelAnchor } from "../utils/comic-image-generation";
 import { comicPageCompositionInputSignature, composeComicPage } from "../utils/comic-page-composition";
-import { comicPanelRect, comicPagesInBookOrder, createComicPanel, equalGridLayouts, equalVerticalLayouts, recordComicPanelGenerationResult, resetComicReviewStatus, updateComicPage } from "../utils/comic-project";
+import { comicPanelRect, comicPagesInBookOrder, createComicPanel, equalGridLayouts, equalVerticalLayouts, resetComicReviewStatus, updateComicPage } from "../utils/comic-project";
+import { createCanvasComicImageTaskPort, runComicPanelGeneration } from "../pipeline/comic-panel-task";
 import { ComicImage } from "./comic-image";
 
 type DragState = {
@@ -28,7 +28,7 @@ type DragState = {
 };
 
 export function ComicLayoutStage({ project, onChange }: { project: ComicProject; onChange: (update: ComicProjectUpdater) => ComicProject }) {
-    const { message, modal } = App.useApp();
+    const { message } = App.useApp();
     const confirm = useConfirm();
     const resolveModelConfig = useModelConfig();
     const [generating, setGenerating] = useState(false);
@@ -45,6 +45,9 @@ export function ComicLayoutStage({ project, onChange }: { project: ComicProject;
     const page = selected?.page;
     const chapter = selected?.chapter;
     const selectedPanel = page?.panels.find((item) => item.id === selectedPanelId);
+    const pendingPanelIds = !generating && page
+        ? page.panels.filter((panel) => panel.task?.status === "queued" || panel.task?.status === "running").map((panel) => panel.id)
+        : [];
 
     const commitPanels = (panels: ComicPanel[], patch: Partial<ComicPage> = {}) => {
         if (!chapter || !page) return;
@@ -87,74 +90,52 @@ export function ComicLayoutStage({ project, onChange }: { project: ComicProject;
         });
         if (!accepted) return;
         setGenerating(true);
-        const startedAt = Date.now();
-        let targetIds = targets.map((panel) => panel.id);
-        let remaining = new Set(targetIds);
-        let nextProject = onChange((current) => {
-            const currentPage = current.chapters.find((item) => item.id === chapter.id)?.pages.find((item) => item.id === page.id);
-            const panelIds = new Set(currentPage?.panels.map((panel) => panel.id) || []);
-            targetIds = targetIds.filter((id) => panelIds.has(id));
-            remaining = new Set(targetIds);
-            return currentPage ? updateComicPage(current, chapter.id, page.id, { pendingPanelTask: { panelIds: [...remaining], startedAt } }) : current;
-        });
-        if (!targetIds.length) {
-            setGenerating(false);
-            message.warning("页面或页格已删除，未继续生成");
-            return;
-        }
-        let anchor: ComicPanelAnchor | null = null;
-        let stale = false;
-        const warnings = new Set<string>();
-        const imageConfig = { ...config, count: "1" } as SeedableImageConfig;
+        const targetIds = targets.map((panel) => panel.id);
+        let nextProject = project;
+        const update = (mutator: ComicProjectUpdater) => {
+            nextProject = onChange(mutator);
+            return nextProject;
+        };
+        const port = createCanvasComicImageTaskPort({ ...config, count: "1" } as SeedableImageConfig, project.id, page.id);
+        const signal = new AbortController().signal;
+        let anchor: ComicPanelAnchor | undefined;
+        let failures = 0;
         for (const [index, panelId] of targetIds.entries()) {
             setProgress({ done: index, total: targetIds.length });
             const currentPage = nextProject.chapters.find((item) => item.id === chapter.id)?.pages.find((item) => item.id === page.id);
             const currentPanel = currentPage?.panels.find((item) => item.id === panelId);
-            if (!currentPage || !currentPanel) {
-                stale = true;
-                break;
+            if (!currentPage || !currentPanel) break;
+            if (!anchor) {
+                const anchored = currentPage.panels.find((panel) => panel.image?.generationContext);
+                if (anchored?.image?.generationContext) anchor = { panelId: anchored.id, inputSignature: anchored.image.generationContext.inputSignature, image: anchored.image };
             }
-            const snapshot = createComicPanelGenerationSnapshot(nextProject, currentPage, currentPanel, { anchor: anchor || undefined, model: imageConfig.model, size: imageConfig.size });
-            const compiled = snapshot.context;
-            compiled.warnings.forEach((warning) => warnings.add(warning));
             try {
-                const loaded = await loadComicPanelReferences(compiled.referenceDescriptors);
-                loaded.missingReferenceIds.forEach((id) => warnings.add(`参考图读取失败：${id}`));
-                const images = await requestImages(imageConfig, compiled.prompt, loaded.references);
-                const generated = images[0];
-                if (!generated) throw new Error("AI 没有返回图片");
-                const image: ComicImageRef = { url: generated.dataUrl, storageKey: generated.storageKey, width: generated.width, height: generated.height };
-                const context = createComicGenerationContext(compiled, loaded, { model: imageConfig.model, size: imageConfig.size });
-                nextProject = onChange((current) => {
-                    const latestPage = current.chapters.find((item) => item.id === chapter.id)?.pages.find((item) => item.id === page.id);
-                    const latestPanel = latestPage?.panels.find((item) => item.id === panelId);
-                    if (!latestPage || !latestPanel || !isComicPanelGenerationSnapshotCurrent(current, latestPage, latestPanel, snapshot, { model: imageConfig.model, size: imageConfig.size })) {
-                        stale = true;
-                        return current;
-                    }
-                    remaining.delete(panelId);
-                    return recordComicPanelGenerationResult(current, chapter.id, page.id, panelId, { image: createComicGeneratedPanelImage(image, context), imageError: undefined }, [...remaining], startedAt);
+                const result = await runComicPanelGeneration({
+                    projectId: project.id,
+                    project: nextProject,
+                    chapterId: chapter.id,
+                    pageId: page.id,
+                    panelId,
+                    config: { model: config.model, size: config.size },
+                    port,
+                    signal,
+                    update,
+                    anchor,
                 });
-                if (stale) break;
-                if (!anchor) anchor = { panelId, inputSignature: compiled.inputSignature, image };
+                if (result.status === "stopped") break;
+                if (result.status === "completed") {
+                    anchor = { panelId, inputSignature: result.image.generationContext?.inputSignature || "", image: result.image };
+                } else {
+                    failures += 1;
+                }
             } catch (error) {
-                nextProject = onChange((current) => {
-                    const latestPage = current.chapters.find((item) => item.id === chapter.id)?.pages.find((item) => item.id === page.id);
-                    const latestPanel = latestPage?.panels.find((item) => item.id === panelId);
-                    if (!latestPage || !latestPanel || !isComicPanelGenerationSnapshotCurrent(current, latestPage, latestPanel, snapshot, { model: imageConfig.model, size: imageConfig.size })) {
-                        stale = true;
-                        return current;
-                    }
-                    return recordComicPanelGenerationResult(current, chapter.id, page.id, panelId, { imageError: errorMessage(error, "页格生成失败") }, [...remaining], startedAt);
-                });
-                if (stale) break;
+                failures += 1;
+                message.error(errorMessage(error, "页格生成失败"));
             }
         }
         setGenerating(false);
         setProgress(null);
-        if (warnings.size) modal.info({ title: "本次生成的参考图提示", content: <ul className="m-0 list-disc pl-5 text-xs leading-6">{Array.from(warnings).map((warning) => <li key={warning}>{warning}</li>)}</ul> });
-        if (stale) message.warning("生成期间页格或所用设定已修改，已停止后续生成，请重新生成");
-        else if (remaining.size) message.warning(`还有 ${remaining.size} 个页格未生成，可刷新或稍后继续`);
+        if (failures) message.warning(`${failures} 个页格生成失败，可重试`);
         else message.success("页格图生成完成，可逐格检查");
     };
 
@@ -284,11 +265,10 @@ export function ComicLayoutStage({ project, onChange }: { project: ComicProject;
                             </div>
                         </div>
                         <p className="text-[11px] text-muted-foreground/60">拖动页格移动，右下角缩放；任何布局修改都会把页面退回草稿。</p>
-                        {page.pendingPanelTask?.panelIds.length ? (
+                        {pendingPanelIds.length ? (
                             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-700">
-                                <span>上次生成中断，剩余 {page.pendingPanelTask.panelIds.length} 格</span>
-                                <Button size="small" type="primary" loading={generating} disabled={generating} onClick={() => void generatePanelImages(page.pendingPanelTask?.panelIds)}>继续生成</Button>
-                                <Button size="small" type="text" disabled={generating} onClick={() => onChange(updateComicPage(project, chapter.id, page.id, { pendingPanelTask: undefined }))}>忽略</Button>
+                                <span>上次生成中断，剩余 {pendingPanelIds.length} 格</span>
+                                <Button size="small" type="primary" loading={generating} disabled={generating} onClick={() => void generatePanelImages(pendingPanelIds)}>继续生成</Button>
                             </div>
                         ) : null}
                         <div className="flex justify-center py-2">

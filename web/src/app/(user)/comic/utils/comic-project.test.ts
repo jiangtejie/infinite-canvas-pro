@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { comicPageIssues, comicPagesInBookOrder, comicPanelRect, comicReviewProgress, comicStats, createComicCharacter, createComicCharacterVariant, createComicPanel, createComicPage, createComicProject, equalGridLayouts, equalVerticalLayouts, invalidateComicPageCompositions, invalidateComicPagesForCharacter, moveComicPanel, normalizeComicCharacter, recordComicPanelGenerationResult, removeComicCharacterFromProject, invalidateComicPagesForVariantChanges, removeComicPage, resetComicReviewStatus, updateComicChapter, updateComicPage, updateComicPanel } from "./comic-project";
+import { comicPageIssues, comicPagesInBookOrder, comicPanelRect, comicReviewProgress, comicStats, createComicCharacter, createComicCharacterVariant, createComicPanel, createComicPage, createComicProject, equalGridLayouts, equalVerticalLayouts, invalidateComicPageCompositions, invalidateComicPagesForCharacter, moveComicPanel, normalizeComicCharacter, removeComicCharacterFromProject, invalidateComicPagesForVariantChanges, removeComicPage, resetComicReviewStatus, updateComicChapter, updateComicPage, updateComicPanel } from "./comic-project";
 
 test("legacy library characters normalize without inventing bindings", () => {
     const normalized = normalizeComicCharacter({ name: "阿明", wardrobe: "夹克", image: { url: "blob:b" } }, "legacy:cast:0");
@@ -26,54 +26,6 @@ test("a new comic project starts with one chapter, one page and one panel", () =
     assert.deepEqual(comicStats(project), { chapters: 1, pages: 1, panels: 1 });
     assert.equal(project.chapters[0]?.pages[0]?.panels.length, 1);
     assert.deepEqual(project.pageOrder, project.chapters[0]?.pages.map((page) => page.id));
-});
-
-test("failed panel generations remain recoverable until every target succeeds", () => {
-    let project = createComicProject({ title: "续跑" });
-    const chapter = project.chapters[0]!;
-    const page = chapter.pages[0]!;
-    const second = createComicPanel();
-    project = updateComicPage(project, chapter.id, page.id, { panels: [...page.panels, second] });
-    project = recordComicPanelGenerationResult(project, chapter.id, page.id, page.panels[0]!.id, { image: { url: "generated:a" } }, [second.id], 123);
-    let updated = project.chapters[0]!.pages[0]!;
-    assert.equal(updated.panels[0]!.image?.url, "generated:a");
-    assert.deepEqual(updated.pendingPanelTask, { panelIds: [second.id], startedAt: 123 });
-    project = recordComicPanelGenerationResult(project, chapter.id, page.id, second.id, { imageError: "生成失败" }, [second.id], 123);
-    updated = project.chapters[0]!.pages[0]!;
-    assert.equal(updated.panels[1]!.imageError, "生成失败");
-    assert.deepEqual(updated.pendingPanelTask, { panelIds: [second.id], startedAt: 123 });
-    project = recordComicPanelGenerationResult(project, chapter.id, page.id, second.id, { image: { url: "generated:b" }, imageError: undefined }, [], 123);
-    assert.equal(project.chapters[0]!.pages[0]!.pendingPanelTask, undefined);
-});
-
-test("successful panel generation invalidates the composed page and drops deleted pending ids", () => {
-    let project = createComicProject({ title: "生成收尾" });
-    const chapter = project.chapters[0]!;
-    const page = chapter.pages[0]!;
-    const removed = createComicPanel();
-    project = updateComicPage(project, chapter.id, page.id, {
-        panels: [...page.panels, removed],
-        pageImage: { url: "blob:old-page" },
-        compositionContext: { stalePanelIds: [], unrecordedPanelIds: [], incompletePanelIds: [], confirmedAt: "2026-01-01T00:00:00.000Z" },
-        reviewStatus: "approved",
-    });
-    project = updateComicPage(project, chapter.id, page.id, { panels: [page.panels[0]!] });
-    project = recordComicPanelGenerationResult(project, chapter.id, page.id, page.panels[0]!.id, { image: { url: "blob:new-panel" } }, [removed.id], 123);
-    const updated = project.chapters[0]!.pages[0]!;
-    assert.equal(updated.panels[0]!.image?.url, "blob:new-panel");
-    assert.equal(updated.pageImage, undefined);
-    assert.equal(updated.compositionContext, undefined);
-    assert.equal(updated.reviewStatus, "draft");
-    assert.equal(updated.pendingPanelTask, undefined);
-});
-
-test("page edits trim pending generation ids to existing panels", () => {
-    let project = createComicProject({ title: "续跑裁剪" });
-    const chapter = project.chapters[0]!;
-    const page = chapter.pages[0]!;
-    project = updateComicPage(project, chapter.id, page.id, { pendingPanelTask: { panelIds: [page.panels[0]!.id, "removed"], startedAt: 123 } });
-    project = updateComicPage(project, chapter.id, page.id, { panels: page.panels });
-    assert.deepEqual(project.chapters[0]!.pages[0]!.pendingPanelTask?.panelIds, [page.panels[0]!.id]);
 });
 
 test("chapter page replacement keeps the global page order in sync", () => {

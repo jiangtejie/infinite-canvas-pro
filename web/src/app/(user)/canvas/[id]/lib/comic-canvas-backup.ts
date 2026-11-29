@@ -230,11 +230,6 @@ function validatePagePayload(value: unknown) {
         if (!Array.isArray(page.letters)) invalid("页面贴字必须是数组");
         page.letters.forEach(validateLetter);
     }
-    if (page.pendingPanelTask !== undefined) {
-        const task = record(page.pendingPanelTask, "待恢复任务");
-        strings(task.panelIds, "待恢复页格", true);
-        finite(task.startedAt, "任务开始时间");
-    }
 }
 
 function validatePipeline(value: unknown) {

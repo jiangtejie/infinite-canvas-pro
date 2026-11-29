@@ -113,17 +113,6 @@ test("reorders, adds and removes pages from the book in one commit", () => {
     assert.ok(committed.nodes.some((node) => node.id === "p3" && node.type === CanvasNodeType.ComicPage));
 });
 
-test("keeps pending panel recovery state on the page node", () => {
-    const pending = { ...page("p1", "ch1"), pendingPanelTask: { panelIds: ["p1-panel"], startedAt: 123 } };
-    const canvas = applyComicProject(buildComicCanvasProject("雨夜", context), comicProject({
-        chapters: [{ id: "ch1", title: "第一幕", summary: "", pages: [pending] }],
-    }));
-    const view = selectComicProject(canvas)!;
-    assert.deepEqual(view.chapters[0].pages[0].pendingPanelTask, { panelIds: ["p1-panel"], startedAt: 123 });
-    const next = applyComicProject(canvas, view);
-    assert.deepEqual(selectComicProject(next)?.chapters[0].pages[0].pendingPanelTask, { panelIds: ["p1-panel"], startedAt: 123 });
-});
-
 test("keeps pages whose chapter is no longer listed under an unassigned chapter", () => {
     const canvas = applyComicProject(buildComicCanvasProject("雨夜", context), comicProject({
         chapters: [{ id: "ch1", title: "第一幕", summary: "", pages: [page("p1", "ch1")] }],
@@ -260,10 +249,10 @@ test("functional commits preserve unrelated edits made after an async task start
     const staleView = selectComicProject(initial)!;
     const committed = applyComicProjectUpdate(edited, (current) => {
         assert.equal(current.synopsis, "等待生成时编辑的梗概");
-        return updateComicPage(current, "ch1", "p1", { pendingPanelTask: { panelIds: ["p1-panel"], startedAt: 123 } });
+        return updateComicPage(current, "ch1", "p1", { reviewNotes: "任务后编辑" });
     });
     assert.equal(selectComicProject(committed)?.synopsis, "等待生成时编辑的梗概");
-    assert.deepEqual(selectComicProject(committed)?.chapters[0].pages[0].pendingPanelTask?.panelIds, ["p1-panel"]);
+    assert.equal(selectComicProject(committed)?.chapters[0].pages[0].reviewNotes, "任务后编辑");
     assert.notEqual(committed, staleView);
 });
 
