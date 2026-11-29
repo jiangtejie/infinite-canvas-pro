@@ -1,4 +1,4 @@
-import { comicPagesInBookOrder, updateComicPipeline } from "../utils/comic-project";
+import { comicPagesInBookOrder, resetComicReviewStatus, updateComicPipeline } from "../utils/comic-project";
 import type { ComicImageRef, ComicPage, ComicPipelineStage, ComicProject } from "../types";
 import { comicLayoutTemplateForPage } from "./comic-layout-templates";
 import { buildComicPageLetters } from "./comic-lettering-layout";
@@ -108,19 +108,22 @@ export async function runComicProduction(input: ProductionInput): Promise<ComicP
     const producePage = async (pageId: string) => {
         let page = project.chapters.flatMap((chapter) => chapter.pages).find((item) => item.id === pageId);
         if (!page || page.pageImage) return;
+        if (!page.panels.length) { failures.push({ pageId, panelId: "", error: "本页没有页格" }); return; }
         const chapter = project.chapters.find((item) => item.pages.some((current) => current.id === pageId));
         if (!chapter) return;
-        let anchor: Parameters<typeof runComicPanelGeneration>[0]["anchor"];
+        const anchorPanel = page.panels.find((panel) => panel.image);
+        let anchor: Parameters<typeof runComicPanelGeneration>[0]["anchor"] = anchorPanel?.image ? { panelId: anchorPanel.id, inputSignature: anchorPanel.image.generationContext?.inputSignature || "", image: anchorPanel.image } : undefined;
         for (const panel of [...page.panels]) {
             if (input.signal.aborted) return;
             const latestPanel = project.chapters.flatMap((item) => item.pages).flatMap((item) => item.panels).find((item) => item.id === panel.id);
             if (!latestPanel || latestPanel.image) continue;
-            if (!reserveImage(update)) { budgetHit = true; return; }
             const result = await runComicPanelGeneration({
                 projectId: project.id, project, chapterId: chapter.id, pageId, panelId: panel.id,
                 config: input.imageConfig, port: input.port, signal: input.signal, update, anchor, pollIntervalMs: input.pollIntervalMs,
-            });
+                reserveImage: () => reserveImage(update),
+            }).catch((error) => ({ status: "failed" as const, error: error instanceof Error ? error.message : "图片任务失败" }));
             if (result.status === "stopped") return;
+            if (result.status === "budget") { budgetHit = true; return; }
             if (result.status === "failed") { failures.push({ pageId, panelId: panel.id, error: result.error }); return; }
             if (!anchor && result.image) anchor = { panelId: panel.id, inputSignature: result.image.generationContext?.inputSignature || "", image: result.image };
         }
@@ -134,7 +137,8 @@ export async function runComicProduction(input: ProductionInput): Promise<ComicP
         setStage(update, "compose");
         try {
             const composed = await compose(project, page);
-            update((current) => replacePage(current, pageId, (currentPage) => ({ ...currentPage, pageImage: composed.image, compositionContext: undefined, reviewStatus: "draft" })));
+            if (composed.missing > 0) { failures.push({ pageId, panelId: "", error: `拼页缺少 ${composed.missing} 张页格图` }); return; }
+            update((current) => replacePage(current, pageId, (currentPage) => ({ ...currentPage, pageImage: composed.image, compositionContext: undefined, reviewStatus: resetComicReviewStatus(currentPage.reviewStatus) })));
         } catch (error) {
             failures.push({ pageId, panelId: "", error: error instanceof Error ? error.message : "拼页失败" });
         }
@@ -151,5 +155,6 @@ export async function runComicProduction(input: ProductionInput): Promise<ComicP
     if (input.signal.aborted) return { status: "stopped" };
     if (budgetHit) return { status: "budget" };
     if (failures.length) return { status: "failed", failures };
+    update((current) => current.pipeline?.stage ? updateComicPipeline(current, { stage: undefined }) : current);
     return { status: "done" };
 }

@@ -32,8 +32,10 @@ test("completed task writes image, clears task and invalidates page image", asyn
         poll: async () => completed("blob:new"),
         stop: async () => {},
     };
-    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: new AbortController().signal, update: (mutator) => project = mutator(project) });
+    let reserved = 0;
+    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: new AbortController().signal, reserveImage: () => { reserved += 1; return true; }, update: (mutator) => project = mutator(project) });
     assert.equal(result.status, "completed");
+    assert.equal(reserved, 1);
     const updated = project.chapters[0]!.pages[0]!;
     assert.equal(updated.pageImage, undefined);
     assert.ok(updated.panels[0]!.image?.url);
@@ -45,6 +47,7 @@ test("failed attempt retries with a new clientTaskId", async () => {
     const chapter = project.chapters[0]!;
     const page = chapter.pages[0]!;
     const ids: string[] = [];
+    let reserved = 0;
     const port: ComicImageTaskPort = {
         create: async (input) => {
             ids.push(input.clientTaskId);
@@ -53,9 +56,10 @@ test("failed attempt retries with a new clientTaskId", async () => {
         poll: async () => completed("blob:ok"),
         stop: async () => {},
     };
-    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, update: (mutator) => project = mutator(project) });
+    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, reserveImage: () => { reserved += 1; return true; }, update: (mutator) => project = mutator(project) });
     assert.equal(result.status, "completed");
     assert.equal(ids.length, 2);
+    assert.equal(reserved, 2);
     assert.notEqual(ids[0], ids[1]);
     assert.equal(project.chapters[0]!.pages[0]!.panels[0]!.task, undefined);
 });
@@ -67,17 +71,37 @@ test("stored running task is adopted instead of submitting a duplicate", async (
     const panel = page.panels[0]!;
     project = { ...project, chapters: project.chapters.map((item) => item.id === chapter.id ? { ...item, pages: item.pages.map((current) => current.id === page.id ? { ...current, panels: current.panels.map((entry) => entry.id === panel.id ? { ...entry, task: { clientTaskId: "comic:stored:1", taskId: "task-stored", status: "running", attempts: 1 } } : entry) } : current) } : item) };
     let created = 0;
+    let reserved = 0;
     const polled: string[] = [];
     const port: ComicImageTaskPort = {
         create: async () => { created += 1; return completed("blob:duplicate"); },
         poll: async (taskId) => { polled.push(taskId); return { ...completed("blob:adopted"), id: taskId }; },
         stop: async () => {},
     };
-    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: panel.id, config: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, update: (mutator) => project = mutator(project) });
+    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: panel.id, config: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, reserveImage: () => { reserved += 1; return true; }, update: (mutator) => project = mutator(project) });
     assert.equal(result.status, "completed");
     assert.equal(created, 0);
+    assert.equal(reserved, 0);
     assert.deepEqual(polled, ["task-stored"]);
     assert.equal(project.chapters[0]!.pages[0]!.panels[0]!.image?.url, "blob:adopted");
+});
+
+test("budget refusal stops before creating a task", async () => {
+    let project = projectWithPage();
+    const chapter = project.chapters[0]!;
+    const page = chapter.pages[0]!;
+    let created = 0;
+    let reserved = 0;
+    const port: ComicImageTaskPort = {
+        create: async () => { created += 1; return completed("blob:never"); },
+        poll: async () => completed("blob:never"),
+        stop: async () => {},
+    };
+    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, reserveImage: () => { reserved += 1; return false; }, update: (mutator) => project = mutator(project) });
+    assert.equal(result.status, "budget");
+    assert.equal(created, 0);
+    assert.equal(reserved, 1);
+    assert.equal(project.chapters[0]!.pages[0]!.panels[0]!.task, undefined);
 });
 
 test("abort while polling stops the known task and returns stopped", async () => {

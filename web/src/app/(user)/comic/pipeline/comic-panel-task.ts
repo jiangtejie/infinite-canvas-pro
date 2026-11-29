@@ -62,6 +62,7 @@ type GenerateInput = {
     anchor?: ComicPanelAnchor;
     pollIntervalMs?: number;
     maxAttempts?: number;
+    reserveImage?: () => boolean;
 };
 
 async function wait(ms: number) {
@@ -83,7 +84,7 @@ async function pollWithRecovery(port: ComicImageTaskPort, taskId: string, signal
     throw lastError;
 }
 
-export async function runComicPanelGeneration(input: GenerateInput): Promise<{ status: "completed"; image: ComicGeneratedPanelImage } | { status: "failed"; error: string } | { status: "stopped" }> {
+export async function runComicPanelGeneration(input: GenerateInput): Promise<{ status: "completed"; image: ComicGeneratedPanelImage } | { status: "failed"; error: string } | { status: "stopped" } | { status: "budget" }> {
     let project = input.project;
     const maxAttempts = input.maxAttempts ?? 3;
     const pollIntervalMs = input.pollIntervalMs ?? 1500;
@@ -108,6 +109,8 @@ export async function runComicPanelGeneration(input: GenerateInput): Promise<{ s
         const startedAt = stored?.startedAt || new Date().toISOString();
         const snapshot = createComicPanelGenerationSnapshot(project, page, panel, { anchor: input.anchor, model: input.config.model, size: input.config.size });
         const loaded = await loadComicPanelReferences(snapshot.context.referenceDescriptors);
+        // 每次真正提交新任务前才计数；adopt 已有任务不占新预算。
+        if (!resumeTaskId && input.reserveImage && !input.reserveImage()) return { status: "budget" };
         project = input.update((current) => updateComicPanel(current, input.chapterId, input.pageId, input.panelId, {
             task: { clientTaskId, taskId: resumeTaskId, status: "queued", attempts, startedAt },
         }));
