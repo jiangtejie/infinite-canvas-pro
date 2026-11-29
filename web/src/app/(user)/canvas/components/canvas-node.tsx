@@ -704,48 +704,47 @@ function LoadingContent({ node, theme, now }: Pick<NodeContentRendererProps, "no
     const stopLabel = node.metadata?.status === "stopping" ? node.metadata.errorDetails ? "停止失败，请重试停止" : "正在停止" : "";
 
     if (node.type === CanvasNodeType.Video) {
-        return (
-            <div className="flex h-full w-full flex-col justify-between overflow-hidden p-4" style={{ color: theme.node.text }}>
-                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-                    <GlassBadge ring>
-                        <Video className="size-7" strokeWidth={1.6} />
-                    </GlassBadge>
-                    <div className="text-sm font-semibold" style={{ color: theme.node.activeStroke }}>
-                        {stopLabel || (progress > 0 ? `正在创作 ${progress}%` : "处理中")}
-                    </div>
-                    <span className="rounded-full px-2 py-1 text-xs" style={{ background: theme.toolbar.panel, color: theme.node.text }}>
-                        {formatDuration(elapsedMs)}
-                    </span>
-                </div>
-                {progress > 0 ? (
-                    <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px]" style={{ color: theme.node.muted }}>
-                            <span>当前创作进度</span>
-                            <span>{progress}%</span>
-                        </div>
-                        <div className="h-1.5 overflow-hidden rounded-full" style={{ background: theme.node.stroke }}>
-                            <div className="h-full rounded-full transition-[width]" style={{ width: `${progress}%`, background: theme.node.activeStroke }} />
-                        </div>
-                    </div>
-                ) : null}
-            </div>
-        );
+        return <ProcessingContent icon={<Video className="size-7" strokeWidth={1.6} />} eyebrow="VIDEO / RENDERING" label={stopLabel || "正在生成视频"} progress={progress} elapsedMs={elapsedMs} theme={theme} />;
     }
 
+    return <ProcessingContent icon={<ImageIcon className="size-7" strokeWidth={1.6} />} eyebrow="IMAGE / RENDERING" label={stopLabel || "正在生成图片"} progress={progress} elapsedMs={elapsedMs} theme={theme} />;
+}
+
+function ProcessingContent({ icon, eyebrow, label, progress, elapsedMs, theme }: {
+    icon: ReactNode;
+    eyebrow: string;
+    label: string;
+    progress: number;
+    elapsedMs: number;
+    theme: Pick<(typeof canvasThemes)[keyof typeof canvasThemes], "node" | "canvas">;
+}) {
     return (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-3.5">
-            <GlassBadge ring>
-                <ImageIcon className="size-7" strokeWidth={1.6} />
-            </GlassBadge>
-            <span className="text-[10px] tracking-[0.2em]" style={{ color: `color-mix(in srgb, ${theme.node.text} 74%, transparent)` }}>{stopLabel || (progress > 0 ? `生成中 ${progress}%` : "处理中")}</span>
-            <span className="rounded-full border px-2 py-1 text-xs tracking-normal" style={{ borderColor: theme.node.stroke, color: theme.node.text }}>
-                {formatDuration(elapsedMs)}
-            </span>
-            {progress > 0 ? (
-                <div className="h-1.5 w-28 overflow-hidden rounded-full" style={{ background: theme.node.stroke }}>
-                    <div className="h-full rounded-full transition-[width]" style={{ width: `${progress}%`, background: theme.node.activeStroke }} />
-                </div>
-            ) : null}
+        <div
+            className="canvas-processing relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[inherit] px-5 py-4"
+            style={{ color: theme.node.text, "--processing-accent": theme.node.activeStroke, "--processing-soft": theme.canvas.selectionSoft, "--processing-panel": theme.node.panel } as React.CSSProperties}
+        >
+            <span aria-hidden className="canvas-processing-aurora" />
+            <div className="relative z-10 grid place-items-center" style={{ width: "min(38%, 112px)", aspectRatio: "1" }}>
+                <span aria-hidden className="canvas-processing-pulse" />
+                <span aria-hidden className="canvas-processing-pulse" style={{ animationDelay: "1.7s" }} />
+                <span aria-hidden className="canvas-processing-orbit" />
+                <span aria-hidden className="canvas-processing-orbit canvas-processing-orbit-reverse" />
+                <span className="canvas-processing-icon">{icon}</span>
+            </div>
+            <div className="relative z-10 mt-5 flex max-w-full flex-col items-center text-center" role="status" aria-live="polite">
+                <span className="font-mono text-[9px] tracking-[0.24em] text-muted-foreground/60 uppercase">{eyebrow}</span>
+                <span className="mt-1.5 text-sm font-semibold tracking-tight" style={{ color: theme.node.text }}>{label}</span>
+            </div>
+            <div className="relative z-10 mt-4 flex w-[min(240px,72%)] items-center gap-2.5">
+                <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: theme.node.muted }}>{formatDuration(elapsedMs)}</span>
+                <span className="relative h-0.5 flex-1 overflow-hidden rounded-full" style={{ background: `color-mix(in srgb, ${theme.node.stroke} 72%, transparent)` }}>
+                    <span
+                        className={`block h-full rounded-full ${progress > 0 ? "" : "canvas-processing-flow"}`}
+                        style={{ width: progress > 0 ? `${progress}%` : "34%", background: theme.node.activeStroke, boxShadow: `0 0 10px ${theme.node.activeStroke}` }}
+                    />
+                </span>
+                <span className="w-7 shrink-0 text-right font-mono text-[10px] tabular-nums" style={{ color: theme.node.muted }}>{progress > 0 ? `${progress}%` : "…"}</span>
+            </div>
         </div>
     );
 }
