@@ -82,6 +82,23 @@ test("不支持的分辨率/时长/提示词长度会报错而不是降级", asy
     await assert.rejects(createTeamorouterVideoBody({ config: config(), model: "m", prompt: "123456", spec: spec({ promptCharacterLimit: 5 }) as never, input: input() }), /上限/);
 });
 
+test("未声明能力时不发送高级字段", async () => {
+    const body = await createTeamorouterVideoBody({
+        config: config({
+            videoElementList: [{ name: "角色", description: "", references: [] }],
+            videoMultiPrompt: [{ prompt: "a", duration: "1" }],
+            videoMode: "pro",
+        }),
+        model: "seedance-2-0-text-to-video-basic",
+        prompt: "p",
+        spec: spec() as never,
+        input: input({ firstFrame: { id: "i", name: "i.png", type: "image/png", dataUrl: "data:image/png;base64,AAAA" } }),
+    });
+    for (const key of ["elements", "scene_image_urls", "keyframes", "camera_trajectory", "video_url"]) {
+        assert.equal(key in body, false, key);
+    }
+});
+
 test("不可配置音频时不发送 audio", async () => {
     const body = await createTeamorouterVideoBody({
         config: config({ videoGenerateAudio: "true" }),
