@@ -58,13 +58,13 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
     const readyPages = entries.filter(({ page }) => comicPipelinePageStatus(page) === "ready").length;
     const layoutedPages = entries.filter(({ page }) => page.panels.length > 0 && page.panels.every((panel) => panel.layout)).length;
     const stage = project.pipeline?.stage;
-    const activeStep = stage === "layout" ? 0 : stage === "panel" || stage === "portrait" ? 1 : stage === "lettering" || stage === "compose" ? 2 : 3;
+    const activeStep = stage === "layout" ? 0 : stage === "panel" ? 1 : stage === "lettering" || stage === "compose" ? 2 : 3;
 
     const start = async () => {
         if (!resolveModelConfig("text") || !resolveModelConfig("image")) return;
         const accepted = await confirm({
             title: "开始后会重新生成并替换现有方案？",
-            description: "生成方案会重新写作整本漫画，现有章节与页面会被新方案替换（只作为简报参考，不会保留）；方案阶段会自动生成主角定妆图，每张都计入图片额度。",
+            description: "生成方案会重新写作整本漫画，现有章节与页面会被新方案替换（只作为简报参考，不会保留）；主角定妆图可在方案审核页按需生成，每张计入图片额度。",
             confirmText: "开始生成",
             tone: "warning",
         });
@@ -135,20 +135,20 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
                         <Button type="primary" icon={<Sparkles className="size-3.5" />} onClick={() => void start()}>从当前内容开始</Button>
                         <Button icon={<PencilLine className="size-3.5" />} onClick={onOpenAdvanced}>高级编辑</Button>
                     </div>
-                    <p className="mt-3 text-[10px] leading-5 text-muted-foreground">开始后会重新生成整本方案，现有章节与页面会被替换，只作为简报参考；方案阶段还会自动生成主角定妆图，按张计入图片额度。</p>
+                    <p className="mt-3 text-[10px] leading-5 text-muted-foreground">开始后会重新生成整本方案，现有章节与页面会被替换，只作为简报参考；定妆图可在方案审核页按需生成。</p>
                 </section>
             ) : null}
 
             {phase === "planning" ? (
                 <section className="rounded-xl border border-border/70 bg-card/40 p-6">
-                    <div className="flex items-center gap-2 text-sm font-medium"><LoaderCircle className="size-4 animate-spin text-brand-ink" />{stage === "portrait" ? "正在生成主角定妆图" : "AI 正在生成完整方案"}</div>
+                    <div className="flex items-center gap-2 text-sm font-medium"><LoaderCircle className="size-4 animate-spin text-brand-ink" />AI 正在生成完整方案</div>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">生成企划、角色、分镜与页格；完成后进入方案闸门，可改字段或整案重写。</p>
                     <div className="mt-4 grid gap-3 lg:grid-cols-2"><Skeleton active paragraph={{ rows: 5 }} /><Skeleton active paragraph={{ rows: 5 }} /></div>
                 </section>
             ) : null}
 
             {phase === "plan_review" ? (
-                <ComicPlanGate project={project} onPatch={pipeline.patchProject} onApprove={pipeline.approvePlan} onRewrite={pipeline.rewritePlan} onOpenAdvanced={onOpenAdvanced} onBudgetChange={pipeline.setBudgetLimit} />
+                <ComicPlanGate project={project} onPatch={pipeline.patchProject} onApprove={pipeline.approvePlan} onRewrite={pipeline.rewritePlan} onOpenAdvanced={onOpenAdvanced} onBudgetChange={pipeline.setBudgetLimit} onGeneratePortraits={pipeline.generatePortraits} />
             ) : null}
 
             {phase === "producing" ? (

@@ -5,7 +5,7 @@ import { buildComicPageLetters } from "./comic-lettering-layout";
 import { runComicPanelGeneration, runComicPromptImage, type ComicImageTaskPort } from "./comic-panel-task";
 import { composeComicPage } from "../utils/comic-page-composition";
 import { comicCharacterPortraitPrompt } from "./comic-plan-ai";
-import { applyComicReferenceSlot, createComicImageSlot } from "../utils/comic-image-slot";
+import { activeComicSlotImage, applyComicReferenceSlot, createComicImageSlot } from "../utils/comic-image-slot";
 
 export type ComicProductionResult = { status: "done" } | { status: "budget" } | { status: "stopped" } | { status: "failed"; failures: Array<{ pageId: string; panelId: string; error: string }> };
 
@@ -25,11 +25,23 @@ function setStage(update: ProductionInput["update"], stage: ComicPipelineStage) 
     update((current) => current.pipeline && current.pipeline.stage !== stage ? updateComicPipeline(current, { stage }) : current);
 }
 
-export async function runComicCharacterPortraits(input: { project: ComicProject; update: ProductionInput["update"]; imageConfig: ProductionInput["imageConfig"]; port: ComicImageTaskPort; signal: AbortSignal; pollIntervalMs?: number }) {
+export async function runComicCharacterPortraits(input: { project: ComicProject; update: ProductionInput["update"]; imageConfig: ProductionInput["imageConfig"]; port: ComicImageTaskPort; signal: AbortSignal; pollIntervalMs?: number; characterIds?: string[] }) {
     let project = input.project;
-    const characters = project.characters.filter((character) => character.isMain && character.portraitPrompt && !character.references.primary).slice(0, 6);
+    const candidates = project.characters.filter((character) => character.portraitPrompt
+        && !activeComicSlotImage(character.references.primary?.slot)
+        && (input.characterIds?.length ? input.characterIds.includes(character.id) : character.isMain));
+    const characters = input.characterIds?.length ? candidates : candidates.slice(0, 6);
     if (!characters.length) return;
-    setStage(input.update, "portrait");
+    // 手动点选视为用户主动重试，重置该角色的失败次数上限。
+    if (input.characterIds?.length) {
+        project = input.update((current) => {
+            const attempts = current.pipeline?.portraitAttempts;
+            if (!attempts) return current;
+            const rest = { ...attempts };
+            for (const character of characters) delete rest[character.id];
+            return updateComicPipeline(current, { portraitAttempts: rest });
+        });
+    }
     for (const character of characters) {
         while (!input.signal.aborted) {
             const failures = project.pipeline?.portraitAttempts?.[character.id] || 0;
@@ -53,11 +65,16 @@ export async function runComicCharacterPortraits(input: { project: ComicProject;
                             references: { ...item.references, primary: applyComicReferenceSlot(item.references.primary, `${item.id}:primary`, createComicImageSlot(image)) },
                         } : item),
                     };
-                    const attempts = current.pipeline?.portraitAttempts;
-                    if (!attempts?.[character.id]) return withPrimary;
+                    if (!current.pipeline) return withPrimary;
+                    const attempts = current.pipeline.portraitAttempts;
                     const rest = { ...attempts };
                     delete rest[character.id];
-                    return updateComicPipeline(withPrimary, { portraitAttempts: rest });
+                    const warning = `角色「${character.name}」定妆图连续失败，已使用纯文字参考`;
+                    const warnings = current.pipeline.warnings?.filter((item) => item !== warning);
+                    return updateComicPipeline(withPrimary, {
+                        portraitAttempts: rest,
+                        ...(warnings && warnings.length !== (current.pipeline.warnings?.length || 0) ? { warnings } : {}),
+                    });
                 });
                 break;
             } catch {
@@ -110,10 +127,6 @@ export async function runComicProduction(input: ProductionInput): Promise<ComicP
         return project;
     };
     const compose: ComposePage = input.composePage || ((current, page) => composeComicPage(current, page, { model: input.imageConfig.model, size: input.imageConfig.size }));
-    if (project.pipeline?.brief?.autoCharacterPortraits) {
-        await runComicCharacterPortraits({ project, update, imageConfig: input.imageConfig, port: input.port, signal: input.signal, pollIntervalMs: input.pollIntervalMs });
-        if (input.signal.aborted) return { status: "stopped" };
-    }
     const entries = comicPagesInBookOrder(project);
     setStage(update, "layout");
     project = update((current) => ({

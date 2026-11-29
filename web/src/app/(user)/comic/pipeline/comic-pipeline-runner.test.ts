@@ -123,6 +123,41 @@ test("resuming a page anchors remaining panels on an existing panel image", asyn
     assert.equal(project.pipeline?.budget?.usedImages, 1);
 });
 
+test("portraits are generated on demand for main characters or explicitly requested ones", async () => {
+    let project = createComicProject({ title: "按需定妆" });
+    const main = { ...createComicCharacter(1), id: "main", name: "沈迟", isMain: true, portraitPrompt: "黑白漫画风，风衣男半身定妆" };
+    const extra = { ...createComicCharacter(2), id: "extra", name: "老周", isMain: false, portraitPrompt: "黑白漫画风，老人半身定妆" };
+    project = {
+        ...project,
+        characters: [main, extra],
+        pipeline: {
+            phase: "plan_review",
+            brief: { idea: "按需定妆", genre: "", style: "", format: "page", direction: "rtl", targetPages: 8, autoCharacterPortraits: true },
+            budget: { estimatedImages: 2, maxImages: 10, usedImages: 0 },
+            updatedAt: "2026-11-29T00:00:00.000Z",
+        },
+    };
+    const clientTaskIds: string[] = [];
+    const port: ComicImageTaskPort = {
+        create: async (input) => {
+            clientTaskIds.push(input.clientTaskId);
+            return completed(`task-${clientTaskIds.length}`);
+        },
+        poll: async () => completed("task-1"),
+        stop: async () => {},
+    };
+    await runComicCharacterPortraits({ project, update: (mutator) => project = mutator(project), imageConfig: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0 });
+    assert.deepEqual(clientTaskIds, [`comic:${project.id}:portrait:${main.id}:1`]);
+    assert.ok(project.characters[0]!.references.primary);
+    assert.equal(project.characters[1]!.references.primary, undefined);
+    assert.equal(project.pipeline?.budget?.usedImages, 1);
+
+    await runComicCharacterPortraits({ project, update: (mutator) => project = mutator(project), imageConfig: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, characterIds: [extra.id] });
+    assert.deepEqual(clientTaskIds, [`comic:${project.id}:portrait:${main.id}:1`, `comic:${project.id}:portrait:${extra.id}:1`]);
+    assert.ok(project.characters[1]!.references.primary);
+    assert.equal(project.pipeline?.budget?.usedImages, 2);
+});
+
 test("portrait failures cap at two attempts, warn once and are not re-reserved later", async () => {
     let project = createComicProject({ title: "定妆" });
     const character = { ...createComicCharacter(1), name: "沈迟", isMain: true, portraitPrompt: "黑白漫画风，风衣男半身定妆" };
@@ -160,4 +195,31 @@ test("portrait failures cap at two attempts, warn once and are not re-reserved l
     assert.equal(project.pipeline?.budget?.usedImages, 2);
     assert.equal(project.pipeline?.warnings?.length, 1);
     assert.equal(project.characters[0]!.references.primary, undefined);
+
+    await runComicCharacterPortraits({ project, update: (mutator) => project = mutator(project), imageConfig: { model: "test" }, port: failingPort, signal: new AbortController().signal, pollIntervalMs: 0, characterIds: [character.id] });
+    assert.equal(clientTaskIds.length, 4);
+    assert.equal(project.pipeline?.budget?.usedImages, 4);
+});
+
+test("manual portrait retry clears the failure warning after success", async () => {
+    let project = createComicProject({ title: "重试定妆" });
+    const character = { ...createComicCharacter(1), id: "retry", name: "沈迟", isMain: true, portraitPrompt: "黑白漫画风，风衣男半身定妆" };
+    const warning = `角色「${character.name}」定妆图连续失败，已使用纯文字参考`;
+    project = {
+        ...project,
+        characters: [character],
+        pipeline: {
+            phase: "plan_review",
+            brief: { idea: "重试定妆", genre: "", style: "", format: "page", direction: "rtl", targetPages: 8, autoCharacterPortraits: true },
+            budget: { estimatedImages: 1, maxImages: 10, usedImages: 0 },
+            portraitAttempts: { [character.id]: 2 },
+            warnings: [warning],
+            updatedAt: "2026-11-29T00:00:00.000Z",
+        },
+    };
+    await runComicCharacterPortraits({ project, update: (mutator) => project = mutator(project), imageConfig: { model: "test" }, port: port(), signal: new AbortController().signal, pollIntervalMs: 0, characterIds: [character.id] });
+    assert.ok(project.characters[0]!.references.primary);
+    assert.equal(project.pipeline?.portraitAttempts?.[character.id], undefined);
+    assert.deepEqual(project.pipeline?.warnings, []);
+    assert.equal(project.pipeline?.budget?.usedImages, 1);
 });

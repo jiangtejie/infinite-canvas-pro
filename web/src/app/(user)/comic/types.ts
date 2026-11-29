@@ -225,7 +225,7 @@ export type ComicLetterElement = {
 };
 
 export type ComicPipelinePhase = "idle" | "planning" | "plan_review" | "producing" | "page_review" | "completed" | "paused" | "failed";
-export type ComicPipelineStage = "portrait" | "layout" | "panel" | "lettering" | "compose";
+export type ComicPipelineStage = "layout" | "panel" | "lettering" | "compose";
 export type ComicPipelinePauseReason = "user" | "budget" | "error";
 export type ComicPanelTaskStatus = "queued" | "running" | "completed" | "failed" | "stopped";
 

@@ -74,19 +74,14 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
             const instruction = planInstructionRef.current;
             planInstructionRef.current = "";
             const draft = await requestComicPlan(textConfig, state.brief, instruction, controller.signal);
-            const next = update((latest) => applyComicPlanDraft(latest, draft));
+            update((latest) => applyComicPlanDraft(latest, draft));
             update((latest) => {
                 const budget = latest.pipeline?.budget;
                 if (!budget) return latest;
                 const panels = latest.chapters.flatMap((chapter) => chapter.pages).reduce((total, page) => total + page.panels.length, 0);
-                const portraits = latest.characters.filter((character) => character.isMain).slice(0, 6).length;
+                const portraits = latest.pipeline?.brief?.autoCharacterPortraits === false ? 0 : latest.characters.filter((character) => character.isMain).slice(0, 6).length;
                 return updateComicPipeline(latest, { budget: { ...budget, estimatedImages: panels + portraits } });
             });
-            const imageConfig = resolveImageConfig();
-            if (state.brief.autoCharacterPortraits && imageConfig) {
-                const port = createCanvasComicImageTaskPort({ ...imageConfig, count: "1" }, next.id, "portrait");
-                await runComicCharacterPortraits({ project: projectRef.current, update, imageConfig: { model: imageConfig.model, size: imageConfig.size }, port, signal: controller.signal });
-            }
             if (!controller.signal.aborted) setPhase("plan_review", { lastError: undefined, stage: undefined });
         } catch (error) {
             if (!controller.signal.aborted) setPhase("failed", { lastError: errorMessage(error, "方案生成失败") });
@@ -97,7 +92,7 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
                 setRunning(false);
             }
         }
-    }, [resolveImageConfig, setPhase, update]);
+    }, [setPhase, update]);
 
     useEffect(() => {
         if (project.pipeline?.phase === "planning") void runPlanning();
@@ -144,6 +139,35 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
     useEffect(() => {
         if (project.pipeline?.phase === "producing") void runProduction();
     }, [project.pipeline?.phase, project.pipeline?.updatedAt, runProduction]);
+
+    const generatePortraits = useCallback(async (characterIds?: string[]) => {
+        if (runningRef.current) return;
+        const current = projectRef.current;
+        if (current.pipeline?.phase !== "plan_review" || current.pipeline.brief?.autoCharacterPortraits === false) return;
+        const imageConfig = resolveImageConfig();
+        if (!imageConfig) return;
+        const controller = new AbortController();
+        abortRef.current = controller;
+        runningRef.current = true;
+        setRunning(true);
+        try {
+            const port = createCanvasComicImageTaskPort({ ...imageConfig, count: "1" }, current.id, "portrait");
+            await runComicCharacterPortraits({
+                project: current,
+                update,
+                imageConfig: { model: imageConfig.model, size: imageConfig.size },
+                port,
+                signal: controller.signal,
+                characterIds,
+            });
+        } finally {
+            if (abortRef.current === controller) {
+                abortRef.current = null;
+                runningRef.current = false;
+                setRunning(false);
+            }
+        }
+    }, [resolveImageConfig, update]);
 
     const approvePlan = () => setPhase("producing", { pauseReason: undefined, lastError: undefined });
 
@@ -264,5 +288,5 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
         };
     }, []);
 
-    return { running, approvePlan, rewritePlan, retryPlanning, pause, resume, retryFailed, approvePage, returnPage, batchApprove, composeForReview, setBudgetLimit, startFromExisting, patchProject };
+    return { running, approvePlan, generatePortraits, rewritePlan, retryPlanning, pause, resume, retryFailed, approvePage, returnPage, batchApprove, composeForReview, setBudgetLimit, startFromExisting, patchProject };
 }

@@ -103,7 +103,7 @@ export function ComicCreateDialog({ open, onClose }: { open: boolean; onClose: (
                         </div>
                         <div className="space-y-2 text-sm">
                             <div className="flex items-center justify-between gap-3"><span>主角定妆图</span><Switch checked={draft.autoCharacterPortraits} onChange={(checked) => patch({ autoCharacterPortraits: checked })} /></div>
-                            <p className="text-xs leading-5 text-muted-foreground">主角定妆图会计入生成张数，最多 6 张。</p>
+                            <p className="text-xs leading-5 text-muted-foreground">方案审核页可按需生成，每张计入图片额度；不生成也能开始制作。</p>
                         </div>
                         <label className="block space-y-2 text-sm">
                             <span>已有剧本 / 大纲（可选）</span>

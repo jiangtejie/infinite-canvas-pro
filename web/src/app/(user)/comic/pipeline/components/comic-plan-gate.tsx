@@ -19,6 +19,7 @@ type ComicPlanGateProps = {
     onRewrite: (instruction: string) => void;
     onOpenAdvanced: () => void;
     onBudgetChange: (maxImages: number) => void;
+    onGeneratePortraits: (characterIds?: string[]) => Promise<void>;
 };
 
 type ConceptField = "title" | "genre" | "audience" | "logline" | "synopsis" | "styleGuide";
@@ -45,7 +46,7 @@ function conceptDraft(project: ComicProject) {
     };
 }
 
-export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAdvanced, onBudgetChange }: ComicPlanGateProps) {
+export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAdvanced, onBudgetChange, onGeneratePortraits }: ComicPlanGateProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const confirm = useConfirm();
     const [concept, setConcept] = useState(() => conceptDraft(project));
@@ -53,6 +54,11 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
     const [instruction, setInstruction] = useState("");
     const [budgetDraft, setBudgetDraft] = useState<number | null>(null);
     const [preview, setPreview] = useState<ComicImageRef | null>(null);
+    const [portraitGenerating, setPortraitGenerating] = useState(false);
+    const autoPortraits = project.pipeline?.brief?.autoCharacterPortraits !== false;
+    const portraitTargets = project.characters.filter((character) => character.portraitPrompt && !activeComicSlotImage(character.references.primary?.slot));
+    const missingPortraits = portraitTargets.length;
+    const missingMainPortraits = portraitTargets.filter((character) => character.isMain).length;
     const pageCount = comicPlanPageCount(project);
     const targetPages = project.pipeline?.brief?.targetPages;
     const deviation = targetPages ? pageCount - targetPages : 0;
@@ -60,6 +66,8 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
     const budget = project.pipeline?.budget;
     const estimated = budget?.estimatedImages ?? 0;
     const maxImages = budget?.maxImages ?? 0;
+    const budgetRemaining = budget ? Math.max(0, budget.maxImages - budget.usedImages) : 0;
+    const canGeneratePortraits = autoPortraits && budgetRemaining > 0;
     const pages = project.chapters.flatMap((chapter) => chapter.pages);
 
     // 高级编辑抽屉会直接改项目，企划字段需要跟随最新项目刷新。
@@ -106,6 +114,16 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
         onRewrite(value);
     };
 
+    const generatePortraits = async (characterIds?: string[]) => {
+        if (portraitGenerating) return;
+        setPortraitGenerating(true);
+        try {
+            await onGeneratePortraits(characterIds);
+        } finally {
+            setPortraitGenerating(false);
+        }
+    };
+
     return (
         <div className="space-y-4">
             <section className="rounded-xl border border-border/70 bg-card/40 p-5">
@@ -120,8 +138,8 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Button icon={<PencilLine className="size-3.5" />} onClick={onOpenAdvanced}>高级编辑</Button>
-                        <Button icon={<Wand2 className="size-3.5" />} onClick={() => setRewriteOpen(true)}>让 AI 重写</Button>
-                        <Button type="primary" icon={<Sparkles className="size-3.5" />} onClick={() => void approve()}>通过并开始制作</Button>
+                        <Button icon={<Wand2 className="size-3.5" />} disabled={portraitGenerating} onClick={() => setRewriteOpen(true)}>让 AI 重写</Button>
+                        <Button type="primary" icon={<Sparkles className="size-3.5" />} disabled={portraitGenerating} onClick={() => void approve()}>通过并开始制作</Button>
                     </div>
                 </div>
                 {deviates ? (
@@ -151,12 +169,16 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
             </section>
 
             <section className="rounded-xl border border-border/70 bg-card/40 p-5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                         <p className="eyebrow">Cast / 角色</p>
                         <h3 className="mt-2 text-base font-semibold tracking-tight">角色与定妆图</h3>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">定妆图按需生成，每张计入图片额度；不生成也能通过，制作时会按外观描述出图。</p>
                     </div>
-                    <span className="text-[10px] text-muted-foreground">{project.characters.length} 个角色</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] text-muted-foreground">{project.characters.length} 个角色{missingPortraits ? ` · ${missingPortraits} 个缺定妆图` : ""}</span>
+                        {canGeneratePortraits && missingMainPortraits ? <Button size="small" loading={portraitGenerating} icon={<Sparkles className="size-3.5" />} onClick={() => void generatePortraits(portraitTargets.filter((character) => character.isMain).map((character) => character.id))}>生成主角定妆图</Button> : null}
+                    </div>
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {project.characters.map((character) => {
@@ -166,6 +188,11 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
                                 {image ? (
                                     <button type="button" className="h-24 w-20 shrink-0 overflow-hidden rounded-md border" style={{ borderColor: theme.node.stroke, background: theme.node.panel }} onClick={() => setPreview(image)} title="查看定妆图">
                                         <ComicImage image={image} className="size-full object-cover" />
+                                    </button>
+                                ) : canGeneratePortraits && character.portraitPrompt ? (
+                                    <button type="button" disabled={portraitGenerating} className="grid h-24 w-20 shrink-0 place-items-center gap-1 rounded-md border border-dashed text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60" style={{ borderColor: theme.node.stroke, background: theme.node.fill }} onClick={() => void generatePortraits([character.id])} title="生成定妆图">
+                                        <UserRound className="size-5" />
+                                        <span className="text-[10px]">生成定妆图</span>
                                     </button>
                                 ) : (
                                     <span className="grid h-24 w-20 shrink-0 place-items-center rounded-md border border-dashed text-muted-foreground" style={{ borderColor: theme.node.stroke, background: theme.node.fill }}><UserRound className="size-5" /></span>
