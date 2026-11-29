@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, InputNumber, Skeleton } from "antd";
 import { AlertTriangle, CheckCircle2, LoaderCircle, Pause, PencilLine, Play, RefreshCw, Sparkles } from "lucide-react";
 
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { StatusDot } from "@/components/ui/status-dot";
 import { useModelConfig } from "@/hooks/use-model-config";
 import { canvasThemes } from "@/lib/canvas-theme";
@@ -42,6 +43,7 @@ const PRODUCTION_STEPS = [
 
 export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPipelineViewProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
+    const confirm = useConfirm();
     const resolveModelConfig = useModelConfig();
     const [earlyReview, setEarlyReview] = useState(false);
     const [limitDraft, setLimitDraft] = useState<number | null>(null);
@@ -57,8 +59,15 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
     const stage = project.pipeline?.stage;
     const activeStep = stage === "layout" ? 0 : stage === "panel" || stage === "portrait" ? 1 : stage === "lettering" || stage === "compose" ? 2 : 3;
 
-    const start = () => {
+    const start = async () => {
         if (!resolveModelConfig("text") || !resolveModelConfig("image")) return;
+        const accepted = await confirm({
+            title: "开始后会重新生成并替换现有方案？",
+            description: "生成方案会重新写作整本漫画，现有章节与页面会被新方案替换（只作为简报参考，不会保留）；方案阶段会自动生成主角定妆图，每张都计入图片额度。",
+            confirmText: "开始生成",
+            tone: "warning",
+        });
+        if (!accepted) return;
         pipeline.startFromExisting();
     };
     const composePage = async (pageId: string) => {
@@ -89,7 +98,7 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     {phase === "producing" ? <Button icon={<Pause className="size-3.5" />} onClick={() => pipeline.pause()}>暂停</Button> : null}
-                    {phase === "paused" && project.pipeline?.pauseReason !== "budget" ? <Button icon={<Play className="size-3.5" />} onClick={() => pipeline.resume()}>继续</Button> : null}
+                    {phase === "paused" && project.pipeline?.pauseReason === "user" ? <Button icon={<Play className="size-3.5" />} onClick={() => pipeline.resume()}>继续</Button> : null}
                     <Button icon={<PencilLine className="size-3.5" />} onClick={onOpenAdvanced}>高级编辑</Button>
                 </div>
             </div>
@@ -98,7 +107,7 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
                 <section className="rounded-xl border border-border/70 bg-card/40 p-6">
                     <p className="eyebrow">AI Pipeline</p>
                     <h2 className="mt-2 text-lg font-semibold tracking-tight">用 AI 生成整本漫画</h2>
-                    <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">从现有企划出发，AI 会补全角色、分镜与页格，随后自动排版、逐格出图、贴字拼页；你只需要过方案和成页两道审核。</p>
+                    <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">从现有企划出发，AI 会重新生成角色、分镜与页格，随后自动排版、逐格出图、贴字拼页；你只需要过方案和成页两道审核。</p>
                     <div className="mt-4 grid gap-2 sm:grid-cols-4">
                         {[
                             { label: "章节", value: project.chapters.length },
@@ -111,10 +120,10 @@ export function ComicPipelineView({ project, pipeline, onOpenAdvanced }: ComicPi
                         {brief ? `简报：${brief.idea} · ${brief.format === "strip" ? "条漫" : "页漫"} · ${brief.direction === "rtl" ? "右→左" : "左→右"}${brief.style ? ` · ${brief.style}` : ""}` : `现有内容：${project.genre || "未填题材"} · ${project.logline || "未填 logline"}`}
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                        <Button type="primary" icon={<Sparkles className="size-3.5" />} onClick={start}>从当前内容开始</Button>
+                        <Button type="primary" icon={<Sparkles className="size-3.5" />} onClick={() => void start()}>从当前内容开始</Button>
                         <Button icon={<PencilLine className="size-3.5" />} onClick={onOpenAdvanced}>高级编辑</Button>
                     </div>
-                    <p className="mt-3 text-[10px] leading-5 text-muted-foreground">旧项目会沿用现有企划与页面作为简报参考；开始后先生成方案，不会直接消耗图片额度。</p>
+                    <p className="mt-3 text-[10px] leading-5 text-muted-foreground">开始后会重新生成整本方案，现有章节与页面会被替换，只作为简报参考；方案阶段还会自动生成主角定妆图，按张计入图片额度。</p>
                 </section>
             ) : null}
 

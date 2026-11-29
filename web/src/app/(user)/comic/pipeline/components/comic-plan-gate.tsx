@@ -51,6 +51,7 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
     const [concept, setConcept] = useState(() => conceptDraft(project));
     const [rewriteOpen, setRewriteOpen] = useState(false);
     const [instruction, setInstruction] = useState("");
+    const [budgetDraft, setBudgetDraft] = useState<number | null>(null);
     const [preview, setPreview] = useState<ComicImageRef | null>(null);
     const pageCount = comicPlanPageCount(project);
     const targetPages = project.pipeline?.brief?.targetPages;
@@ -87,6 +88,16 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
         onApprove();
     };
 
+    // 输入过程中只改本地草稿，失焦或回车时才落库一次。
+    const commitBudget = () => {
+        if (budgetDraft === null || budgetDraft === maxImages) {
+            setBudgetDraft(null);
+            return;
+        }
+        onBudgetChange(budgetDraft);
+        setBudgetDraft(null);
+    };
+
     const submitRewrite = () => {
         const value = instruction.trim();
         if (!value) return;
@@ -117,7 +128,7 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
                     <div className="mt-3 flex items-start gap-2 rounded-lg border border-brand/40 bg-brand/5 px-3 py-2 text-[11px] leading-5">
                         <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-brand-ink" />
                         <span>
-                            方案共 {pageCount} 页，与简报目标 {targetPages} 页相差 {Math.abs(deviation)} 页（允许 ±2 页）。通过前需要再确认一次；也可以让 AI 重写或调低目标页数。
+                            方案共 {pageCount} 页，与简报目标 {targetPages} 页相差 {Math.abs(deviation)} 页（允许 ±2 页）。通过前需要再确认一次；也可以在「让 AI 重写」里要求压缩页数，或到高级编辑的剧本阶段删减页面。
                         </span>
                     </div>
                 ) : null}
@@ -210,7 +221,7 @@ export function ComicPlanGate({ project, onPatch, onApprove, onRewrite, onOpenAd
                         <h3 className="mt-2 text-base font-semibold tracking-tight">出图张数上限</h3>
                         <p className="mt-1 text-xs leading-5 text-muted-foreground">按当前页格与定妆图预计 {estimated} 张；制作到上限会暂停，可随时调高后继续。</p>
                     </div>
-                    <InputNumber min={1} max={500} precision={0} value={maxImages || undefined} suffix="张" onChange={(value) => { if (typeof value === "number") onBudgetChange(value); }} className="w-40" />
+                    <InputNumber min={1} max={500} precision={0} value={budgetDraft ?? (maxImages || undefined)} suffix="张" onChange={(value) => setBudgetDraft(typeof value === "number" ? value : null)} onBlur={commitBudget} onPressEnter={commitBudget} className="w-40" />
                 </div>
                 {estimated > 0 && maxImages > 0 && maxImages < estimated ? (
                     <p className="mt-3 text-[11px] leading-5 text-red-ink">上限低于预计张数，制作会在 {maxImages} 张处暂停；不会阻止进入制作。</p>

@@ -60,7 +60,7 @@ export function ComicReviewQueue({ project, onApprove, onReturn, onCompose, onBa
     }, { ready: 0, changes: 0, approved: 0, failed: 0 });
     const filtered = entries.filter(({ page }) => filter === "all" || comicPipelinePageStatus(page) === filter);
     const allApproved = entries.length > 0 && entries.every(({ page }) => page.reviewStatus === "approved" && comicPipelinePageApprovable(page));
-    const batchable = entries.filter(({ page }) => page.reviewStatus !== "approved" && comicPipelinePageApprovable(page)).length;
+    const batchable = entries.filter(({ page }) => page.reviewStatus !== "approved" && page.reviewStatus !== "changes" && comicPipelinePageApprovable(page)).length;
     const selected = entries.find((entry) => entry.page.id === openPageId);
     const selectedStatus = selected ? comicPipelinePageStatus(selected.page) : undefined;
     const selectedIssues = selected ? comicPipelinePageIssues(selected.page) : [];

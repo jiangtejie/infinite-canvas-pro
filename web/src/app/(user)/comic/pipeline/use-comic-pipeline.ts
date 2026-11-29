@@ -149,7 +149,7 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
             } : undefined,
         }));
     };
-    const retryPlanning = () => setPhase("planning", { lastError: undefined });
+    const retryPlanning = () => setPhase("planning", { lastError: undefined, pauseReason: undefined, stage: undefined });
 
     const pause = () => {
         abortRef.current?.abort();
@@ -202,11 +202,15 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
 
     const returnPage = (pageId: string, note: string) => {
         const entry = findComicPageEntry(projectRef.current, pageId);
-        if (entry) update((current) => updateComicPage(current, entry.chapter.id, pageId, { reviewStatus: "changes", reviewNotes: note }));
+        if (!entry) return;
+        update((current) => updateComicPage(current, entry.chapter.id, pageId, { reviewStatus: "changes", reviewNotes: note }));
+        if (projectRef.current.pipeline?.phase === "completed") setPhase("page_review");
     };
 
     const batchApprove = async () => {
-        const ids = projectRef.current.chapters.flatMap((chapter) => chapter.pages).filter((page) => page.pageImage && comicPipelinePageApprovable(page)).map((page) => page.id);
+        const ids = projectRef.current.chapters.flatMap((chapter) => chapter.pages)
+            .filter((page) => page.pageImage && comicPipelinePageApprovable(page) && page.reviewStatus !== "approved" && page.reviewStatus !== "changes")
+            .map((page) => page.id);
         for (const id of ids) await approvePage(id);
     };
 
