@@ -87,6 +87,9 @@ export type ComicCharacter = {
         fullBody?: ComicCharacterReference;
     };
     variants: ComicCharacterVariant[];
+    isMain?: boolean;
+    portraitPrompt?: string;
+    planKey?: string;
     sourceLibraryCharacterId?: string;
     sourceLibraryUpdatedAt?: string;
 };
@@ -98,6 +101,7 @@ export type ComicLocation = {
     atmosphere: string;
     notes: string;
     image?: ComicImageSlot;
+    planKey?: string;
     sourceLibraryLocationId?: string;
     sourceLibraryUpdatedAt?: string;
 };
@@ -152,6 +156,7 @@ export type ComicPanel = {
     characterSuggestions?: ComicPanelCharacterSuggestion[];
     image?: ComicGeneratedPanelImage;
     imageError?: string;
+    task?: ComicPanelTask;
 };
 
 export type ComicPage = {
@@ -159,6 +164,7 @@ export type ComicPage = {
     title: string;
     summary: string;
     panels: ComicPanel[];
+    letters?: ComicLetterElement[];
     reviewStatus: ComicReviewStatus;
     reviewNotes: string;
     pageImage?: ComicImageRef;
@@ -198,6 +204,7 @@ export type ComicProject = {
     pageOrder: string[];
     characters: ComicCharacter[];
     locations: ComicLocation[];
+    pipeline?: ComicPipelineState;
     createdAt: string;
     updatedAt: string;
 };
@@ -219,4 +226,42 @@ export type ComicLetterElement = {
     tailX?: number;
     panelId?: string;
     source?: "ai" | "manual";
+};
+
+export type ComicPipelinePhase = "idle" | "planning" | "plan_review" | "producing" | "page_review" | "completed" | "paused" | "failed";
+export type ComicPipelineStage = "portrait" | "layout" | "panel" | "lettering" | "compose";
+export type ComicPipelinePauseReason = "user" | "budget" | "error";
+export type ComicPanelTaskStatus = "queued" | "running" | "completed" | "failed" | "stopped";
+
+export type ComicPipelineBrief = {
+    idea: string;
+    genre: string;
+    style: string;
+    format: ComicFormat;
+    direction: ComicDirection;
+    targetPages: number;
+    autoCharacterPortraits: boolean;
+    sourceScript?: string;
+};
+export type ComicPipelineImageConfig = { model: string; size?: string; quality?: string };
+export type ComicPipelineBudget = { estimatedImages: number; maxImages: number; usedImages: number };
+export type ComicPipelineState = {
+    phase: ComicPipelinePhase;
+    stage?: ComicPipelineStage;
+    cursor?: { pageId?: string; panelId?: string };
+    pauseReason?: ComicPipelinePauseReason;
+    brief?: ComicPipelineBrief;
+    budget?: ComicPipelineBudget;
+    imageConfig?: ComicPipelineImageConfig;
+    lastError?: string;
+    updatedAt: string;
+};
+export type ComicPanelTask = {
+    clientTaskId: string;
+    taskId?: string;
+    status: ComicPanelTaskStatus;
+    attempts: number;
+    error?: string;
+    startedAt?: string;
+    finishedAt?: string;
 };

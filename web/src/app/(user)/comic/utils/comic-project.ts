@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 
-import type { ComicChapter, ComicCharacter, ComicCharacterReference, ComicCharacterVariant, ComicImageRef, ComicImageSlot, ComicLocation, ComicPanel, ComicPanelLayout, ComicPage, ComicProject, ComicReviewStatus, ComicSlotImage } from "../types";
+import type { ComicChapter, ComicCharacter, ComicCharacterReference, ComicCharacterVariant, ComicImageRef, ComicImageSlot, ComicLocation, ComicPanel, ComicPanelLayout, ComicPanelTask, ComicPage, ComicPipelineState, ComicProject, ComicReviewStatus, ComicSlotImage } from "../types";
 
 type CreateComicProjectInput = {
     title: string;
@@ -148,6 +148,9 @@ export function normalizeComicCharacter(character: LegacyComicCharacter, fallbac
             fullBody: normalizeReference(character.references?.fullBody, `${fallbackId}:fullBody`),
         },
         variants,
+        isMain: character.isMain,
+        portraitPrompt: character.portraitPrompt,
+        planKey: character.planKey,
         sourceLibraryCharacterId: character.sourceLibraryCharacterId,
         sourceLibraryUpdatedAt: typeof character.sourceLibraryUpdatedAt === "string" ? character.sourceLibraryUpdatedAt : undefined,
     };
@@ -170,12 +173,14 @@ export function normalizeComicProject(project: LegacyComicProject, projectId: st
                 characterSuggestions: panel.characterSuggestions || [],
                 image: panel.image,
                 imageError: panel.imageError,
+                task: panel.task,
             }));
             return {
                 id: pageId,
                 title: page.title || `第 ${pageIndex + 1} 页`,
                 summary: page.summary || "",
                 panels,
+                letters: Array.isArray(page.letters) ? page.letters : undefined,
                 reviewStatus: page.reviewStatus === "approved" || page.reviewStatus === "pending" || page.reviewStatus === "changes" ? page.reviewStatus : "draft",
                 reviewNotes: page.reviewNotes || "",
                 pageImage: page.pageImage,
@@ -195,6 +200,7 @@ export function normalizeComicProject(project: LegacyComicProject, projectId: st
             atmosphere: location.atmosphere || "",
             notes: location.notes || "",
             image: normalizeComicImageSlot(location.image, `${id}:image`),
+            planKey: location.planKey,
             sourceLibraryLocationId: typeof location.sourceLibraryLocationId === "string" ? location.sourceLibraryLocationId : undefined,
             sourceLibraryUpdatedAt: typeof location.sourceLibraryUpdatedAt === "string" ? location.sourceLibraryUpdatedAt : undefined,
         };
@@ -216,6 +222,7 @@ export function normalizeComicProject(project: LegacyComicProject, projectId: st
         pageOrder: Array.from(new Set([...(project.pageOrder || []), ...chapters.flatMap((chapter) => chapter.pages.map((page) => page.id))])),
         characters,
         locations,
+        pipeline: project.pipeline,
         createdAt: project.createdAt || "",
         updatedAt: project.updatedAt || "",
     };
@@ -428,6 +435,15 @@ export function updateComicPanel(project: ComicProject, chapterId: string, pageI
             ? { ...chapter, pages: chapter.pages.map((page) => page.id === pageId ? { ...page, panels: page.panels.map((panel) => panel.id === panelId ? { ...panel, ...patch } : panel) } : page) }
             : chapter),
     };
+}
+
+export function updateComicPipeline(project: ComicProject, patch: Partial<ComicPipelineState>): ComicProject {
+    const base: ComicPipelineState = project.pipeline || { phase: "idle", updatedAt: new Date().toISOString() };
+    return { ...project, pipeline: { ...base, ...patch, updatedAt: new Date().toISOString() } };
+}
+
+export function setComicPanelTask(project: ComicProject, chapterId: string, pageId: string, panelId: string, task: ComicPanelTask | undefined): ComicProject {
+    return updateComicPanel(project, chapterId, pageId, panelId, { task });
 }
 
 export function recordComicPanelGenerationResult(

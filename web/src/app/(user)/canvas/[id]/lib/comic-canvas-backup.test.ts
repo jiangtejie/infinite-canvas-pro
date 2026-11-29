@@ -160,6 +160,17 @@ test("comic canvas backup round trips book-level state and pending work", () => 
     assert.deepEqual(restored, JSON.parse(JSON.stringify(canvas)));
 });
 
+test("comic canvas backup keeps pipeline and page letters", () => {
+    const canvas = comicDocument();
+    canvas.comic!.pipeline = { phase: "producing", stage: "panel", budget: { estimatedImages: 10, maxImages: 12, usedImages: 2 }, updatedAt: context.now };
+    const page = canvas.nodes.find((node) => node.type === CanvasNodeType.ComicPage)!.metadata!.comicPage!;
+    page.letters = [{ id: "letter-page-1", kind: "speech", text: "站住", x: 0.1, y: 0.1, width: 0.3, fontSize: 0.02, align: "center", tail: "none", panelId: "panel-1", source: "ai" }];
+    const restored = parseComicCanvasProjectBackup(serializeComicCanvasProject(canvas));
+    assert.deepEqual(restored, JSON.parse(JSON.stringify(canvas)));
+    assert.equal(restored.comic?.pipeline?.budget?.usedImages, 2);
+    assert.equal(restored.nodes.find((node) => node.type === CanvasNodeType.ComicPage)?.metadata?.comicPage?.letters?.[0]?.text, "站住");
+});
+
 test("comic canvas backup round trips nested assistant state", () => {
     const { session, agentConfig, pendingAgentRequest } = assistantState();
     const canvas = { ...comicDocument(), chatSessions: [session], activeChatId: session.id, agentConfig, pendingAgentRequest };

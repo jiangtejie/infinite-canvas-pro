@@ -426,3 +426,30 @@ test("composed page image survives backup and uses format-specific canvas size",
     assert.deepEqual(comicPageCompositionSize("strip"), { width: 1080, height: 1920 });
     assert.deepEqual(comicComposedPageCount(project), { total: 1, composed: 1 });
 });
+
+test("pipeline, page letters and panel tasks survive normalization", () => {
+    const input = {
+        title: "流水线",
+        pipeline: {
+            phase: "producing" as const,
+            stage: "panel" as const,
+            cursor: { pageId: "p1", panelId: "p1-1" },
+            budget: { estimatedImages: 12, maxImages: 14, usedImages: 3 },
+            brief: { idea: "雨夜追凶", genre: "悬疑", style: "黑白网点", format: "page" as const, direction: "rtl" as const, targetPages: 12, autoCharacterPortraits: true },
+            updatedAt: "2026-11-29T00:00:00.000Z",
+        },
+        chapters: [{
+            id: "ch1",
+            pages: [{
+                id: "p1",
+                panels: [{ id: "p1-1", task: { clientTaskId: "c1", taskId: "t1", status: "running" as const, attempts: 1 } }],
+                letters: [{ id: "l1", kind: "speech" as const, text: "别回头", x: 0.1, y: 0.1, width: 0.3, fontSize: 0.02, align: "center" as const, tail: "none" as const, panelId: "p1-1", source: "ai" as const }],
+            }],
+        }],
+    };
+    const normalized = normalizeComicProject(input, "comic-pipeline");
+    assert.equal(normalized.pipeline?.budget?.usedImages, 3);
+    assert.equal(normalized.chapters[0]?.pages[0]?.panels[0]?.task?.taskId, "t1");
+    assert.equal(normalized.chapters[0]?.pages[0]?.letters?.[0]?.text, "别回头");
+    assert.deepEqual(normalizeComicProject(normalized, "comic-pipeline"), normalized);
+});

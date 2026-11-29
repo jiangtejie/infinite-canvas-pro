@@ -198,6 +198,16 @@ function validatePanel(value: unknown) {
         if (image.generationContext !== undefined) validateGenerationContext(image.generationContext);
     }
     if (panel.imageError !== undefined) text(panel.imageError, "页格错误");
+    if (panel.task !== undefined) {
+        const task = record(panel.task, "页格任务");
+        text(task.clientTaskId, "页格任务 clientTaskId", false);
+        oneOf(task.status, ["queued", "running", "completed", "failed", "stopped"], "页格任务状态");
+        finite(task.attempts, "页格任务尝试次数");
+        optionalText(task, "taskId", "页格任务", false);
+        optionalText(task, "error", "页格任务");
+        optionalText(task, "startedAt", "页格任务");
+        optionalText(task, "finishedAt", "页格任务");
+    }
 }
 
 function validateCompositionContext(value: unknown) {
@@ -217,10 +227,24 @@ function validatePagePayload(value: unknown) {
     page.panels.forEach(validatePanel);
     if (page.pageImage !== undefined) validateImage(page.pageImage, "成品页图片");
     if (page.compositionContext !== undefined) validateCompositionContext(page.compositionContext);
+    if (page.letters !== undefined) {
+        if (!Array.isArray(page.letters)) invalid("页面贴字必须是数组");
+        page.letters.forEach(validateLetter);
+    }
     if (page.pendingPanelTask !== undefined) {
         const task = record(page.pendingPanelTask, "待恢复任务");
         strings(task.panelIds, "待恢复页格", true);
         finite(task.startedAt, "任务开始时间");
+    }
+}
+
+function validatePipeline(value: unknown) {
+    const pipeline = record(value, "漫画流水线");
+    text(pipeline.phase, "漫画流水线阶段", false);
+    optionalRecord(pipeline.brief, "漫画流水线简报");
+    if (pipeline.budget !== undefined) {
+        const budget = record(pipeline.budget, "漫画流水线预算");
+        ["estimatedImages", "maxImages", "usedImages"].forEach((key) => nonnegative(budget[key], `漫画流水线预算 ${key}`));
     }
 }
 
@@ -518,6 +542,7 @@ export function parseComicCanvasProjectBackup(serialized: string): CanvasProject
     if (!Array.isArray(cast.characters) || !Array.isArray(cast.locations)) invalid("角色或场景数组缺失");
     cast.characters.forEach(validateCharacter);
     cast.locations.forEach(validateLocation);
+    if (comic.pipeline !== undefined) validatePipeline(comic.pipeline);
 
     const metadata = record(book, "节点").metadata;
     const comicBook = record(metadata && record(metadata, "节点元数据").comicBook, "漫画册");
