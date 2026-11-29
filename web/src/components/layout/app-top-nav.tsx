@@ -17,7 +17,9 @@ import { useConfigStore } from "@/stores/use-config-store";
 // 配置弹窗依赖模型、渠道、语音等一大串模块，首次打开时才加载，避免拖慢每一页的首屏。
 const AppConfigModal = dynamic(() => import("@/components/layout/app-config-modal").then((module) => module.AppConfigModal), { ssr: false });
 
-const navItemClass = "relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] leading-6 transition-colors";
+const navItemClass = "relative flex h-9 shrink-0 items-center gap-1 px-2.5 text-[12.5px] leading-6 transition-colors";
+const navActiveClass = "font-medium text-brand-ink! after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-px after:bg-brand/60 after:content-['']";
+const navIdleClass = "text-muted-foreground hover:text-foreground";
 
 export function AppTopNav() {
     const pathname = usePathname();
@@ -154,10 +156,9 @@ export function AppTopNav() {
                                 <Menu className="size-5" />
                             </button>
 
-                            <nav ref={navRef} className="hidden h-10 min-w-0 items-center gap-1 rounded-full border border-border/60 bg-card/45 p-1 backdrop-blur md:flex" aria-label="主站导航">
+                            <nav ref={navRef} className="hidden h-full min-w-0 items-center gap-0.5 md:flex" aria-label="主站导航">
                                 {navigationSections.map((section, index) => {
                                     if ("groups" in section) {
-                                        const Icon = section.icon;
                                         const sectionActive = navigationSectionTools(section).some((child) => child.slug === activeToolSlug);
                                         const isOpen = openSectionKey === section.label;
                                         const panelId = `nav-section-panel-${index}`;
@@ -165,7 +166,7 @@ export function AppTopNav() {
                                             <div
                                                 key={section.label}
                                                 ref={isOpen ? sectionRef : undefined}
-                                                className="relative h-full shrink-0"
+                                                className="relative flex h-full shrink-0 items-center"
                                                 onPointerEnter={(event) => {
                                                     if (event.pointerType === "mouse") openSection(section.label);
                                                 }}
@@ -196,12 +197,9 @@ export function AppTopNav() {
                                                     }}
                                                     className={cn(
                                                         navItemClass,
-                                                        sectionActive || isOpen
-                                                            ? "bg-brand/[0.10] font-medium text-brand-ink! shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--brand)_28%,transparent)]"
-                                                            : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
+                                                        sectionActive || isOpen ? navActiveClass : navIdleClass,
                                                     )}
                                                 >
-                                                    <Icon className="hidden size-4 lg:block" />
                                                     <span className="truncate">{section.label}</span>
                                                     <ChevronDown className={cn("size-3 shrink-0 transition-transform duration-200", isOpen && "rotate-180")} />
                                                 </button>
@@ -245,7 +243,6 @@ export function AppTopNav() {
                                         );
                                     }
 
-                                    const Icon = section.icon;
                                     const active = section.slug === activeToolSlug;
                                     return (
                                         <Link
@@ -255,12 +252,9 @@ export function AppTopNav() {
                                             onClick={closeSection}
                                             className={cn(
                                                 navItemClass,
-                                                active
-                                                    ? "bg-brand/[0.10] font-medium text-brand-ink! shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--brand)_28%,transparent)]"
-                                                    : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
+                                                active ? navActiveClass : navIdleClass,
                                             )}
                                         >
-                                            <Icon className="size-4" />
                                             <span className="truncate">{section.label}</span>
                                         </Link>
                                     );

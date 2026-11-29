@@ -4,536 +4,179 @@ import { useEffect, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
-const FALLBACK = ["#e6cf98", "#e3b3c4", "#ace0cf", "#c3bcf2", "#acd6e8", "#a8a29e"];
-const INTRO_TOTAL = 1.6;
-const INTRO_START = 0.12;
-const INTRO_STAGGER = 0.15;
-const INTRO_FADE = 0.6;
-const introPlayed = new Set<string>();
+const ORB_VIDEO = "/media/orb.mp4";
+const ORB_POSTER = "/media/orb.jpg";
 
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-const easeOut = (value: number) => 1 - Math.pow(1 - value, 3);
-const withAlpha = (color: string, alpha: string) => /^#[0-9a-f]{6}$/i.test(color) ? `${color}${alpha}` : color;
-
-function seeded(seed: number) {
-    let state = seed >>> 0;
-    return () => ((state = (state * 1664525 + 1013904223) >>> 0) / 4294967296);
-}
-
-const makeGlowSprite = (color: string) => {
-    const sprite = document.createElement("canvas");
-    sprite.width = 64;
-    sprite.height = 64;
-    const context = sprite.getContext("2d");
-    if (context) {
-        const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-        gradient.addColorStop(0, color);
-        gradient.addColorStop(1, "transparent");
-        context.fillStyle = gradient;
-        context.fillRect(0, 0, 64, 64);
-    }
-    return sprite;
-};
-
-const makeOrbSprite = (center: string, middle: string, outer: string) => {
-    const sprite = document.createElement("canvas");
-    sprite.width = 256;
-    sprite.height = 256;
-    const context = sprite.getContext("2d");
-    if (context) {
-        const gradient = context.createRadialGradient(128, 128, 0, 128, 128, 128);
-        gradient.addColorStop(0, center);
-        gradient.addColorStop(0.12, center);
-        gradient.addColorStop(0.38, middle);
-        gradient.addColorStop(0.66, outer);
-        gradient.addColorStop(1, "transparent");
-        context.fillStyle = gradient;
-        context.fillRect(0, 0, 256, 256);
-    }
-    return sprite;
-};
-
-type FocalNode = {
-    angle: number;
-    orbit: number;
-    radius: number;
-    color: string;
-    sprite: HTMLCanvasElement;
-    seed: number;
-    depth: number;
-    speed: number;
-    tier: "hub" | "mid";
-    hub: number;
-};
-
-type FocalLink = {
-    from: number;
-    to: number;
-    kind: "core" | "hub" | "resonance";
-    bend: number;
-    phase: number;
-    speed: number;
-};
-
-type Spark = { angle: number; length: number; width: number; color: string };
-type DustParticle = { angle: number; speed: number; offset: number; wobble: number; size: number; brightness: number; colorIndex: number };
-type NodePosition = readonly [number, number, number];
-
-export function NeuralField({ className, density = 28, interactive = false, dust = false, dustCount = 48, intro = false, introKey = "default", origin }: {
+export function NeuralField({ className, origin, scale = 0.46, interactive = false }: {
     className?: string;
-    density?: number;
-    interactive?: boolean;
-    dust?: boolean;
-    dustCount?: number;
-    intro?: boolean;
-    introKey?: string;
     origin?: { x: number; y: number };
+    scale?: number;
+    interactive?: boolean;
 }) {
     const originX = origin?.x ?? 0.5;
     const originY = origin?.y ?? 0.46;
-    const ref = useRef<HTMLCanvasElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const orbRef = useRef<HTMLDivElement>(null);
+    const glowRef = useRef<HTMLDivElement>(null);
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
-        const canvas = ref.current;
-        if (!canvas) return;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
+        const container = containerRef.current;
+        const orb = orbRef.current;
+        const glow = glowRef.current;
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (!container || !orb || !video || !canvas) return;
+        const context = canvas.getContext("2d");
+        if (!context) return;
 
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-        const mobile = window.matchMedia("(max-width: 768px)");
-        const style = getComputedStyle(canvas);
-        const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
-        const count = dust ? Math.max(0, Math.min(80, dustCount)) : 0;
-        let palette: string[] = [];
-        let sprites: HTMLCanvasElement[] = [];
-        let inkPalette: string[] = [];
-        let inkSprites: HTMLCanvasElement[] = [];
-        let linkColor = "";
-        let coreRingColor = "";
-        let coreLinkColor = "";
-        let coreSprite: HTMLCanvasElement | null = null;
-        let haloSprite: HTMLCanvasElement | null = null;
-        let darkStage = false;
-        const readPalette = () => {
-            darkStage = Boolean(canvas.closest(".dark")) || document.documentElement.classList.contains("dark");
-            palette = [
-                read("--brand", FALLBACK[0]),
-                read("--rose", FALLBACK[1]),
-                read("--mint", FALLBACK[2]),
-                read("--lavender", FALLBACK[3]),
-                read("--cyan", FALLBACK[4]),
-                read("--silver", FALLBACK[5]),
-            ];
-            sprites = palette.map(makeGlowSprite);
-            inkPalette = [
-                read("--brand-ink", "#7d5f2a"),
-                read("--rose-ink", "#96465c"),
-                read("--mint-ink", "#2f6b55"),
-                read("--lavender-ink", "#5a5396"),
-                read("--cyan-ink", "#3d6f85"),
-                read("--silver-ink", "#44403c"),
-            ];
-            inkSprites = inkPalette.map(makeGlowSprite);
-            linkColor = read("--muted-foreground", "#a5a6a1");
-            coreRingColor = darkStage ? read("--brand", FALLBACK[0]) : read("--brand-ink", "#7d5f2a");
-            coreLinkColor = darkStage ? palette[0] : coreRingColor;
-            const brand = read("--brand", FALLBACK[0]);
-            coreSprite = darkStage
-                ? makeOrbSprite("rgba(255, 252, 245, .98)", read("--brand-strong", FALLBACK[0]), read("--brand", FALLBACK[0]))
-                : makeOrbSprite("rgba(255, 255, 255, .9)", withAlpha(brand, "66"), withAlpha(brand, "1f"));
-            haloSprite = makeGlowSprite(darkStage ? read("--brand", FALLBACK[0]) : withAlpha(brand, "4d"));
-        };
-        readPalette();
-
-        let width = 0;
-        let height = 0;
+        const poster = new Image();
+        poster.src = ORB_POSTER;
         let raf = 0;
         let running = false;
-        let onScreen = true;
-        let clock = 0;
-        let driftTime = 0;
-        let last = 0;
-        let pointerX = 0;
-        let pointerY = 0;
-        let offsetX = 0;
-        let offsetY = 0;
-        let focalCoreSize = 120;
-        let focalNodes: FocalNode[] = [];
-        let focalLinks: FocalLink[] = [];
-        let focalSparks: Spark[] = [];
-        let dustParticles: DustParticle[] = [];
-        let introRunning = intro && !introPlayed.has(introKey) && !reduced.matches && !mobile.matches;
+        let width = 0;
+        let height = 0;
+        let glowX = 0;
+        let glowY = 0;
+        let targetX = 0;
+        let targetY = 0;
 
-        const buildScene = () => {
-            const base = Math.min(width, height);
-            focalCoreSize = clamp(base * 0.20, 96, 150);
-            const hubOrbit = base * 0.2;
-            const midOrbit = base * 0.36;
-            const hubCount = 7;
-            const midCount = Math.max(10, Math.min(18, Math.round(density * 0.55)));
-            const random = seeded(41);
-            const hubColors = [0, 1, 5];
-            const midColors = [2, 3, 4, 5];
-            const colors = darkStage ? palette : inkPalette;
-            const colorSprites = darkStage ? sprites : inkSprites;
-
-            focalNodes = Array.from({ length: hubCount }, (_, index): FocalNode => {
-                const colorIndex = hubColors[index % hubColors.length];
-                return {
-                    angle: -Math.PI / 2 + index * Math.PI * 2 / hubCount + (random() - 0.5) * 0.16,
-                    orbit: hubOrbit * (0.94 + random() * 0.12),
-                    radius: 4.2 + random() * 1.8,
-                    color: colors[colorIndex],
-                    sprite: colorSprites[colorIndex],
-                    seed: random() * Math.PI * 2,
-                    depth: 0,
-                    speed: 0.006 + random() * 0.004,
-                    tier: "hub",
-                    hub: index,
-                };
-            });
-            focalNodes.push(...Array.from({ length: midCount }, (_, index): FocalNode => {
-                const hub = index % hubCount;
-                const colorIndex = midColors[index % midColors.length];
-                return {
-                    angle: focalNodes[hub].angle + (index % 3 - 1) * 0.2 + (random() - 0.5) * 0.12,
-                    orbit: midOrbit * (0.9 + random() * 0.18),
-                    radius: 2.2 + random() * 1.2,
-                    color: colors[colorIndex],
-                    sprite: colorSprites[colorIndex],
-                    seed: random() * Math.PI * 2,
-                    depth: 1 + (index % 3) * 0.18,
-                    speed: 0.009 + random() * 0.005,
-                    tier: "mid",
-                    hub,
-                };
-            }));
-
-            focalLinks = [
-                ...Array.from({ length: hubCount }, (_, index) => ({
-                    from: -1,
-                    to: index,
-                    kind: "core" as const,
-                    bend: (index % 2 ? 1 : -1) * 0.12,
-                    phase: random(),
-                    speed: 0.18 + random() * 0.06,
-                })),
-                ...Array.from({ length: midCount }, (_, index) => ({
-                    from: focalNodes[hubCount + index].hub,
-                    to: hubCount + index,
-                    kind: "hub" as const,
-                    bend: (index % 2 ? 1 : -1) * 0.1,
-                    phase: random(),
-                    speed: 0.14 + random() * 0.05,
-                })),
-            ];
-            for (let index = 0; index < 4 && index * 2 + 1 < midCount; index++) {
-                focalLinks.push({
-                    from: hubCount + index * 2,
-                    to: hubCount + index * 2 + 1,
-                    kind: "resonance",
-                    bend: (index % 2 ? 1 : -1) * 0.18,
-                    phase: 0,
-                    speed: 0,
-                });
-            }
-
-            focalSparks = Array.from({ length: 48 }, (_, index) => ({
-                angle: index * 2.39996 + (random() - 0.5) * 0.3,
-                length: 0.04 + random() * 0.06,
-                width: 1 + random() * 1.4,
-                color: colors[[0, 5, 1][index % 3]],
-            }));
-        };
-
-        const buildDust = () => {
-            const dustRandom = seeded(71);
-            dustParticles = Array.from({ length: count }, (_, index) => ({
-                angle: index * 2.39996 + dustRandom() * 0.5,
-                speed: 0.035 + ((index * 37) % 100) / 100 * 0.06,
-                offset: ((index * 0.618034) % 1 + dustRandom() * 0.1) % 1,
-                wobble: (index % 2 ? 1 : -1) * (0.15 + (index % 7) * 0.05),
-                size: 0.8 + (index % 5) * 0.35,
-                brightness: 0.45 + (index % 3) * 0.25,
-                colorIndex: [0, 1, 3][index % 3],
-            }));
-        };
-
-        const resize = () => {
+        const draw = () => {
+            const clientWidth = canvas.clientWidth;
+            const clientHeight = canvas.clientHeight;
+            if (!clientWidth || !clientHeight) return;
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            width = canvas.clientWidth;
-            height = canvas.clientHeight;
-            canvas.width = Math.max(1, Math.round(width * dpr));
-            canvas.height = Math.max(1, Math.round(height * dpr));
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            buildScene();
-            buildDust();
-            draw(clock * 1000);
+            const pixelWidth = Math.round(clientWidth * dpr);
+            const pixelHeight = Math.round(clientHeight * dpr);
+            if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+                canvas.width = pixelWidth;
+                canvas.height = pixelHeight;
+            }
+            const videoReady = video.readyState >= 2 && video.videoWidth > 0;
+            const source = videoReady ? video : poster;
+            const sourceWidth = videoReady ? video.videoWidth : poster.naturalWidth;
+            const sourceHeight = videoReady ? video.videoHeight : poster.naturalHeight;
+            if (!sourceWidth || !sourceHeight) return;
+            const scale = Math.max(pixelWidth / sourceWidth, pixelHeight / sourceHeight);
+            const drawWidth = pixelWidth / scale;
+            const drawHeight = pixelHeight / scale;
+            context.clearRect(0, 0, pixelWidth, pixelHeight);
+            context.drawImage(source, (sourceWidth - drawWidth) / 2, (sourceHeight - drawHeight) / 2, drawWidth, drawHeight, 0, 0, pixelWidth, pixelHeight);
         };
 
-        const draw = (time: number) => {
-            if (!width || !height) return;
-            ctx.clearRect(0, 0, width, height);
-            const t = time / 1000;
-            const animated = !reduced.matches && !mobile.matches;
-            const introActive = introRunning && animated;
-            const pulseReveal = introActive ? clamp((t - 1.05) / 0.55, 0, 1) : 1;
-            const blend = darkStage ? "lighter" : "source-over";
-            const base = Math.min(width, height);
-            const originPX = originX * width + offsetX * 0.6;
-            const originPY = originY * height + offsetY * 0.6;
-            const positions: NodePosition[] = focalNodes.map((node) => {
-                const start = INTRO_START + node.depth * INTRO_STAGGER + node.seed * 0.04;
-                const progress = introActive ? clamp((t - start) / INTRO_FADE, 0, 1) : 1;
-                const angle = node.angle + driftTime * node.speed;
-                const orbit = node.orbit * (1 + Math.sin(clock * 0.35 + node.seed) * 0.012);
-                const finalX = originPX + Math.cos(angle) * orbit;
-                const finalY = originPY + Math.sin(angle) * orbit * 0.92;
-                const startRadius = focalCoreSize * 0.42 + node.seed * 2.5;
-                const startX = originPX + Math.cos(node.angle) * startRadius;
-                const startY = originPY + Math.sin(node.angle) * startRadius * 0.92;
-                const eased = easeOut(progress);
-                return [startX + (finalX - startX) * eased, startY + (finalY - startY) * eased, progress] as const;
-            });
-
-            if (dustParticles.length) {
-                const cx = originX * width + offsetX * 0.45;
-                const cy = originY * height + offsetY * 0.45;
-                const dustSprites = darkStage ? sprites : inkSprites;
-                ctx.globalCompositeOperation = blend;
-                for (const particle of dustParticles) {
-                    const phase = animated ? ((t * particle.speed + particle.offset) % 1 + 1) % 1 : particle.offset;
-                    const angle = particle.angle + phase * particle.wobble;
-                    const radius = base * (0.16 + phase * 0.34);
-                    const x = cx + Math.cos(angle) * radius;
-                    const y = cy + Math.sin(angle) * radius * 0.92;
-                    const alpha = Math.pow(Math.max(0, Math.sin(phase * Math.PI)), 1.3) * particle.brightness * 0.42;
-                    if (alpha <= 0.01) continue;
-                    const size = 4 + particle.size * 4 + phase * 10;
-                    const sprite = dustSprites[particle.colorIndex];
-                    if (!sprite) continue;
-                    ctx.globalAlpha = alpha;
-                    ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
-                }
-                ctx.globalCompositeOperation = "source-over";
-            }
-
-            const coreAppear = introActive ? clamp(t / 0.2, 0, 1) : 1;
-            const breathe = animated && !introActive ? 1 + Math.sin(clock * 1.4) * 0.03 : 1;
-            const coreScale = (0.4 + 0.6 * easeOut(coreAppear)) * breathe;
-            const coreSize = focalCoreSize * coreScale;
-            if (coreSprite && haloSprite) {
-                const haloSize = coreSize * 1.9;
-                ctx.globalCompositeOperation = blend;
-                ctx.globalAlpha = (darkStage ? 0.78 : 0.85) * coreAppear;
-                ctx.drawImage(coreSprite, originPX - coreSize / 2, originPY - coreSize / 2, coreSize, coreSize);
-                ctx.globalAlpha = (darkStage ? 0.32 : 0.22) * coreAppear;
-                ctx.drawImage(haloSprite, originPX - haloSize / 2, originPY - haloSize / 2, haloSize, haloSize);
-                ctx.globalCompositeOperation = "source-over";
-                ctx.globalAlpha = 0.35 * coreAppear;
-                ctx.strokeStyle = coreRingColor;
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.arc(originPX, originPY, coreSize * 0.575, 0, Math.PI * 2);
-                ctx.stroke();
-            }
-
-            if (animated && introActive && t >= 0.45) {
-                const progress = clamp((t - 0.45) / 0.9, 0, 1);
-                if (progress < 1) {
-                    const out = easeOut(progress);
-                    const reveal = clamp((t - 0.45) / 0.12, 0, 1);
-                    ctx.globalCompositeOperation = blend;
-                    ctx.lineCap = "round";
-                    for (const spark of focalSparks) {
-                        const from = focalCoreSize * 0.5;
-                        const to = from + spark.length * base + 24;
-                        const start = from + (to - from) * out * 0.15;
-                        const end = from + (to - from) * out;
-                        ctx.globalAlpha = Math.pow(1 - progress, 1.5) * reveal * (darkStage ? 0.55 : 0.32);
-                        ctx.strokeStyle = spark.color;
-                        ctx.lineWidth = spark.width;
-                        ctx.beginPath();
-                        ctx.moveTo(originPX + Math.cos(spark.angle) * start, originPY + Math.sin(spark.angle) * start * 0.92);
-                        ctx.lineTo(originPX + Math.cos(spark.angle) * end, originPY + Math.sin(spark.angle) * end * 0.92);
-                        ctx.stroke();
-                    }
-                    ctx.lineCap = "butt";
-                    ctx.globalCompositeOperation = "source-over";
-                }
-            }
-
-            const linkGeometry = (link: FocalLink) => {
-                const from = link.from < 0 ? [originPX, originPY, 1] as const : positions[link.from];
-                const to = positions[link.to];
-                const fromRadius = link.from < 0 ? focalCoreSize * 0.42 : focalNodes[link.from].radius * 1.7;
-                const toRadius = focalNodes[link.to].radius * 1.7;
-                const dx = to[0] - from[0];
-                const dy = to[1] - from[1];
-                const length = Math.hypot(dx, dy) || 1;
-                const ux = dx / length;
-                const uy = dy / length;
-                const sx = from[0] + ux * fromRadius;
-                const sy = from[1] + uy * fromRadius;
-                const ex = to[0] - ux * toRadius;
-                const ey = to[1] - uy * toRadius;
-                const bend = link.bend * length;
-                const mx = (sx + ex) / 2 - uy * bend;
-                const my = (sy + ey) / 2 + ux * bend;
-                return { sx, sy, ex, ey, mx, my, reveal: Math.min(from[2], to[2]) };
-            };
-
-            for (const link of focalLinks) {
-                const geometry = linkGeometry(link);
-                if (geometry.reveal <= 0.02) continue;
-                const coreLink = link.kind === "core";
-                ctx.globalCompositeOperation = "source-over";
-                ctx.strokeStyle = coreLink ? coreLinkColor : linkColor;
-                ctx.globalAlpha = (coreLink ? 0.55 : link.kind === "hub" ? 0.34 : 0.12) * geometry.reveal * geometry.reveal;
-                ctx.lineWidth = coreLink ? 1.4 : link.kind === "hub" ? 0.9 : 0.7;
-                ctx.beginPath();
-                ctx.moveTo(geometry.sx, geometry.sy);
-                ctx.quadraticCurveTo(geometry.mx, geometry.my, geometry.ex, geometry.ey);
-                ctx.stroke();
-            }
-
-            if (animated && pulseReveal > 0.02) {
-                const pulseSprite = (darkStage ? sprites : inkSprites)[0];
-                ctx.globalCompositeOperation = blend;
-                for (const link of focalLinks) {
-                    if (link.kind === "resonance") continue;
-                    const geometry = linkGeometry(link);
-                    if (geometry.reveal <= 0.1 || !pulseSprite) continue;
-                    const u = (t * link.speed + link.phase) % 1;
-                    const inv = 1 - u;
-                    const x = inv * inv * geometry.sx + 2 * inv * u * geometry.mx + u * u * geometry.ex;
-                    const y = inv * inv * geometry.sy + 2 * inv * u * geometry.my + u * u * geometry.ey;
-                    const alpha = Math.sin(u * Math.PI) * pulseReveal * (link.kind === "core" ? 0.95 : 0.6) * Math.min(1, geometry.reveal * 1.5);
-                    if (alpha <= 0.01) continue;
-                    ctx.globalAlpha = alpha;
-                    ctx.drawImage(pulseSprite, x - 7, y - 7, 14, 14);
-                }
-                ctx.globalCompositeOperation = "source-over";
-            }
-
-            ctx.globalCompositeOperation = blend;
-            positions.forEach(([x, y, progress], index) => {
-                if (progress <= 0.05) return;
-                const node = focalNodes[index];
-                const fade = progress * progress;
-                const radius = node.radius * (0.6 + 0.4 * progress);
-                if (node.tier === "hub") {
-                    ctx.globalAlpha = 0.4 * fade;
-                    ctx.drawImage(node.sprite, x - radius * 4.5, y - radius * 4.5, radius * 9, radius * 9);
-                    ctx.globalAlpha = 0.45 * fade;
-                    ctx.strokeStyle = node.color;
-                    ctx.lineWidth = 1;
-                    ctx.beginPath();
-                    ctx.arc(x, y, radius + 3, 0, Math.PI * 2);
-                    ctx.stroke();
-                }
-                ctx.globalAlpha = (node.tier === "hub" ? 0.9 : 0.68) * fade;
-                ctx.fillStyle = node.color;
-                ctx.beginPath();
-                ctx.arc(x, y, radius, 0, Math.PI * 2);
-                ctx.fill();
-            });
-
-            if (introActive && t > 0.05) introPlayed.add(introKey);
-            if (introRunning && t >= INTRO_TOTAL) introRunning = false;
-            ctx.globalCompositeOperation = "source-over";
-            ctx.globalAlpha = 1;
-        };
-
-        const frame = (time: number) => {
+        const frame = () => {
             if (!running) return;
-            if (!last) last = time;
-            const delta = Math.max(0, Math.min(0.05, (time - last) / 1000));
-            last = time;
-            clock += delta;
-            if (!introRunning) driftTime += delta;
-            offsetX += ((interactive ? pointerX : 0) - offsetX) * 0.04;
-            offsetY += ((interactive ? pointerY : 0) - offsetY) * 0.04;
-            draw(clock * 1000);
+            draw();
+            if (glow) {
+                glowX += (targetX - glowX) * 0.08;
+                glowY += (targetY - glowY) * 0.08;
+                glow.style.transform = `translate3d(${(glowX - 320).toFixed(1)}px, ${(glowY - 320).toFixed(1)}px, 0)`;
+                const nx = width ? Math.max(-1, Math.min(1, (glowX - width / 2) / (width / 2))) : 0;
+                const ny = height ? Math.max(-1, Math.min(1, (glowY - height / 2) / (height / 2))) : 0;
+                orb.style.setProperty("--orb-dx", `${(-nx * 16).toFixed(1)}px`);
+                orb.style.setProperty("--orb-dy", `${(-ny * 12).toFixed(1)}px`);
+            }
             raf = requestAnimationFrame(frame);
         };
 
+        const onPointerMove = (event: PointerEvent) => {
+            if (!glow || event.pointerType !== "mouse" || reduced.matches) return;
+            const bounds = container.getBoundingClientRect();
+            const inside = event.clientX >= bounds.left && event.clientX <= bounds.left + bounds.width
+                && event.clientY >= bounds.top && event.clientY <= bounds.top + bounds.height;
+            if (!inside) {
+                glow.classList.remove("is-active");
+                return;
+            }
+            glow.classList.add("is-active");
+            targetX = event.clientX - bounds.left;
+            targetY = event.clientY - bounds.top;
+        };
+        const trackPointer = interactive && window.matchMedia("(pointer: fine)").matches;
+        if (trackPointer) window.addEventListener("pointermove", onPointerMove, { passive: true });
+
         const start = () => {
-            if (running || !onScreen || reduced.matches || mobile.matches || document.hidden || canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
+            if (running || reduced.matches || document.hidden || !width || !height) return;
             running = true;
-            last = 0;
+            void video.play().catch(() => {});
             raf = requestAnimationFrame(frame);
         };
 
         const stop = () => {
             running = false;
-            last = 0;
             cancelAnimationFrame(raf);
+            video.pause();
         };
 
-        const onPointer = (event: PointerEvent) => {
-            if (!interactive || reduced.matches || mobile.matches) return;
-            const rect = canvas.getBoundingClientRect();
-            const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-            pointerX = inside ? ((event.clientX - rect.left) / rect.width - 0.5) * 18 : 0;
-            pointerY = inside ? ((event.clientY - rect.top) / rect.height - 0.5) * 12 : 0;
+        const measure = () => {
+            width = container.clientWidth;
+            height = container.clientHeight;
+            if (!width || !height) return;
+            const size = Math.max(200, Math.min(760, Math.min(width, height) * scale));
+            orb.style.width = `${size}px`;
+            orb.style.height = `${size}px`;
+            orb.style.left = `${originX * width}px`;
+            orb.style.top = `${originY * height}px`;
+            if (glow && !glowX && !glowY) {
+                glowX = targetX = width / 2;
+                glowY = targetY = height / 2;
+                glow.style.transform = `translate3d(${(glowX - 320).toFixed(1)}px, ${(glowY - 320).toFixed(1)}px, 0)`;
+            }
+            draw();
         };
 
+        const onMedia = () => {
+            stop();
+            draw();
+            if (!reduced.matches) start();
+        };
         const onVisibility = () => {
             if (document.hidden) stop();
             else start();
         };
 
-        const onMedia = () => {
-            stop();
-            if (reduced.matches || mobile.matches) introRunning = false;
-            draw(clock * 1000);
-            if (!reduced.matches && !mobile.matches) start();
-        };
-
-        resize();
-        const observer = new ResizeObserver(() => {
-            resize();
-            if (canvas.clientWidth === 0 || canvas.clientHeight === 0) {
-                stop();
-                return;
-            }
-            start();
-            if (running) draw(clock * 1000);
-        });
-        observer.observe(canvas);
-        const themeObserver = new MutationObserver(() => {
-            readPalette();
-            resize();
-            if (running) draw(clock * 1000);
-        });
-        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+        poster.addEventListener("load", draw);
+        video.addEventListener("loadeddata", draw);
+        const resizeObserver = new ResizeObserver(measure);
+        resizeObserver.observe(container);
         const screenObserver = new IntersectionObserver(
             ([entry]) => {
-                onScreen = entry.isIntersecting;
-                if (!onScreen) stop();
-                else start();
+                if (entry.isIntersecting) start();
+                else stop();
             },
             { threshold: 0 },
         );
-        screenObserver.observe(canvas);
-        window.addEventListener("pointermove", onPointer, { passive: true });
+        screenObserver.observe(container);
         document.addEventListener("visibilitychange", onVisibility);
         reduced.addEventListener("change", onMedia);
-        mobile.addEventListener("change", onMedia);
+        measure();
         start();
 
         return () => {
             stop();
-            observer.disconnect();
-            themeObserver.disconnect();
+            if (trackPointer) window.removeEventListener("pointermove", onPointerMove);
+            poster.removeEventListener("load", draw);
+            video.removeEventListener("loadeddata", draw);
+            resizeObserver.disconnect();
             screenObserver.disconnect();
-            window.removeEventListener("pointermove", onPointer);
             document.removeEventListener("visibilitychange", onVisibility);
             reduced.removeEventListener("change", onMedia);
-            mobile.removeEventListener("change", onMedia);
         };
-    }, [density, interactive, dust, dustCount, intro, introKey, originX, originY]);
+    }, [originX, originY, scale, interactive]);
 
-    return <canvas ref={ref} className={cn("pointer-events-none", className)} aria-hidden="true" />;
+    return (
+        <div ref={containerRef} className={cn("pointer-events-none absolute inset-0 overflow-visible", className)} aria-hidden="true">
+            {interactive ? <div ref={glowRef} className="neural-pointer-glow" /> : null}
+            <div ref={orbRef} className="neural-video-orb">
+                <div className="neural-video-orb-halo" />
+                <video ref={videoRef} className="absolute inset-0 h-full w-full opacity-0" poster={ORB_POSTER} muted loop playsInline preload="auto">
+                    <source src="/media/orb.webm" type="video/webm" />
+                    <source src={ORB_VIDEO} type="video/mp4" />
+                </video>
+                <canvas ref={canvasRef} className="neural-video-orb-canvas" />
+            </div>
+        </div>
+    );
 }

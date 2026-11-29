@@ -70,7 +70,7 @@ function LoginContent() {
         <main className="flex h-full min-h-0 items-center justify-center overflow-y-auto bg-transparent px-4 py-8 sm:px-6 sm:py-12">
             <div className="relative grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-border bg-card/60 shadow-[0_40px_90px_-60px_rgba(0,0,0,0.8)] backdrop-blur-xl lg:grid-cols-[1.08fr_1fr]">
                 <aside className="dark relative isolate hidden flex-col justify-between overflow-hidden border-r border-border/70 bg-background p-10 lg:flex">
-                    <NeuralField className="absolute inset-0 h-full w-full opacity-[.65] [mask-image:linear-gradient(90deg,transparent_0%,#000_24%,#000_86%,transparent_100%)]" density={34} interactive dust intro introKey="login" origin={{ x: 0.82, y: 0.52 }} />
+                    <NeuralField className="absolute inset-0 h-full w-full opacity-[.65] [mask-image:linear-gradient(90deg,transparent_0%,#000_24%,#000_86%,transparent_100%)]" origin={{ x: 0.82, y: 0.52 }} />
                     <div aria-hidden className="stage-halo pointer-events-none absolute -left-16 top-1/4 size-[360px] rounded-full bg-[radial-gradient(circle,var(--brand-soft),transparent_70%)] blur-2xl" />
                     <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_oklch,var(--background)_82%,transparent)_38%,transparent_72%)]" />
                     <div className="relative">

@@ -9,6 +9,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@property --composer-beam-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
 @theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -68,6 +74,8 @@
 }
 
 :root {
+    /* 顶部导航 + 可选公告条的实际占位高度，供首页 hero 填满首屏使用 */
+    --app-chrome-height: calc(60px + var(--app-announcement-offset, 0px));
     --radius: 0.75rem;
     --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace;
 
@@ -291,6 +299,10 @@
         .pending-sweep {
             animation: none !important;
             opacity: 0;
+        }
+        .composer-beam::before,
+        .composer-beam::after {
+            animation: none;
         }
     }
 }
@@ -1297,5 +1309,350 @@ html[data-desktop-shell] .desktop-window-fallback {
 .ant-drawer .ant-select .ant-select-selector {
     border-color: color-mix(in oklch, var(--foreground) 16%, transparent) !important;
     background: color-mix(in oklch, var(--background) 72%, transparent) !important;
+}
+
+/* 首页创作框双激光描边：两束光沿圆角逆时针绕行，颜色随区域在玫瑰/香槟之间过渡 */
+.composer-beam {
+    position: relative;
+}
+
+.composer-beam::before,
+.composer-beam::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    --composer-beam-angle: 0deg;
+    background: conic-gradient(
+        from 0deg,
+        var(--rose-ink) 0deg 92deg,
+        color-mix(in oklch, var(--rose-ink) 55%, var(--brand-ink)) 114deg,
+        var(--brand-ink) 136deg 264deg,
+        color-mix(in oklch, var(--brand-ink) 55%, var(--rose-ink)) 286deg,
+        var(--rose-ink) 316deg 360deg
+    );
+    -webkit-mask:
+        conic-gradient(
+            from var(--composer-beam-angle),
+            #000 0deg,
+            rgb(0 0 0 / 72%) 4deg,
+            rgb(0 0 0 / 28%) 9deg,
+            rgb(0 0 0 / 7%) 15deg,
+            transparent 20deg,
+            transparent 160deg,
+            #000 180deg,
+            rgb(0 0 0 / 72%) 184deg,
+            rgb(0 0 0 / 28%) 189deg,
+            rgb(0 0 0 / 7%) 195deg,
+            transparent 200deg,
+            transparent 360deg
+        ),
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: source-in, xor;
+    mask:
+        conic-gradient(
+            from var(--composer-beam-angle),
+            #000 0deg,
+            rgb(0 0 0 / 72%) 4deg,
+            rgb(0 0 0 / 28%) 9deg,
+            rgb(0 0 0 / 7%) 15deg,
+            transparent 20deg,
+            transparent 160deg,
+            #000 180deg,
+            rgb(0 0 0 / 72%) 184deg,
+            rgb(0 0 0 / 28%) 189deg,
+            rgb(0 0 0 / 7%) 195deg,
+            transparent 200deg,
+            transparent 360deg
+        ),
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    mask-composite: intersect, exclude;
+    filter: blur(0.7px);
+    animation: composer-beam-spin 26s linear infinite;
+}
+
+.composer-beam::after {
+    inset: -3px;
+    padding: 3px;
+    filter: blur(4px);
+    opacity: 0.12;
+}
+
+.composer-beam::before,
+.composer-beam::after {
+    transition: opacity 0.25s ease;
+}
+
+.composer-beam::before {
+    opacity: 0.24;
+}
+
+.composer-beam::after {
+    opacity: 0.12;
+}
+
+.composer-beam:hover::before,
+.composer-beam:focus-within::before {
+    opacity: 0.95;
+    animation-duration: 7s;
+}
+
+.composer-beam:hover::after,
+.composer-beam:focus-within::after {
+    opacity: 0.6;
+    animation-duration: 7s;
+}
+
+@supports not (mask-composite: intersect) {
+    .composer-beam::before,
+    .composer-beam::after {
+        display: none;
+    }
+}
+
+@keyframes composer-beam-spin {
+    to {
+        --composer-beam-angle: -360deg;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .composer-beam::before,
+    .composer-beam::after {
+        animation: none;
+    }
+}
+
+/* 视频光球：隐藏 video 负责解码，canvas 逐帧绘制以兼容内置浏览器 */
+.neural-video-orb {
+    position: absolute;
+    transform: translate(calc(-50% + var(--orb-dx, 0px)), calc(-50% + var(--orb-dy, 0px)));
+    pointer-events: none;
+    will-change: transform;
+    animation: neural-orb-reveal 1.6s ease-out 0.15s both;
+}
+
+.neural-video-orb::before {
+    content: "";
+    position: absolute;
+    inset: -5%;
+    border-radius: 50%;
+    border: 1px solid color-mix(in oklch, var(--brand) 70%, transparent);
+    box-shadow: 0 0 28px -6px color-mix(in oklch, var(--brand) 60%, transparent);
+    opacity: 0;
+    animation: neural-orb-ring 9s cubic-bezier(0.2, 0.6, 0.2, 1) infinite;
+}
+
+.neural-video-orb-halo {
+    position: absolute;
+    inset: -45%;
+    border-radius: 50%;
+    background: radial-gradient(circle closest-side, color-mix(in oklch, var(--brand) 24%, transparent), transparent 70%);
+    filter: blur(18px);
+    opacity: 0.3;
+    animation: neural-orb-breathe 5.5s ease-in-out infinite;
+}
+
+.neural-video-orb::after {
+    content: "";
+    position: absolute;
+    inset: -38%;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle closest-side, transparent 38%, color-mix(in oklch, var(--background) 76%, transparent) 64%, var(--background) 92%);
+}
+
+.neural-video-orb-canvas {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: brightness(0.92) contrast(1.08) saturate(1.05);
+    -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%, #000 50%, rgb(0 0 0 / 82%) 64%, rgb(0 0 0 / 38%) 78%, transparent 90%);
+    mask-image: radial-gradient(circle closest-side at 50% 50%, #000 50%, rgb(0 0 0 / 82%) 64%, rgb(0 0 0 / 38%) 78%, transparent 90%);
+}
+
+.dark .neural-video-orb-canvas {
+    filter: brightness(0.96) contrast(1.1) saturate(1.05);
+    mix-blend-mode: screen;
+}
+
+@keyframes neural-orb-breathe {
+    50% {
+        transform: scale(1.04);
+        opacity: 0.72;
+    }
+}
+
+@keyframes neural-orb-reveal {
+    from {
+        opacity: 0;
+        filter: blur(18px);
+    }
+}
+
+@keyframes neural-orb-ring {
+    0%,
+    64% {
+        transform: scale(0.9);
+        opacity: 0;
+    }
+
+    70% {
+        opacity: 0.55;
+    }
+
+    100% {
+        transform: scale(1.18);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .neural-video-orb-halo {
+        animation: none;
+    }
+}
+
+/* ───────────────── 首页光效与指针交互 ───────────────── */
+
+/* 指针聚光：跟随鼠标的香槟柔光，由 NeuralField 逐帧定位 */
+.neural-pointer-glow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 640px;
+    height: 640px;
+    border-radius: 50%;
+    background: radial-gradient(circle closest-side, color-mix(in oklch, var(--brand) 34%, transparent), transparent 72%);
+    filter: blur(36px);
+    opacity: 0;
+    transition: opacity 0.7s ease;
+    will-change: transform, opacity;
+}
+
+.neural-pointer-glow.is-active {
+    opacity: 0.95;
+}
+
+.dark .neural-pointer-glow {
+    mix-blend-mode: screen;
+}
+
+/* 标题：银白到香槟的渐变字，入场时一道高光扫过 */
+.hero-title {
+    color: var(--foreground);
+}
+
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+    .hero-title {
+        background-image:
+            linear-gradient(105deg, transparent 42%, color-mix(in oklch, var(--brand) 55%, white) 50%, transparent 58%),
+            linear-gradient(180deg, var(--foreground) 16%, color-mix(in oklch, var(--foreground) 62%, var(--brand-ink)) 100%);
+        background-size: 280% 100%, 100% 100%;
+        background-repeat: no-repeat;
+        background-position: 120% 0, 0 0;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        animation: hero-title-sheen 1.9s cubic-bezier(0.25, 0.6, 0.2, 1) 0.5s both;
+    }
+}
+
+@keyframes hero-title-sheen {
+    from {
+        background-position: 120% 0, 0 0;
+    }
+
+    to {
+        background-position: -80% 0, 0 0;
+    }
+}
+
+/* 首屏分段入场 */
+@keyframes hero-rise {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+        filter: blur(6px);
+    }
+}
+
+.hero-rise {
+    animation: hero-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--rise-delay, 0s);
+}
+
+/* 卡片光标聚光与同组降亮 */
+.card-spotlight {
+    isolation: isolate;
+}
+
+.card-spotlight::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, 40%), color-mix(in oklch, var(--tool, var(--brand)) 22%, transparent), transparent 72%);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+}
+
+.tool-spotlight-group > .card-spotlight {
+    transition: opacity 0.22s ease, border-color 0.22s ease, background-color 0.22s ease, color 0.22s ease;
+}
+
+.card-spotlight .tool-icon {
+    transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease;
+}
+
+@media (hover: hover) {
+    .card-spotlight:hover::before {
+        opacity: 1;
+    }
+
+    .tool-spotlight-group:hover > .card-spotlight:not(:hover) {
+        opacity: 0.68;
+    }
+
+    .card-spotlight:hover .tool-icon {
+        color: var(--tool-ink, var(--brand-ink));
+        border-color: color-mix(in oklch, var(--tool, var(--brand)) 40%, transparent);
+        box-shadow: 0 0 24px -12px var(--tool, var(--brand));
+    }
+}
+
+/* 全页胶片颗粒 */
+.home-grain {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 160px 160px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-title,
+    .hero-rise,
+    .neural-video-orb,
+    .neural-video-orb::before {
+        animation: none;
+    }
+
+    .card-spotlight::before {
+        display: none;
+    }
+
+    .tool-spotlight-group:hover > .card-spotlight:not(:hover) {
+        opacity: 1;
+    }
 }
 
