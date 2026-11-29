@@ -1,9 +1,11 @@
 import { isTeamorouterBaseUrl } from "@/lib/gemini";
 import { normalizeSeedanceRatio } from "@/lib/seedance-video";
+import { teamorouterVideoSpec } from "@/lib/teamorouter-video";
 import { imageToDataUrl } from "@/services/image-storage";
 import { channelIdForActiveModel, localChannelForActiveModel, type AiConfig } from "@/stores/use-config-store";
 import type { VideoReferenceInput } from "../types";
 import { normalizeVideoResolution, publicHttpUrl } from "./shared";
+import { createTeamorouterVideoBody } from "./teamorouter-payload";
 
 /** TeamoRouter 视频走 OpenAI-Videos 契约（/v1/videos），而非其 Gemini 原生图片接口。 */
 export function isTeamoVideoConfig(config: AiConfig) {
@@ -50,6 +52,12 @@ function miniMaxAspectRatio(config: AiConfig) {
 }
 
 export async function createTeamoVideoRequestBody(config: AiConfig, model: string, prompt: string, input: Required<VideoReferenceInput>) {
+    const spec = teamorouterVideoSpec(config, model);
+    if (spec) return createTeamorouterVideoBody({ config, model, prompt, spec, input });
+    return createLegacyTeamoVideoRequestBody(config, model, prompt, input);
+}
+
+async function createLegacyTeamoVideoRequestBody(config: AiConfig, model: string, prompt: string, input: Required<VideoReferenceInput>) {
     const body: Record<string, unknown> = isMiniMaxModel(model)
         ? { model, prompt, seconds: miniMaxSeconds(config), aspect_ratio: miniMaxAspectRatio(config) }
         : { model, prompt, seconds: teamoVideoSeconds(config), size: teamoVideoSize(config) };

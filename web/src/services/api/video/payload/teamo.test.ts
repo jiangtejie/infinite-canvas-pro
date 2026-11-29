@@ -203,3 +203,19 @@ test("TeamoRouter 云端渠道支持官方 teamorouter.com", () => {
     });
     assert.equal(isTeamoVideoConfig(remote), true);
 });
+
+test("TeamoRouter 有 spec 时使用目录驱动 serializer", async () => {
+    const local = config({
+        baseUrl: "https://api.teamorouter.com",
+        activeChannelId: "teamo",
+        videoChannelId: "teamo",
+        videoSeconds: "15",
+        vquality: "4k",
+        size: "16:9",
+        localChannels: [{ id: "teamo", protocol: "openai", name: "teamo", baseUrl: "https://api.teamorouter.com", apiKey: "k", models: [config().model], videoModelSpecs: { [config().model]: { durations: ["4s", "15s"], resolutions: ["480p", "720p", "1080p", "4k"], aspectRatios: ["16:9", "9:16"], imageInput: true, endImageInput: true, referenceImages: false, videoInput: false, audioInput: false, audio: true, audioConfigurable: true } } }],
+    });
+    const body = await createVideoRequestBody(local, local.model, "p", emptyInput);
+    assert.equal((body as Record<string, unknown>).seconds, "15");
+    assert.equal((body as Record<string, unknown>).size, "3840x2160");
+    assert.equal((body as Record<string, unknown>).audio, false);
+});

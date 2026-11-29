@@ -579,7 +579,7 @@ export default function VideoPage() {
             if (!token) { message.error("工作流生成需要先登录"); return null; }
             return { text, model: modelValue, config: { ...configValue, videoNegativePrompt: currentNegativePrompt }, references: [...referenceItems], firstFrame: firstFrameItem, lastFrame: lastFrameItem, videoReferences: [...videoReferenceItems], audioReferences: [...audioReferenceItems], taskCount: normalizeVideoCount(taskCountValue), workflowRef };
         }
-        const issue = validateVideoRequest({ config: configValue, model: modelValue, prompt: text, references: referenceItems, videoReferences: videoReferenceItems, elementList: configValue.videoElementList, configReady: isAiConfigReady(configValue, modelValue) });
+        const issue = validateVideoRequest({ config: configValue, model: modelValue, prompt: text, references: referenceItems, videoReferences: videoReferenceItems, audioReferences: audioReferenceItems, firstFrame: firstFrameItem, lastFrame: lastFrameItem, elementList: configValue.videoElementList, configReady: isAiConfigReady(configValue, modelValue) });
         if (issue) {
             if (issue.tone === "config") {
                 message.warning(issue.message);

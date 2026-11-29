@@ -77,3 +77,31 @@ test("frame references are enabled for workflows and supported non-kling models"
     assert.equal(videoFrameReferencesEnabled(withModel("bytedance-seedance-2", "openai"), "bytedance-seedance-2"), true);
     assert.equal(videoFrameReferencesEnabled(withModel("m", "openai"), "m"), false);
 });
+
+const teamorouterSpec = (patch: Record<string, boolean> = {}) => ({
+    durations: ["4s", "15s"],
+    resolutions: ["720p"],
+    aspectRatios: ["16:9"],
+    imageInput: true,
+    endImageInput: true,
+    referenceImages: true,
+    videoInput: true,
+    audioInput: true,
+    audio: true,
+    audioConfigurable: true,
+    ...patch,
+});
+
+const teamorouterConfig = (specPatch: Record<string, boolean> = {}) => config({
+    videoChannelId: "teamo",
+    activeChannelId: "teamo",
+    localChannels: [{ id: "teamo", protocol: "openai", name: "teamo", baseUrl: "https://api.teamorouter.com", apiKey: "k", models: ["m"], videoModelSpecs: { m: teamorouterSpec(specPatch) } }],
+});
+
+test("teamorouter capacities and frames follow model spec", () => {
+    assert.deepEqual(capacity(videoReferenceCapacity(teamorouterConfig(), "m")), { images: 30, videos: 10, audios: 10 });
+    assert.equal(videoFrameReferencesEnabled(teamorouterConfig(), "m"), true);
+    const text = teamorouterConfig({ imageInput: false, endImageInput: false, referenceImages: false, videoInput: false, audioInput: false });
+    assert.deepEqual(capacity(videoReferenceCapacity(text, "m")), { images: 0, videos: 0, audios: 0 });
+    assert.equal(videoFrameReferencesEnabled(text, "m"), false);
+});

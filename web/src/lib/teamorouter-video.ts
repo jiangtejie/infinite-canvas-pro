@@ -1,5 +1,7 @@
 import { normalizeSeedanceRatio } from "@/lib/seedance-video";
 import { channelIdForActiveModel, localChannelForActiveModel, type AiConfig } from "@/stores/use-config-store";
+import type { ReferenceImage } from "@/types/image";
+import type { ReferenceAudio, ReferenceVideo } from "@/types/media";
 
 export type TeamorouterVideoModelSpec = {
     name?: string;
@@ -88,4 +90,79 @@ export function teamorouterAspectRatio(spec: TeamorouterVideoModelSpec, value: s
 export function teamorouterRatioPreview(value: string) {
     const [width, height] = value.split(":").map((part) => Number(part) || 0);
     return width > 0 && height > 0 ? { width, height } : { width: 1, height: 1 };
+}
+
+export const TEAMOROUTER_REFERENCE_LIMITS = {
+    images: 30,
+    videos: 10,
+    audios: 10,
+    imageMaxBytes: 30 * 1024 * 1024,
+    videoMaxBytes: 50 * 1024 * 1024,
+    audioMaxBytes: 15 * 1024 * 1024,
+    maxDurationMs: 15_000,
+    totalDurationMs: 15_000,
+};
+
+export function teamorouterResolutionMatch(spec: TeamorouterVideoModelSpec, value: string) {
+    const normalized = value.trim().toLowerCase();
+    return spec.resolutions.find((item) => item.toLowerCase() === normalized || item.toLowerCase() === `${normalized}p`) || "";
+}
+
+export function teamorouterAspectRatioMatch(spec: TeamorouterVideoModelSpec, value: string) {
+    const direct = value.trim();
+    if (spec.aspectRatios.includes(direct)) return direct;
+    const ratio = normalizeSeedanceRatio(direct);
+    return spec.aspectRatios.includes(ratio) ? ratio : "";
+}
+
+export function teamorouterSmartDuration(spec: TeamorouterVideoModelSpec) {
+    return spec.durations.map((value) => value.trim()).find((value) => value === "-1" || value.toLowerCase() === "auto") || "";
+}
+
+export function teamorouterVideoIssue({ config, spec, prompt, references, videoReferences, audioReferences, firstFrame, lastFrame }: {
+    config: AiConfig;
+    spec: TeamorouterVideoModelSpec;
+    prompt: string;
+    references: ReferenceImage[];
+    videoReferences: ReferenceVideo[];
+    audioReferences: ReferenceAudio[];
+    firstFrame: ReferenceImage | null;
+    lastFrame: ReferenceImage | null;
+}) {
+    if (spec.promptCharacterLimit && prompt.length > spec.promptCharacterLimit) return `提示词超过该模型上限（${spec.promptCharacterLimit} 字）`;
+    const options = teamorouterDurationOptions(spec);
+    const raw = String(config.videoSeconds ?? "").trim();
+    const smart = teamorouterSmartDuration(spec);
+    if (raw === "-1" || raw.toLowerCase() === "auto") {
+        if (!smart) return "当前模型不支持智能时长，请选择目录中的固定时长";
+    } else if (!Number.isFinite(Number(raw)) || Number(raw) <= 0) {
+        return "请选择有效的视频时长";
+    } else if (options.length && !options.includes(Number(raw))) {
+        return `当前模型支持时长：${options.map(String).join("/")} 秒`;
+    }
+    if (spec.resolutions.length && !teamorouterResolutionMatch(spec, config.vquality)) return "当前模型不支持所选分辨率";
+    if (spec.aspectRatios.length && !teamorouterAspectRatioMatch(spec, config.size)) return "当前模型不支持所选画幅";
+    if (lastFrame && !spec.endImageInput) return "当前模型不支持尾帧";
+    if (firstFrame && !spec.imageInput) return "当前模型不支持图片输入";
+    if (!spec.referenceImages && references.length > (spec.imageInput ? 1 : 0)) return `当前模型参考图最多 ${spec.imageInput ? 1 : 0} 张`;
+    if (spec.referenceImages && references.length > TEAMOROUTER_REFERENCE_LIMITS.images) return `参考图最多 ${TEAMOROUTER_REFERENCE_LIMITS.images} 张`;
+    if (!spec.referenceImages && firstFrame && references.length) return "已有首帧时请移除普通参考图";
+    if (videoReferences.length && !spec.videoInput) return "当前模型不支持视频参考";
+    if (videoReferences.length > TEAMOROUTER_REFERENCE_LIMITS.videos) return `参考视频最多 ${TEAMOROUTER_REFERENCE_LIMITS.videos} 个`;
+    let totalVideoMs = 0;
+    for (const video of videoReferences) {
+        if (video.bytes && video.bytes > TEAMOROUTER_REFERENCE_LIMITS.videoMaxBytes) return "参考视频超过 50MB";
+        if (video.durationMs) {
+            if (video.durationMs < 2000 || video.durationMs > TEAMOROUTER_REFERENCE_LIMITS.maxDurationMs) return "参考视频时长需要在 2-15 秒之间";
+            totalVideoMs += video.durationMs;
+        }
+    }
+    if (totalVideoMs > TEAMOROUTER_REFERENCE_LIMITS.totalDurationMs) return "参考视频总时长不能超过 15 秒";
+    if (audioReferences.length && !spec.audioInput) return "当前模型不支持参考音频";
+    if (audioReferences.length && !references.length && !videoReferences.length && !firstFrame && !lastFrame) return "参考音频需要同时提供参考图片或参考视频";
+    if (audioReferences.length > TEAMOROUTER_REFERENCE_LIMITS.audios) return `参考音频最多 ${TEAMOROUTER_REFERENCE_LIMITS.audios} 个`;
+    for (const audio of audioReferences) {
+        if (audio.durationMs && (audio.durationMs < 2000 || audio.durationMs > TEAMOROUTER_REFERENCE_LIMITS.maxDurationMs)) return "参考音频时长需要在 2-15 秒之间";
+    }
+    return null;
 }

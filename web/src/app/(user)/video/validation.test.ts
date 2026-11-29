@@ -24,6 +24,9 @@ const input = (patch: Record<string, unknown> = {}) => ({
     prompt: "镜头推近",
     references: [],
     videoReferences: [],
+    audioReferences: [],
+    firstFrame: null,
+    lastFrame: null,
     elementList: undefined,
     configReady: true,
     ...patch,
@@ -78,4 +81,21 @@ test("seedance reference videos keep their duration rules", () => {
 
 test("a well formed request passes validation", () => {
     assert.equal(validateVideoRequest(input()), null);
+});
+
+test("teamorouter spec 拦截不支持尾帧与超长提示词", () => {
+    const teamorouter = baseConfig({
+        model: "m",
+        videoModel: "m",
+        videoSeconds: "8",
+        vquality: "720p",
+        size: "16:9",
+        activeChannelId: "c1",
+        videoChannelId: "c1",
+        localChannels: [{ id: "c1", protocol: "openai", name: "teamo", baseUrl: "https://api.teamorouter.com", apiKey: "k", models: ["m"], videoModelSpecs: { m: { durations: ["4s", "8s"], resolutions: ["720p"], aspectRatios: ["16:9"], promptCharacterLimit: 5, imageInput: true, videoInput: false, audioInput: false, audio: false, audioConfigurable: false, endImageInput: false, referenceImages: false } } }],
+    });
+    const frame = { id: "f", name: "f.png", type: "image/png", dataUrl: "data:image/png;base64,AAAA" };
+    assert.match(validateVideoRequest(input({ config: teamorouter, model: "m", lastFrame: frame }))?.message || "", /尾帧/);
+    assert.match(validateVideoRequest(input({ config: teamorouter, model: "m", prompt: "123456" }))?.message || "", /上限/);
+    assert.equal(validateVideoRequest(input({ config: teamorouter, model: "m", firstFrame: frame })), null);
 });

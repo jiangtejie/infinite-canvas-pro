@@ -1,30 +1,39 @@
 import { isAutoDLConfig } from "@/lib/autodl";
 import { isMiniMaxH3Config } from "@/lib/minimax-video";
 import { boolConfig, seedanceVideoReferenceError, seedanceVideoReferenceHint } from "@/lib/seedance-video";
+import { teamorouterVideoIssue, teamorouterVideoSpec } from "@/lib/teamorouter-video";
 import { videoReferenceLimits } from "@/lib/video-reference-limits";
 import { isAgnesVideoV25Model } from "@/lib/video-model-capabilities";
 import { isAPIMartKlingV26Config, isAPIMartKlingV3Config, isKIEKlingV3Config, kieKlingOmniVariant } from "@/services/api/protocols/kling-models";
 import type { AiConfig, VideoElementItem } from "@/stores/use-config-store";
 import type { ReferenceImage } from "@/types/image";
-import type { ReferenceVideo } from "@/types/media";
+import type { ReferenceAudio, ReferenceVideo } from "@/types/media";
 
 import { validateKlingElementList } from "./history";
 
 export type VideoRequestIssue = { tone: "error" | "config"; message: string };
 
 /** 视频提交前的业务规则校验；页面只负责按 tone 弹提示或打开配置。 */
-export function validateVideoRequest({ config, model, prompt, references, videoReferences, elementList, configReady }: {
+export function validateVideoRequest({ config, model, prompt, references, videoReferences, audioReferences, firstFrame, lastFrame, elementList, configReady }: {
     config: AiConfig;
     model: string;
     prompt: string;
     references: ReferenceImage[];
     videoReferences: ReferenceVideo[];
+    audioReferences: ReferenceAudio[];
+    firstFrame: ReferenceImage | null;
+    lastFrame: ReferenceImage | null;
     elementList: VideoElementItem[] | undefined;
     configReady: boolean;
 }): VideoRequestIssue | null {
     const autodl = isAutoDLConfig(config, model);
     if (!prompt.trim() && !autodl) return { tone: "error", message: "请输入视频提示词" };
     if (!configReady) return { tone: "config", message: "请先完成配置" };
+    const teamorouterSpec = teamorouterVideoSpec(config, model);
+    if (teamorouterSpec) {
+        const issue = teamorouterVideoIssue({ config, spec: teamorouterSpec, prompt, references, videoReferences, audioReferences, firstFrame, lastFrame });
+        return issue ? { tone: "error", message: issue } : null;
+    }
     const klingV26 = isAPIMartKlingV26Config(config, model);
     const klingV3 = isAPIMartKlingV3Config(config, model) || isKIEKlingV3Config(config, model);
     const kling = klingV26 || klingV3;

@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Input, Slider, Switch } from "antd";
 
 import { ImageSettingsTheme } from "@/components/image-settings-panel";
@@ -10,7 +10,7 @@ import { isMiniMaxH3Config } from "@/lib/minimax-video";
 import { boolConfig, isSeedance25Model, isSeedanceFastOrMiniModel, isSeedanceVideoModel, normalizeSeedanceRatio, normalizeSeedanceResolution, seedancePixelLabel, seedanceRatioOptions, seedanceResolutionOptions } from "@/lib/seedance-video";
 import { type CanvasTheme } from "@/lib/canvas-theme";
 import { COGVIDEOX3_DURATIONS, isAgnesVideoV25Model, isCogVideoX3Model, modelKey, supportsVideoAudioGeneration, videoDurationOptionsForModel } from "@/lib/video-model-capabilities";
-import { teamorouterAspectRatio, teamorouterDurationOptions, teamorouterRatioPreview, teamorouterResolution, teamorouterVideoSpec, type TeamorouterVideoModelSpec } from "@/lib/teamorouter-video";
+import { teamorouterAspectRatio, teamorouterAspectRatioMatch, teamorouterDurationOptions, teamorouterRatioPreview, teamorouterResolution, teamorouterResolutionMatch, teamorouterSmartDuration, teamorouterVideoSpec, type TeamorouterVideoModelSpec } from "@/lib/teamorouter-video";
 import { grokVideoModeOptions, isAPIMartKlingV26Config, isAPIMartKlingV3Config, isKIEGrokVideoModel, isKIEKlingV3Config, normalizeKlingV26Ratio } from "@/services/api/protocols/kling-models";
 import { klingModeItems, klingRatioItems, klingSecondsOptions, klingV3SecondsRange } from "@/components/workbench/kling-parameter-options";
 import { type AiConfig } from "@/stores/use-config-store";
@@ -57,7 +57,7 @@ export function VideoSettingsPanel({ config, modelName, onConfigChange, theme, s
     }
     const teamorouterSpec = teamorouterVideoSpec(config, model);
     if (teamorouterSpec) {
-        return <TeamorouterVideoSettingsPanel config={config} spec={teamorouterSpec} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} visualOnly={visualOnly} />;
+        return <TeamorouterVideoSettingsPanel config={config} spec={teamorouterSpec} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} visualOnly={visualOnly} hideNegativePrompt={hideNegativePrompt} />;
     }
     if (!autodl && isSeedanceVideoModel(model)) {
         return <SeedanceVideoSettingsPanel config={config} modelName={modelName} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} visualOnly={visualOnly} />;
@@ -254,7 +254,7 @@ function KlingV26VideoSettingsPanel({ config, modelName, onConfigChange, theme, 
     );
 }
 
-function TeamorouterVideoSettingsPanel({ config, spec, onConfigChange, theme, showTitle, className, visualOnly }: {
+function TeamorouterVideoSettingsPanel({ config, spec, onConfigChange, theme, showTitle, className, visualOnly, hideNegativePrompt }: {
     config: AiConfig;
     spec: TeamorouterVideoModelSpec;
     onConfigChange: VideoSettingsPanelProps["onConfigChange"];
@@ -262,6 +262,7 @@ function TeamorouterVideoSettingsPanel({ config, spec, onConfigChange, theme, sh
     showTitle?: boolean;
     className: string;
     visualOnly: boolean;
+    hideNegativePrompt: boolean;
 }) {
     const resolution = teamorouterResolution(spec, config.vquality);
     const ratio = teamorouterAspectRatio(spec, config.size);
@@ -275,10 +276,37 @@ function TeamorouterVideoSettingsPanel({ config, spec, onConfigChange, theme, sh
         spec.audioInput ? "音频参考" : "",
     ].filter(Boolean).join(" / ");
 
+    useEffect(() => {
+        const current = String(config.videoSeconds ?? "").trim();
+        const smart = teamorouterSmartDuration(spec);
+        const nextSeconds = current === "-1" || current.toLowerCase() === "auto"
+            ? (smart ? (smart.toLowerCase() === "auto" ? "auto" : smart) : String(durations[0] ?? current))
+            : durations.includes(Number(current)) ? current : String(durations[0] ?? current);
+        if (nextSeconds && nextSeconds !== current) onConfigChange("videoSeconds", nextSeconds);
+        const nextResolution = teamorouterResolutionMatch(spec, config.vquality) || spec.resolutions[0] || "";
+        if (nextResolution && nextResolution !== config.vquality) onConfigChange("vquality", nextResolution);
+        const nextRatio = teamorouterAspectRatioMatch(spec, config.size) || spec.aspectRatios[0] || "";
+        if (nextRatio && nextRatio !== config.size) onConfigChange("size", nextRatio);
+    }, [config.size, config.videoSeconds, config.vquality, durations, onConfigChange, spec]);
+
     return (
         <ImageSettingsTheme theme={theme}>
             <div className={className} style={{ color: theme.node.text }} onMouseDown={(event) => event.stopPropagation()}>
                 {showTitle ? <div className="text-lg font-semibold">视频设置</div> : null}
+                {!hideNegativePrompt && !visualOnly ? (
+                    <SettingGroup title="负面提示词" color={theme.node.muted}>
+                        <Input.TextArea
+                            value={config.videoNegativePrompt || ""}
+                            placeholder="描述不希望出现在视频中的内容"
+                            autoSize={{ minRows: 3, maxRows: 6 }}
+                            className="rounded-xl placeholder:!text-[var(--canvas-placeholder)] placeholder:!opacity-55"
+                            style={{ background: theme.node.fill, borderColor: theme.node.stroke, color: theme.node.text, WebkitTextFillColor: theme.node.text, "--canvas-placeholder": theme.node.placeholder } as CSSProperties}
+                            onMouseDown={(event) => event.stopPropagation()}
+                            onChange={(event) => onConfigChange("videoNegativePrompt", event.target.value)}
+                        />
+                    </SettingGroup>
+                ) : null}
+                {spec.promptCharacterLimit ? <div className="text-[11px] leading-4 opacity-55">提示词上限 {spec.promptCharacterLimit} 字</div> : null}
                 {spec.resolutions.length ? (
                     <SettingGroup title="分辨率" color={theme.node.muted}>
                         <div className="grid grid-cols-3 gap-2.5">

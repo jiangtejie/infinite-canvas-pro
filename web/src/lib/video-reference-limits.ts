@@ -1,4 +1,5 @@
 import { ARK_SEEDANCE_REFERENCE_LIMITS, SEEDANCE_REFERENCE_LIMITS } from "@/lib/seedance-video";
+import { TEAMOROUTER_REFERENCE_LIMITS, teamorouterVideoSpec } from "@/lib/teamorouter-video";
 import { modelKey, supportsVideoFrameReferences } from "@/lib/video-model-capabilities";
 import { isAPIMartKlingV26Config, isAPIMartKlingV3Config, isKIEKlingV3Config, kieKlingOmniVariant, videoChannelProtocol } from "@/services/api/protocols/kling-models";
 import type { AiConfig } from "@/stores/use-config-store";
@@ -21,6 +22,7 @@ export function videoKlingWorkbench(config: AiConfig, model: string, options?: V
 
 export function videoReferenceLimits(config: AiConfig, model: string, options?: VideoCapacityOptions): VideoReferenceLimits {
     if (options?.workflow) return SEEDANCE_REFERENCE_LIMITS;
+    if (teamorouterVideoSpec(config, model)) return TEAMOROUTER_REFERENCE_LIMITS;
     const arkSeedance25 = videoChannelProtocol(config, model) === "ark" && (modelKey(model).includes("seedance-2-5") || modelKey(model).includes("seedance2-5"));
     return arkSeedance25 ? ARK_SEEDANCE_REFERENCE_LIMITS : SEEDANCE_REFERENCE_LIMITS;
 }
@@ -28,6 +30,18 @@ export function videoReferenceLimits(config: AiConfig, model: string, options?: 
 /** 参考素材数量：UI 挂载、提交切片与请求层共用同一份推导。 */
 export function videoReferenceCapacity(config: AiConfig, model: string, options?: VideoCapacityOptions) {
     const limits = videoReferenceLimits(config, model, options);
+    const teamorouterSpec = teamorouterVideoSpec(config, model);
+    if (teamorouterSpec) {
+        return {
+            limits: TEAMOROUTER_REFERENCE_LIMITS,
+            omni: "",
+            klingWorkbench: null,
+            acceptsVideoReferences: teamorouterSpec.videoInput,
+            imageLimit: teamorouterSpec.referenceImages ? TEAMOROUTER_REFERENCE_LIMITS.images : teamorouterSpec.imageInput ? 1 : 0,
+            videoLimit: teamorouterSpec.videoInput ? TEAMOROUTER_REFERENCE_LIMITS.videos : 0,
+            audioLimit: teamorouterSpec.audioInput ? TEAMOROUTER_REFERENCE_LIMITS.audios : 0,
+        };
+    }
     const klingWorkbench = videoKlingWorkbench(config, model, options);
     const omni = klingWorkbench ? kieKlingOmniVariant(config, model) : "";
     const acceptsVideoReferences = omni === "reference-to-video" || omni === "transformation";
@@ -44,5 +58,7 @@ export function videoReferenceCapacity(config: AiConfig, model: string, options?
 export function videoFrameReferencesEnabled(config: AiConfig, model: string, options?: VideoCapacityOptions) {
     if (options?.workflow) return true;
     if (videoKlingWorkbench(config, model)) return false;
+    const teamorouterSpec = teamorouterVideoSpec(config, model);
+    if (teamorouterSpec) return teamorouterSpec.imageInput || teamorouterSpec.endImageInput;
     return supportsVideoFrameReferences(model, videoChannelProtocol(config, model));
 }
