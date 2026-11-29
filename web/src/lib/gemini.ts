@@ -3,12 +3,15 @@ import { channelProtocolForConfig, localChannelForActiveModel, type AiConfig } f
 export const GEMINI_PROTOCOL = "gemini" as const;
 export const GEMINI_DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com";
 
-/** TeamoRouter 的 Gemini 原生接口使用 Bearer 鉴权，而不是 Google 的 x-goog-api-key。 */
+const TEAMOROUTER_ROOT_DOMAINS = ["teamorouter.ai", "teamorouter.com"];
+
+/** TeamoRouter 官方与历史 API 使用 Bearer 鉴权，而不是 Google 的 x-goog-api-key。 */
 export function isTeamorouterBaseUrl(baseUrl: string) {
     try {
-        return /(^|\.)teamorouter\.ai$/i.test(new URL(baseUrl).hostname);
+        const host = new URL(baseUrl).hostname.toLowerCase();
+        return TEAMOROUTER_ROOT_DOMAINS.some((root) => host === root || host.endsWith(`.${root}`));
     } catch {
-        return /teamorouter\.ai/i.test(baseUrl);
+        return false;
     }
 }
 

@@ -15,8 +15,12 @@ func TestIsTeamorouterBaseURL(t *testing.T) {
 		{"https://api.teamorouter.ai", true},
 		{"https://api.teamorouter.ai/v1beta", true},
 		{"https://TEAMOROUTER.AI", true},
+		{"https://api.teamorouter.com", true},
+		{"https://api.teamorouter.com/v1", true},
+		{"https://teamorouter.com", true},
 		{"https://generativelanguage.googleapis.com", false},
 		{"https://teamorouter.ai.example.com", false},
+		{"https://teamorouter.com.attacker.test", false},
 		{"not a url", false},
 	}
 	for _, item := range cases {
@@ -27,18 +31,20 @@ func TestIsTeamorouterBaseURL(t *testing.T) {
 }
 
 func TestSetModelChannelAuthHeaderTeamorouter(t *testing.T) {
-	teamorouter := model.ModelChannel{Protocol: ModelChannelProtocolGemini, BaseURL: "https://api.teamorouter.ai", APIKey: "sk-teamo-test"}
-	request := httptest.NewRequest("POST", "https://api.teamorouter.ai/v1beta/models/gemini-3.1-flash-image:generateContent", nil)
-	SetModelChannelAuthHeader(request, teamorouter)
-	if got := request.Header.Get("Authorization"); got != "Bearer sk-teamo-test" {
-		t.Fatalf("Authorization = %q", got)
-	}
-	if got := request.Header.Get("x-goog-api-key"); got != "" {
-		t.Fatalf("x-goog-api-key should be empty, got %q", got)
+	for _, host := range []string{"https://api.teamorouter.ai", "https://api.teamorouter.com"} {
+		channel := model.ModelChannel{Protocol: ModelChannelProtocolGemini, BaseURL: host, APIKey: "sk-teamo-test"}
+		request := httptest.NewRequest("POST", host+"/v1beta/models/gemini-3.1-flash-image:generateContent", nil)
+		SetModelChannelAuthHeader(request, channel)
+		if got := request.Header.Get("Authorization"); got != "Bearer sk-teamo-test" {
+			t.Fatalf("%s Authorization = %q", host, got)
+		}
+		if got := request.Header.Get("x-goog-api-key"); got != "" {
+			t.Fatalf("%s x-goog-api-key should be empty, got %q", host, got)
+		}
 	}
 
 	google := model.ModelChannel{Protocol: ModelChannelProtocolGemini, BaseURL: "https://generativelanguage.googleapis.com", APIKey: "google-key"}
-	request = httptest.NewRequest("POST", "https://generativelanguage.googleapis.com/v1beta/models/gemini:generateContent", nil)
+	request := httptest.NewRequest("POST", "https://generativelanguage.googleapis.com/v1beta/models/gemini:generateContent", nil)
 	SetModelChannelAuthHeader(request, google)
 	if got := request.Header.Get("x-goog-api-key"); got != "google-key" {
 		t.Fatalf("x-goog-api-key = %q", got)

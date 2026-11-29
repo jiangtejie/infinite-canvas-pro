@@ -11,13 +11,20 @@ import (
 
 const ModelChannelProtocolGemini = "gemini"
 
+var teamorouterRootDomains = []string{"teamorouter.ai", "teamorouter.com"}
+
 func IsTeamorouterBaseURL(baseURL string) bool {
 	parsed, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil {
 		return false
 	}
 	host := strings.ToLower(parsed.Hostname())
-	return host == "teamorouter.ai" || strings.HasSuffix(host, ".teamorouter.ai")
+	for _, root := range teamorouterRootDomains {
+		if host == root || strings.HasSuffix(host, "."+root) {
+			return true
+		}
+	}
+	return false
 }
 
 func IsGeminiChannel(channel model.ModelChannel) bool {

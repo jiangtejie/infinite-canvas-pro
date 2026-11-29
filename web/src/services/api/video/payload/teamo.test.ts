@@ -183,3 +183,23 @@ test("TeamoRouter 渠道的视频模型按通用名称匹配，Google Gemini 仍
     assert.deepEqual(filterChannelModelsByCapability([teamo], "video"), ["seedance-2-0-mini-text-to-video-basic"]);
     assert.deepEqual(filterChannelModelsByCapability([google], "video"), ["veo-3.1-generate"]);
 });
+
+test("官方 teamorouter.com 命中视频路由并把 /v1beta 基础地址归一到 /v1", async () => {
+    const official = config({ baseUrl: "https://api.teamorouter.com/v1beta" });
+    assert.equal(isTeamoVideoConfig(official), true);
+    assert.equal(aiVideoPollUrl(official, "m", "vid_1"), "https://api.teamorouter.com/v1/videos/vid_1");
+    const body = await createVideoRequestBody(official, "m", "p", emptyInput);
+    assert.equal(body instanceof FormData, false);
+    assert.equal((body as Record<string, unknown>).size, "1280x720");
+});
+
+test("TeamoRouter 云端渠道支持官方 teamorouter.com", () => {
+    const remote = config({
+        channelMode: "remote",
+        baseUrl: "https://api.openai.com",
+        activeChannelId: "teamo",
+        videoChannelId: "teamo",
+        publicChannels: [{ id: "teamo", protocol: "openai", baseUrl: "https://api.teamorouter.com/v1", models: [config().model] }],
+    });
+    assert.equal(isTeamoVideoConfig(remote), true);
+});
