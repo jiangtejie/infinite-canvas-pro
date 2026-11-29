@@ -38,6 +38,7 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
     const abortRef = useRef<AbortController | null>(null);
     const runningRef = useRef(false);
     const planningRef = useRef("");
+    const planInstructionRef = useRef("");
     const mountedRef = useRef(false);
     const [running, setRunning] = useState(false);
     const update = useCallback((updater: ComicProjectUpdater) => {
@@ -70,7 +71,9 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
         try {
             const textConfig = resolveModelRef.current("text");
             if (!textConfig) throw new Error("请先配置文本模型");
-            const draft = await requestComicPlan(textConfig, state.brief, "", controller.signal);
+            const instruction = planInstructionRef.current;
+            planInstructionRef.current = "";
+            const draft = await requestComicPlan(textConfig, state.brief, instruction, controller.signal);
             const next = update((latest) => applyComicPlanDraft(latest, draft));
             update((latest) => {
                 const budget = latest.pipeline?.budget;
@@ -145,16 +148,13 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
     const approvePlan = () => setPhase("producing", { pauseReason: undefined, lastError: undefined });
 
     const rewritePlan = (instruction: string) => {
-        update((current) => updateComicPipeline(current, {
-            phase: "planning",
-            lastError: undefined,
-            brief: current.pipeline?.brief ? {
-                ...current.pipeline.brief,
-                sourceScript: [current.pipeline.brief.sourceScript, `修改要求：${instruction}`].filter(Boolean).join("\n"),
-            } : undefined,
-        }));
+        planInstructionRef.current = instruction.trim();
+        setPhase("planning", { lastError: undefined, pauseReason: undefined, stage: undefined });
     };
-    const retryPlanning = () => setPhase("planning", { lastError: undefined, pauseReason: undefined, stage: undefined });
+    const retryPlanning = () => {
+        planInstructionRef.current = "";
+        setPhase("planning", { lastError: undefined, pauseReason: undefined, stage: undefined });
+    };
 
     const pause = () => {
         abortRef.current?.abort();

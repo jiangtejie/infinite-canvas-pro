@@ -15,6 +15,7 @@ import { isComicCanvasProject, isFilmCanvasProject } from "../utils/canvas-proje
 import { comicProjectCardSummary } from "../utils/comic-book-state";
 
 const COMIC_STAGE_LABELS: Record<string, string> = { concept: "企划", cast: "设定", script: "剧本", layout: "页布局", review: "审稿" };
+const COMIC_PIPELINE_LABELS: Record<string, string> = { planning: "生成方案", plan_review: "方案审核", producing: "制作中", page_review: "成页审核", completed: "已完成", paused: "已暂停", failed: "需处理" };
 
 export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", onExport }: { project: CanvasProject; index?: number; basePath?: string; onExport?: () => void }) {
     const router = useRouter();
@@ -53,6 +54,7 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
             stage: project.comic?.stage || "concept",
         } : null)
         : (summary?.comic ?? null);
+    const comicPhase = loaded && isComicCanvasProject(project) ? project.comic?.pipeline?.phase : undefined;
     const nodeCount = loaded ? project.nodes.length : summary?.nodeCount ?? 0;
     const connectionCount = loaded ? project.connections.length : summary?.connectionCount ?? 0;
     const open = () => router.push(`${basePath}/${project.id}`);
@@ -112,7 +114,7 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
                                         <span className="chip">{comicStats.pages} 页</span>
                                         <span className="chip">已合成 {comicStats.composed}</span>
                                         {comicStats.missing ? <span className="chip">缺页 {comicStats.missing}</span> : null}
-                                        <span className="chip">{COMIC_STAGE_LABELS[comicStats.stage] || "企划"}</span>
+                                        <span className="chip">{comicPhase && comicPhase !== "idle" ? COMIC_PIPELINE_LABELS[comicPhase] || comicPhase : COMIC_STAGE_LABELS[comicStats.stage] || "企划"}</span>
                                     </>
                                 ) : filmStats ? (
                                     <>

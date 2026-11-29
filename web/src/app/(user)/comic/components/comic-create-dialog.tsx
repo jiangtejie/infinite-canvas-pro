@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { App, Input, InputNumber, Modal, Select, Switch } from "antd";
+import { App, Button, Input, InputNumber, Modal, Select, Switch } from "antd";
 
 import { useModelConfig } from "@/hooks/use-model-config";
 import type { ComicDirection, ComicFormat, ComicPipelineBrief } from "../types";
@@ -31,8 +31,12 @@ export function ComicCreateDialog({ open, onClose }: { open: boolean; onClose: (
     const createComicProject = useCanvasStore((state) => state.createComicProject);
     const resolveModelConfig = useModelConfig();
     const [draft, setDraft] = useState<ComicCreateDraft>(EMPTY_DRAFT);
+    const [advancedOpen, setAdvancedOpen] = useState(false);
     useEffect(() => {
-        if (open) setDraft(EMPTY_DRAFT);
+        if (open) {
+            setDraft(EMPTY_DRAFT);
+            setAdvancedOpen(false);
+        }
     }, [open]);
     const patch = (value: Partial<ComicCreateDraft>) => setDraft((current) => ({ ...current, ...value }));
     const estimated = estimateComicImages(draft.targetPages, draft.autoCharacterPortraits);
@@ -68,38 +72,45 @@ export function ComicCreateDialog({ open, onClose }: { open: boolean; onClose: (
                 </label>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <label className="block space-y-2 text-sm">
-                        <span>题材 / 类型</span>
-                        <Input value={draft.genre} maxLength={100} placeholder="悬疑、奇幻、美食…" onChange={(event) => patch({ genre: event.target.value })} />
-                    </label>
-                    <label className="block space-y-2 text-sm">
-                        <span>画风</span>
-                        <Input value={draft.style} maxLength={200} placeholder="黑白网点、强对比…" onChange={(event) => patch({ style: event.target.value })} />
-                    </label>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block space-y-2 text-sm">
                         <span>成品形态</span>
                         <Select className="w-full" value={draft.format} options={FORMAT_OPTIONS} onChange={(format) => patch({ format })} />
                     </label>
                     <label className="block space-y-2 text-sm">
-                        <span>阅读方向</span>
-                        <Select className="w-full" value={draft.direction} options={DIRECTION_OPTIONS} onChange={(direction) => patch({ direction })} />
-                    </label>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block space-y-2 text-sm">
                         <span>目标页数</span>
                         <InputNumber className="w-full" min={8} max={60} step={4} precision={0} value={draft.targetPages} onChange={(value) => patch({ targetPages: value ?? 12 })} />
                     </label>
-                    <div className="space-y-2 text-sm">
-                        <div className="flex items-center justify-between gap-3"><span>主角定妆图</span><Switch checked={draft.autoCharacterPortraits} onChange={(checked) => patch({ autoCharacterPortraits: checked })} /></div>
-                        <p className="text-xs leading-5 text-muted-foreground">主角定妆图会计入生成张数，最多 6 张。</p>
-                    </div>
                 </div>
-                <label className="block space-y-2 text-sm">
-                    <span>已有剧本 / 大纲（可选）</span>
-                    <Input.TextArea rows={5} value={draft.sourceScript} maxLength={20000} placeholder="粘贴已有剧情或大纲，AI 会以此为底稿改写成分镜。" onChange={(event) => patch({ sourceScript: event.target.value })} />
-                </label>
+                {draft.format === "page" ? (
+                    <label className="block space-y-2 text-sm">
+                        <span>阅读方向</span>
+                        <Select className="w-full" value={draft.direction} options={DIRECTION_OPTIONS} onChange={(direction) => patch({ direction })} />
+                    </label>
+                ) : null}
+                <Button type="link" size="small" className="!px-0" onClick={() => setAdvancedOpen((current) => !current)}>
+                    {advancedOpen ? "收起更多设定" : "更多设定（题材 / 画风 / 剧本 / 定妆图）"}
+                </Button>
+                {advancedOpen ? (
+                    <div className="space-y-4 rounded-lg border border-border/70 bg-muted/20 p-4">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <label className="block space-y-2 text-sm">
+                                <span>题材 / 类型</span>
+                                <Input value={draft.genre} maxLength={100} placeholder="留空由 AI 决定；悬疑、奇幻、美食…" onChange={(event) => patch({ genre: event.target.value })} />
+                            </label>
+                            <label className="block space-y-2 text-sm">
+                                <span>画风</span>
+                                <Input value={draft.style} maxLength={200} placeholder="留空由 AI 决定；黑白网点、强对比…" onChange={(event) => patch({ style: event.target.value })} />
+                            </label>
+                        </div>
+                        <div className="space-y-2 text-sm">
+                            <div className="flex items-center justify-between gap-3"><span>主角定妆图</span><Switch checked={draft.autoCharacterPortraits} onChange={(checked) => patch({ autoCharacterPortraits: checked })} /></div>
+                            <p className="text-xs leading-5 text-muted-foreground">主角定妆图会计入生成张数，最多 6 张。</p>
+                        </div>
+                        <label className="block space-y-2 text-sm">
+                            <span>已有剧本 / 大纲（可选）</span>
+                            <Input.TextArea rows={4} value={draft.sourceScript} maxLength={20000} placeholder="粘贴已有剧情或大纲，AI 会以此为底稿改写成分镜。" onChange={(event) => patch({ sourceScript: event.target.value })} />
+                        </label>
+                    </div>
+                ) : null}
                 <p className="rounded-lg border border-border/70 bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">页数 8–60；预计生成 {estimated} 张图片，上限同为 {estimated} 张，方案审核时可以调整上限。</p>
             </div>
         </Modal>

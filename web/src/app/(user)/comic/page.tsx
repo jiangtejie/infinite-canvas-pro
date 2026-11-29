@@ -63,7 +63,7 @@ export default function ComicListPage() {
                 <PageHeader
                     eyebrow="创作工作台"
                     title="漫画"
-                    description="每个漫画项目是一份画布文档：企划、角色、剧本、页格、审稿和漫画册编排都在同一份项目里。"
+                    description="写一句想法，AI 生成企划、角色、分镜与成页；你只需要通过方案和成页两次审核。"
                     meta={<span className="chip chip-brand inline-flex items-center gap-1.5"><BookOpen className="size-3" />{ordered.length} 个项目</span>}
                     actions={
                         <>
@@ -86,7 +86,7 @@ export default function ComicListPage() {
                 {hydrated && !ordered.length ? (
                     <EmptyState
                         title="还没有漫画项目"
-                        description="新建后从企划开始：先定题材、受众和风格，再拆章节与页格。"
+                        description="写一句想法，AI 会先出整本方案；方案通过后自动排版、出图与贴字。"
                         icon={<BookOpen className="size-6" />}
                         action={<Button type="primary" icon={<Plus className="size-4" />} onClick={create}>新建漫画</Button>}
                     />
