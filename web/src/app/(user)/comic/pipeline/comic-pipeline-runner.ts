@@ -1,0 +1,155 @@
+import { comicPagesInBookOrder, updateComicPipeline } from "../utils/comic-project";
+import type { ComicImageRef, ComicPage, ComicPipelineStage, ComicProject } from "../types";
+import { comicLayoutTemplateForPage } from "./comic-layout-templates";
+import { buildComicPageLetters } from "./comic-lettering-layout";
+import { runComicPanelGeneration, runComicPromptImage, type ComicImageTaskPort } from "./comic-panel-task";
+import { composeComicPage } from "../utils/comic-page-composition";
+import { comicCharacterPortraitPrompt } from "./comic-plan-ai";
+import { applyComicReferenceSlot, createComicImageSlot } from "../utils/comic-image-slot";
+
+export type ComicProductionResult = { status: "done" } | { status: "budget" } | { status: "stopped" } | { status: "failed"; failures: Array<{ pageId: string; panelId: string; error: string }> };
+
+type ComposePage = (project: ComicProject, page: ComicPage) => Promise<{ image: ComicImageRef; missing: number }>;
+
+type ProductionInput = {
+    project: ComicProject;
+    update: (mutator: (current: ComicProject) => ComicProject) => ComicProject;
+    imageConfig: { model?: string; size?: string };
+    port: ComicImageTaskPort;
+    composePage?: ComposePage;
+    signal: AbortSignal;
+    pollIntervalMs?: number;
+};
+
+function setStage(update: ProductionInput["update"], stage: ComicPipelineStage) {
+    update((current) => current.pipeline && current.pipeline.stage !== stage ? updateComicPipeline(current, { stage }) : current);
+}
+
+export async function runComicCharacterPortraits(input: { project: ComicProject; update: ProductionInput["update"]; imageConfig: ProductionInput["imageConfig"]; port: ComicImageTaskPort; signal: AbortSignal; pollIntervalMs?: number }) {
+    let project = input.project;
+    const characters = project.characters.filter((character) => character.isMain && character.portraitPrompt && !character.references.primary).slice(0, 6);
+    if (!characters.length) return;
+    setStage(input.update, "portrait");
+    for (const character of characters) {
+        if (input.signal.aborted) return;
+        const reserved = reserveImage(input.update);
+        if (!reserved) return;
+        try {
+            const image = await runComicPromptImage({
+                prompt: comicCharacterPortraitPrompt(project, character),
+                port: input.port,
+                clientTaskId: `comic:${project.id}:portrait:${character.id}`,
+                signal: input.signal,
+                pollIntervalMs: input.pollIntervalMs,
+            });
+            project = input.update((current) => ({
+                ...current,
+                characters: current.characters.map((item) => item.id === character.id ? {
+                    ...item,
+                    references: { ...item.references, primary: applyComicReferenceSlot(item.references.primary, `${item.id}:primary`, createComicImageSlot(image)) },
+                } : item),
+            }));
+        } catch {
+            // 定妆图失败不阻断整本；页格生成会退回纯文字参考。
+        }
+    }
+}
+
+function reserveImage(update: ProductionInput["update"]) {
+    let reserved = false;
+    update((current) => {
+        const budget = current.pipeline?.budget;
+        if (!budget || budget.usedImages >= budget.maxImages) return current;
+        reserved = true;
+        return updateComicPipeline(current, { budget: { ...budget, usedImages: budget.usedImages + 1 } });
+    });
+    return reserved;
+}
+
+function layoutPage(project: ComicProject, page: ComicPage, pageIndex: number): ComicPage {
+    if (page.panels.every((panel) => panel.layout)) return page;
+    const rects = comicLayoutTemplateForPage({ format: project.format, direction: project.direction, panelCount: page.panels.length, pageIndex });
+    return { ...page, panels: page.panels.map((panel, index) => panel.layout ? panel : { ...panel, layout: rects[index] }) };
+}
+
+function replacePage(project: ComicProject, pageId: string, patch: (page: ComicPage) => ComicPage) {
+    return {
+        ...project,
+        chapters: project.chapters.map((chapter) => ({
+            ...chapter,
+            pages: chapter.pages.map((page) => page.id === pageId ? patch(page) : page),
+        })),
+    };
+}
+
+export async function runComicProduction(input: ProductionInput): Promise<ComicProductionResult> {
+    let project = input.project;
+    const update = (mutator: (current: ComicProject) => ComicProject) => {
+        project = input.update(mutator);
+        return project;
+    };
+    const compose: ComposePage = input.composePage || ((current, page) => composeComicPage(current, page));
+    if (project.pipeline?.brief?.autoCharacterPortraits) {
+        await runComicCharacterPortraits({ project, update, imageConfig: input.imageConfig, port: input.port, signal: input.signal, pollIntervalMs: input.pollIntervalMs });
+        if (input.signal.aborted) return { status: "stopped" };
+    }
+    const entries = comicPagesInBookOrder(project);
+    setStage(update, "layout");
+    project = update((current) => ({
+        ...current,
+        chapters: current.chapters.map((chapter) => ({
+            ...chapter,
+            pages: chapter.pages.map((page) => layoutPage(current, page, entries.findIndex((entry) => entry.page.id === page.id))),
+        })),
+    }));
+    const queue = entries.map((entry) => entry.page.id);
+    const failures: Array<{ pageId: string; panelId: string; error: string }> = [];
+    let budgetHit = false;
+    const producePage = async (pageId: string) => {
+        let page = project.chapters.flatMap((chapter) => chapter.pages).find((item) => item.id === pageId);
+        if (!page || page.pageImage) return;
+        const chapter = project.chapters.find((item) => item.pages.some((current) => current.id === pageId));
+        if (!chapter) return;
+        let anchor: Parameters<typeof runComicPanelGeneration>[0]["anchor"];
+        for (const panel of [...page.panels]) {
+            if (input.signal.aborted) return;
+            const latestPanel = project.chapters.flatMap((item) => item.pages).flatMap((item) => item.panels).find((item) => item.id === panel.id);
+            if (!latestPanel || latestPanel.image) continue;
+            if (!reserveImage(update)) { budgetHit = true; return; }
+            const result = await runComicPanelGeneration({
+                projectId: project.id, project, chapterId: chapter.id, pageId, panelId: panel.id,
+                config: input.imageConfig, port: input.port, signal: input.signal, update, anchor, pollIntervalMs: input.pollIntervalMs,
+            });
+            if (result.status === "stopped") return;
+            if (result.status === "failed") { failures.push({ pageId, panelId: panel.id, error: result.error }); return; }
+            if (!anchor && result.image) anchor = { panelId: panel.id, inputSignature: result.image.generationContext?.inputSignature || "", image: result.image };
+        }
+        page = project.chapters.flatMap((item) => item.pages).find((item) => item.id === pageId);
+        if (!page || page.panels.some((panel) => !panel.image)) return;
+        if (!page.letters) {
+            setStage(update, "lettering");
+            page = update((current) => replacePage(current, pageId, (currentPage) => ({ ...currentPage, letters: buildComicPageLetters(currentPage, { format: current.format, direction: current.direction }) }))).chapters.flatMap((item) => item.pages).find((item) => item.id === pageId);
+        }
+        if (!page) return;
+        setStage(update, "compose");
+        try {
+            const composed = await compose(project, page);
+            update((current) => replacePage(current, pageId, (currentPage) => ({ ...currentPage, pageImage: composed.image, compositionContext: undefined, reviewStatus: "draft" })));
+        } catch (error) {
+            failures.push({ pageId, panelId: "", error: error instanceof Error ? error.message : "拼页失败" });
+        }
+    };
+    if (queue.length) setStage(update, "panel");
+    let cursor = 0;
+    const worker = async () => {
+        while (cursor < queue.length && !budgetHit && !input.signal.aborted) {
+            const pageId = queue[cursor++];
+            if (pageId) await producePage(pageId);
+        }
+    };
+    await Promise.all([worker(), worker()]);
+    if (input.signal.aborted) return { status: "stopped" };
+    if (budgetHit) return { status: "budget" };
+    if (failures.length) return { status: "failed", failures };
+    return { status: "done" };
+}
