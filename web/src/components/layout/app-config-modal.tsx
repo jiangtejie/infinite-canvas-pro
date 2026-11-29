@@ -39,16 +39,14 @@ type ModelGroup = {
     modelKey: "imageModel" | "videoModel" | "textModel" | "audioModel";
     workflowKey?: "imageWorkflowRef" | "videoWorkflowRef" | "audioWorkflowRef";
     channelKey: "imageChannelId" | "videoChannelId" | "textChannelId" | "audioChannelId";
-    modelsKey: "imageModels" | "videoModels" | "textModels" | "audioModels";
     defaultLabel: string;
-    optionsLabel: string;
 };
 
 const modelGroups: ModelGroup[] = [
-    { capability: "image", modelKey: "imageModel", workflowKey: "imageWorkflowRef", channelKey: "imageChannelId", modelsKey: "imageModels", defaultLabel: "默认生图模型", optionsLabel: "生图模型可选项" },
-    { capability: "video", modelKey: "videoModel", workflowKey: "videoWorkflowRef", channelKey: "videoChannelId", modelsKey: "videoModels", defaultLabel: "默认视频模型", optionsLabel: "视频模型可选项" },
-    { capability: "text", modelKey: "textModel", channelKey: "textChannelId", modelsKey: "textModels", defaultLabel: "默认文本模型", optionsLabel: "文本模型可选项" },
-    { capability: "audio", modelKey: "audioModel", workflowKey: "audioWorkflowRef", channelKey: "audioChannelId", modelsKey: "audioModels", defaultLabel: "默认音频模型", optionsLabel: "音频模型可选项" },
+    { capability: "image", modelKey: "imageModel", workflowKey: "imageWorkflowRef", channelKey: "imageChannelId", defaultLabel: "默认生图模型" },
+    { capability: "video", modelKey: "videoModel", workflowKey: "videoWorkflowRef", channelKey: "videoChannelId", defaultLabel: "默认视频模型" },
+    { capability: "text", modelKey: "textModel", channelKey: "textChannelId", defaultLabel: "默认文本模型" },
+    { capability: "audio", modelKey: "audioModel", workflowKey: "audioWorkflowRef", channelKey: "audioChannelId", defaultLabel: "默认音频模型" },
 ];
 
 const WorkflowChannelPane = dynamic(() => import("@/components/workflow/workflow-channel-pane").then((module) => module.WorkflowChannelPane), { ssr: false });
@@ -294,10 +292,6 @@ export function AppConfigModal() {
         const audioModel = nextAudioModels.includes(config.audioModel) ? config.audioModel : nextAudioModels[0] || "";
         updateConfig("localChannels", normalized);
         updateConfig("models", models);
-        updateConfig("imageModels", nextImageModels);
-        updateConfig("videoModels", nextVideoModels);
-        updateConfig("textModels", nextTextModels);
-        updateConfig("audioModels", nextAudioModels);
         updateConfig("imageModel", imageModel);
         updateConfig("videoModel", videoModel);
         updateConfig("textModel", textModel);

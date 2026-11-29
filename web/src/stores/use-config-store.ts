@@ -79,10 +79,6 @@ export type AiConfig = {
     videoCharacterOrientation: string;
     systemPrompt: string;
     models: string[];
-    imageModels: string[];
-    videoModels: string[];
-    textModels: string[];
-    audioModels: string[];
     quality: string;
     size: string;
     videoSize: string;
@@ -156,10 +152,6 @@ export const defaultConfig: AiConfig = {
     videoCharacterOrientation: "video",
     systemPrompt: "",
     models: [],
-    imageModels: [],
-    videoModels: [],
-    textModels: [],
-    audioModels: [],
     quality: "auto",
     size: "1:1",
     videoSize: "1280x720",
@@ -232,10 +224,6 @@ function resolveEffectiveConfig(config: AiConfig, modelChannel: AdminPublicSetti
         ...config,
         channelMode,
         models,
-        imageModels,
-        videoModels,
-        textModels,
-        audioModels,
         model: textModels.includes(config.model) ? config.model : fallbackModel,
         imageModel: imageModels.includes(config.imageModel) ? config.imageModel : fallbackImageModel,
         videoModel: videoModels.includes(config.videoModel) ? config.videoModel : fallbackVideoModel,
@@ -489,10 +477,6 @@ export const useConfigStore = create<ConfigStore>()(
                         videoWatermark: config.videoWatermark || "false",
                         videoCharacterOrientation: config.videoCharacterOrientation === "image" ? "image" : "video",
                         canvasImageCount: config.canvasImageCount || "1",
-                        imageModels: filterChannelModelsByCapability(modelChannels, "image"),
-                        videoModels: filterChannelModelsByCapability(modelChannels, "video"),
-                        textModels: filterChannelModelsByCapability(modelChannels, "text"),
-                        audioModels: filterChannelModelsByCapability(modelChannels, "audio"),
                     },
                 };
             },
