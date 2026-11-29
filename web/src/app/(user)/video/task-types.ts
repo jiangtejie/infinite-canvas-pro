@@ -19,4 +19,6 @@ export type VideoGenerationSnapshot = {
     taskCount: number;
     workflowRef?: WorkflowRef | null;
     retrySubmission?: { idempotencyKey: string; requestBody: Record<string, unknown>; quoteId?: string };
+    conversationId?: string;
+    parentQueueId?: string;
 };

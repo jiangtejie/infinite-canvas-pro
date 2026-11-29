@@ -69,6 +69,14 @@ func New() *gin.Engine {
 	v1.GET("/videos/:id/request", func(c *gin.Context) {
 		handler.AIVideoRequest(c.Writer, c.Request, c.Param("id"))
 	})
+	v1.GET("/videos/conversations", gin.WrapF(handler.AIVideoConversations))
+	v1.POST("/videos/conversations", gin.WrapF(handler.AIVideoConversations))
+	v1.PATCH("/videos/conversations/:id", func(c *gin.Context) {
+		handler.AIVideoConversation(c.Writer, c.Request, c.Param("id"))
+	})
+	v1.DELETE("/videos/conversations/:id", func(c *gin.Context) {
+		handler.AIVideoConversation(c.Writer, c.Request, c.Param("id"))
+	})
 	v1.DELETE("/videos/:id", func(c *gin.Context) {
 		handler.AIVideoDelete(c.Writer, c.Request, c.Param("id"))
 	})

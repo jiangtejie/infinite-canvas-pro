@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseTeamorouterRemoteRequest, teamorouterRemoteContentUrl } from "./remote";
+import { parseTeamorouterConversations, parseTeamorouterRemoteRequest, teamorouterRemoteContentUrl } from "./remote";
 
 test("解析远端 list 与 request 参数", () => {
     const request = parseTeamorouterRemoteRequest({
@@ -32,6 +32,17 @@ test("解析远端 list 与 request 参数", () => {
     assert.equal(request.references[0]?.url, "https://cdn/ref.png");
     assert.equal(request.videoReferences[0]?.url, "https://cdn/ref.mp4");
     assert.equal(request.audioReferences[0]?.url, "https://cdn/ref.mp3");
+});
+
+test("解析会话列表的容错字段", () => {
+    const page = parseTeamorouterConversations({ data: [{ id: "c1", title: "短剧", queue_ids: ["v1", "v2"] }, { id: "c2", name: "备用", videos: ["v3"] }], has_more: true, last_id: "c2" });
+    assert.equal(page.items.length, 2);
+    assert.equal(page.items[0]?.title, "短剧");
+    assert.deepEqual(page.items[0]?.queueIds, ["v1", "v2"]);
+    assert.equal(page.items[1]?.title, "备用");
+    assert.deepEqual(page.items[1]?.queueIds, ["v3"]);
+    assert.equal(page.hasMore, true);
+    assert.equal(page.nextCursor, "c2");
 });
 
 test("content URL 使用 variant=video 并保留渠道选择模型", () => {

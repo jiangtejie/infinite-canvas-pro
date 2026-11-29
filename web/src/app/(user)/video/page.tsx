@@ -88,6 +88,7 @@ export default function VideoPage() {
     const [videoReferences, setVideoReferences] = useState<ReferenceVideo[]>([]);
     const [audioReferences, setAudioReferences] = useState<ReferenceAudio[]>([]);
     const [remoteTasksOpen, setRemoteTasksOpen] = useState(false);
+    const [draftLineage, setDraftLineage] = useState<{ conversationId?: string; parentQueueId?: string; label?: string } | null>(null);
     const [results, setResults] = useState<GenerationResult[]>([]);
     const [logs, setLogs] = useState<GenerationLog[]>([]);
     const refreshLogs = async () => {
@@ -597,8 +598,8 @@ export default function VideoPage() {
         const normalizedConfig = buildVideoConfig({ ...configValue, videoNegativePrompt: currentNegativePrompt }, modelValue);
         if (omni === "reference-to-video" && videoReferenceItems.length) normalizedConfig.videoGenerateAudio = "false";
         const frameReferencesEnabled = videoFrameReferencesEnabled(configValue, modelValue);
-        return { text, model: modelValue, config: normalizedConfig, references: referenceItems.slice(0, imageLimit), firstFrame: frameReferencesEnabled ? firstFrameItem : null, lastFrame: frameReferencesEnabled ? lastFrameItem : null, videoReferences: videoReferenceItems.slice(0, videoLimit), audioReferences: audioReferenceItems.slice(0, audioLimit), taskCount: normalizeVideoCount(taskCountValue) };
-    }, [isAiConfigReady, message, model, negativePrompt, openConfigDialog, prompt, references, firstFrame, lastFrame, taskCount, token, videoConfig, videoReferences, audioReferences]);
+        return { text, model: modelValue, config: normalizedConfig, references: referenceItems.slice(0, imageLimit), firstFrame: frameReferencesEnabled ? firstFrameItem : null, lastFrame: frameReferencesEnabled ? lastFrameItem : null, videoReferences: videoReferenceItems.slice(0, videoLimit), audioReferences: audioReferenceItems.slice(0, audioLimit), taskCount: normalizeVideoCount(taskCountValue), conversationId: draftLineage?.conversationId, parentQueueId: draftLineage?.parentQueueId };
+    }, [draftLineage, isAiConfigReady, message, model, negativePrompt, openConfigDialog, prompt, references, firstFrame, lastFrame, taskCount, token, videoConfig, videoReferences, audioReferences]);
 
     const submitGenerationSnapshot = useCallback(async (snapshot: VideoGenerationSnapshot) => {
         if (submittingRef.current) return;
@@ -703,7 +704,7 @@ export default function VideoPage() {
         applyVideoGenerationConfig(result.config, result.model, result.task, result.providerWorkflowRef, result.taskCount);
     }, [applyVideoGenerationConfig, confirmDraftOverwrite]);
 
-    const restoreRemoteRequest = useCallback(async (remote: TeamorouterRemoteRequest) => {
+    const restoreRemoteRequest = useCallback(async (remote: TeamorouterRemoteRequest, lineage?: { conversationId?: string; parentQueueId?: string; label?: string }) => {
         if (!(await confirmDraftOverwrite())) return;
         setPreviewLog(null);
         setPrompt(remote.prompt || "");
@@ -720,8 +721,9 @@ export default function VideoPage() {
         else if (remote.size) updateVideoConfig("size", remote.size);
         if (remote.resolution) updateVideoConfig("vquality", remote.resolution);
         if (remote.audio !== undefined) updateConfig("videoGenerateAudio", String(remote.audio));
+        setDraftLineage(lineage || null);
         setRemoteTasksOpen(false);
-        message.success("已恢复远端参数，可编辑后重新生成");
+        message.success(lineage ? "已恢复为会话新版本，可编辑后生成" : "已恢复远端参数，可编辑后重新生成");
     }, [confirmDraftOverwrite, message, updateConfig, updateVideoConfig]);
 
     const insertPickedAsset = async (payload: InsertAssetPayload) => {
@@ -806,6 +808,7 @@ export default function VideoPage() {
     };
 
     const createSession = () => {
+        setDraftLineage(null);
         setPrompt("");
         setNegativePrompt("");
         setReferences([]);
@@ -1063,7 +1066,7 @@ export default function VideoPage() {
             />
             <PromptSelectDialog open={promptDialogOpen} onOpenChange={setPromptDialogOpen} onSelect={setPrompt} />
             <AssetPickerModal open={assetPickerOpen} defaultTab="my-assets" onInsert={(payload) => void insertPickedAsset(payload)} onClose={() => setAssetPickerOpen(false)} />
-            {teamoRemoteEnabled ? <TeamorouterRemoteTasksDrawer open={remoteTasksOpen} config={videoConfig} model={videoConfig.videoModel || videoConfig.model} onClose={() => setRemoteTasksOpen(false)} onRestore={restoreRemoteRequest} /> : null}
+            {teamoRemoteEnabled ? <TeamorouterRemoteTasksDrawer open={remoteTasksOpen} config={videoConfig} model={videoConfig.videoModel || videoConfig.model} onClose={() => setRemoteTasksOpen(false)} onRestore={restoreRemoteRequest} onNewVersion={(remote, lineage) => restoreRemoteRequest(remote, { ...lineage, label: "新版本" })} /> : null}
             <ConfirmDialog
                 open={deleteConfirmOpen}
                 title="删除生成记录"

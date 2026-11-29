@@ -40,14 +40,23 @@ async function confirmConsent({ config, model, body, challenge, quote, input, si
     return next;
 }
 
-export async function createTeamorouterVideoTaskFlow({ config, model, body, input, options, startedAt }: { config: AiConfig; model: string; body: Record<string, unknown>; input: Required<VideoReferenceInput>; options: { signal?: AbortSignal; clientTaskId?: string; idempotencyKey?: string; retrySubmission?: { idempotencyKey: string; requestBody: Record<string, unknown>; quoteId?: string } }; startedAt: number }) {
+function withLineage(body: Record<string, unknown>, options: { conversationId?: string; parentQueueId?: string }) {
+    return {
+        ...body,
+        ...(options.conversationId ? { conversation_id: options.conversationId } : {}),
+        ...(options.parentQueueId ? { parent_queue_id: options.parentQueueId } : {}),
+    };
+}
+
+export async function createTeamorouterVideoTaskFlow({ config, model, body, input, options, startedAt }: { config: AiConfig; model: string; body: Record<string, unknown>; input: Required<VideoReferenceInput>; options: { signal?: AbortSignal; clientTaskId?: string; idempotencyKey?: string; conversationId?: string; parentQueueId?: string; retrySubmission?: { idempotencyKey: string; requestBody: Record<string, unknown>; quoteId?: string } }; startedAt: number }) {
     if (options.retrySubmission) {
         const submitted = await submitWithConsent(config, model, options.retrySubmission.requestBody, options.retrySubmission.idempotencyKey, null, input, options.signal);
         return { task: submitted.task, requestBody: submitted.requestBody, idempotencyKey: submitted.idempotencyKey };
     }
     const idempotencyKey = options.idempotencyKey || teamorouterIdempotencyKey(options.clientTaskId);
+    const baseBody = withLineage(body, options);
     const quote = await requestAndConfirmQuote({ config, model, input, signal: options.signal });
-    const submitBody = quote ? { ...body, quote_id: quote.quoteId } : body;
+    const submitBody = quote ? { ...baseBody, quote_id: quote.quoteId } : baseBody;
     const submitted = await submitWithConsent(config, model, submitBody, idempotencyKey, quote, input, options.signal);
     return { task: submitted.task, requestBody: submitted.requestBody, idempotencyKey: submitted.idempotencyKey };
 }

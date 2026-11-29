@@ -68,7 +68,7 @@ export function useVideoGeneration({ videoTaskRunsRef, setResults, saveGeneratio
             }
             const created = await createVideoGenerationTask(snapshot.config, snapshot.text, { references: snapshot.references, firstFrame: snapshot.firstFrame, lastFrame: snapshot.lastFrame, videoReferences: snapshot.videoReferences, audioReferences: snapshot.audioReferences }, (progress) => {
                 if (active()) setResults((value) => active() ? updateResultByLogId(value, pendingLog.id, { progress }) : value);
-            }, { signal, onServerTask, clientTaskId: pendingLog.task?.id, source: "video-workbench", sourceId: pendingLog.id, retrySubmission: snapshot.retrySubmission });
+            }, { signal, onServerTask, clientTaskId: pendingLog.task?.id, source: "video-workbench", sourceId: pendingLog.id, retrySubmission: snapshot.retrySubmission, conversationId: snapshot.conversationId, parentQueueId: snapshot.parentQueueId });
             if (!active()) throw signal.reason || new Error("登录状态已变化");
             const nextLog = { ...pendingLog, taskBackend: run.backend, task: created.task, lastPolledAt: Date.now() };
             await saveGenerationLog(nextLog, active);

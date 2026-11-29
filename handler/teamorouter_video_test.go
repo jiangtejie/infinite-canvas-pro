@@ -60,6 +60,13 @@ func TestTeamorouterVideoResponsePassthrough(t *testing.T) {
 	}
 }
 
+func TestVideoConversationListPathForwardsCursor(t *testing.T) {
+	request := httptest.NewRequest("GET", "/api/v1/videos/conversations?model=m&limit=50&cursor=abc&other=1", nil)
+	if got, want := videoConversationListPath(request), "/videos/conversations?cursor=abc&limit=50"; got != want {
+		t.Fatalf("videoConversationListPath = %q, want %q", got, want)
+	}
+}
+
 func TestVideoListProxyPathForwardsCursorParams(t *testing.T) {
 	request := httptest.NewRequest("GET", "/api/v1/videos?model=m&limit=20&order=asc&after=last-1&other=1", nil)
 	if got, want := videoListProxyPath(request), "/videos?after=last-1&limit=20&order=asc"; got != want {

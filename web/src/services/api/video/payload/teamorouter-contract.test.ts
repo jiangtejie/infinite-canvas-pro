@@ -83,9 +83,11 @@ test("创建流程先报价确认再带 quote_id 创建", async () => {
         if (state.request?.kind === "quote") state.settle(true);
     });
     try {
-        const created = await createTeamorouterVideoTaskFlow({ config, model: "m", body: { model: "m", prompt: "p", seconds: "8", size: "3840x2160" }, input: { references: [], videoReferences: [], audioReferences: [], firstFrame: null, lastFrame: null }, options: { clientTaskId: "client-1" }, startedAt: Date.now() });
+        const created = await createTeamorouterVideoTaskFlow({ config, model: "m", body: { model: "m", prompt: "p", seconds: "8", size: "3840x2160" }, input: { references: [], videoReferences: [], audioReferences: [], firstFrame: null, lastFrame: null }, options: { clientTaskId: "client-1", conversationId: "conv-1", parentQueueId: "v0" }, startedAt: Date.now() });
         assert.equal(created.task.id, "v1");
         assert.equal(calls[1]?.body?.quote_id, "q1");
+        assert.equal(calls[1]?.body?.conversation_id, "conv-1");
+        assert.equal(calls[1]?.body?.parent_queue_id, "v0");
         assert.equal(calls[1]?.key, "teamorouter-client-1");
     } finally {
         unsubscribe();

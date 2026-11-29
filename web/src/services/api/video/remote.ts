@@ -34,8 +34,8 @@ function text(...values: unknown[]) {
     return values.find((value): value is string => typeof value === "string" && Boolean(value.trim()))?.trim() || "";
 }
 
-function urls(value: unknown) {
-    return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim())) : [];
+function urls(...values: unknown[]) {
+    return values.flatMap((value) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim())) : []);
 }
 
 function image(url: string, name: string): ReferenceImage {
@@ -66,6 +66,50 @@ export function parseTeamorouterRemoteRequest(payload: unknown, task: Teamoroute
     };
 }
 
+export type TeamorouterConversation = { id: string; title: string; queueIds: string[]; parentIds: string[]; createdAt?: number; updatedAt?: number };
+export type TeamorouterConversationPage = { items: TeamorouterConversation[]; nextCursor: string; hasMore: boolean };
+
+function conversation(value: unknown): TeamorouterConversation {
+    const item = record(value);
+    return {
+        id: text(item.id, item.conversation_id),
+        title: text(item.title, item.name) || "未命名会话",
+        queueIds: urls(item.queue_ids, item.queueIds, item.video_ids, item.videos),
+        parentIds: urls(item.parent_ids, item.parentIds),
+        createdAt: typeof item.created_at === "number" ? item.created_at : undefined,
+        updatedAt: typeof item.updated_at === "number" ? item.updated_at : undefined,
+    };
+}
+
+export function parseTeamorouterConversations(payload: unknown): TeamorouterConversationPage {
+    const outer = record(payload);
+    const root = Array.isArray(outer.data) ? outer : record(outer.data ?? payload);
+    const list = Array.isArray(root.data) ? root.data : Array.isArray(root.conversations) ? root.conversations : [];
+    return { items: list.map(conversation).filter((item) => item.id), nextCursor: text(root.last_id, root.next_cursor), hasMore: root.has_more === true };
+}
+
+export async function listTeamorouterConversations(config: AiConfig, model: string, cursor = "") {
+    const params = new URLSearchParams({ model, limit: "50" });
+    if (cursor) params.set("cursor", cursor);
+    const response = await axios.get(aiApiUrl(config, `/videos/conversations?${params.toString()}`), { headers: aiHeaders(config) });
+    return parseTeamorouterConversations(response.data);
+}
+
+export async function createTeamorouterConversation(config: AiConfig, model: string, input: { id: string; title: string; queueIds?: string[] }) {
+    const response = await axios.post(aiApiUrl(config, `/videos/conversations?model=${encodeURIComponent(model)}`), { id: input.id, title: input.title, queue_ids: input.queueIds || [] }, { headers: aiHeaders(config) });
+    const payload = record(response.data);
+    const created = record(payload.conversation ?? payload.data ?? payload);
+    return conversation(created.id ? created : { id: input.id, title: input.title, queue_ids: input.queueIds || [] });
+}
+
+export async function renameTeamorouterConversation(config: AiConfig, model: string, id: string, title: string) {
+    await axios.patch(aiApiUrl(config, `/videos/conversations/${encodeURIComponent(id)}?model=${encodeURIComponent(model)}`), { title }, { headers: aiHeaders(config) });
+}
+
+export async function archiveTeamorouterConversation(config: AiConfig, model: string, id: string) {
+    await axios.delete(aiApiUrl(config, `/videos/conversations/${encodeURIComponent(id)}?model=${encodeURIComponent(model)}`), { headers: aiHeaders(config) });
+}
+
 export function teamorouterRemoteContentUrl(config: AiConfig, model: string, id: string) {
     return aiApiUrl(config, `/videos/${encodeURIComponent(id)}/content?model=${encodeURIComponent(model)}&variant=video`);
 }
@@ -74,7 +118,8 @@ export async function listTeamorouterRemoteTasks(config: AiConfig, model: string
     const params = new URLSearchParams({ model, limit: "20", order: "desc" });
     if (after) params.set("after", after);
     const response = await axios.get(aiApiUrl(config, `/videos?${params.toString()}`), { headers: aiHeaders(config) });
-    const root = record(record(response.data).data ?? response.data);
+    const outer = record(response.data);
+    const root = Array.isArray(outer.data) ? outer : record(outer.data ?? response.data);
     const tasks = (Array.isArray(root.data) ? root.data : []).map((item) => normalizeVideoResponse(item) as TeamorouterRemoteTask);
     return { tasks, nextCursor: text(root.last_id), hasMore: root.has_more === true };
 }
