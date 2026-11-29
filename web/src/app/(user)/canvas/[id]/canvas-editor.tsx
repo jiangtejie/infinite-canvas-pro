@@ -3481,7 +3481,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         overlays: {
             theme, nodes, selectedNodeIds,
             sidePanelOpen: sidePanel.open,
-            sidePanelAvailable: !filmStudio && !comicStudio,
+            sidePanelAvailable: !filmMode && !(comicMode && currentProject),
             onToggleSidePanel: () => {
                 const nextOpen = !sidePanel.open;
                 setSidePanel((current) => ({ ...current, open: nextOpen }));

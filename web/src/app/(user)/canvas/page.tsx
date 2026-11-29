@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { App, Button, Pagination } from "antd";
 import { Download, FileUp, Plus, Trash2 } from "lucide-react";
@@ -42,12 +42,16 @@ export default function CanvasPage() {
     const maxPage = Math.max(1, Math.ceil(filteredProjects.length / pageSize));
     const currentPage = Math.min(page, maxPage);
     const visibleProjects = filteredProjects.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const [now, setNow] = useState(0);
+    useEffect(() => {
+        setNow(Date.now());
+    }, []);
     const totals = useMemo(() => projects.reduce((acc, project) => {
         const nodes = project.loaded === false ? project.summary?.nodeCount ?? 0 : project.nodes.length;
         const connections = project.loaded === false ? project.summary?.connectionCount ?? 0 : project.connections.length;
-        const recent = Date.parse(project.updatedAt) > Date.now() - 7 * 864e5 ? 1 : 0;
+        const recent = Date.parse(project.updatedAt) > now - 7 * 864e5 ? 1 : 0;
         return { nodes: acc.nodes + nodes, connections: acc.connections + connections, recent: acc.recent + recent };
-    }, { nodes: 0, connections: 0, recent: 0 }), [projects]);
+    }, { nodes: 0, connections: 0, recent: 0 }), [projects, now]);
 
     const enterProject = (id: string) => {
         router.push(`/canvas/${id}`);
