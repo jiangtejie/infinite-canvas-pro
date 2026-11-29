@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { App, Button, Modal } from "antd";
 import { Eye, FileText, Grid2x2, Layers, LayoutPanelTop, LoaderCircle, Plus, Rows3, Sparkles, Trash2 } from "lucide-react";
 
@@ -27,7 +27,7 @@ type DragState = {
     rect: ComicPanelLayout;
 };
 
-export function ComicLayoutStage({ project, selectedPageId, onChange }: { project: ComicProject; selectedPageId?: string; onChange: (update: ComicProjectUpdater) => ComicProject }) {
+export function ComicLayoutStage({ project, onChange }: { project: ComicProject; onChange: (update: ComicProjectUpdater) => ComicProject }) {
     const { message, modal } = App.useApp();
     const confirm = useConfirm();
     const resolveModelConfig = useModelConfig();
@@ -36,14 +36,7 @@ export function ComicLayoutStage({ project, selectedPageId, onChange }: { projec
     const [pagePreview, setPagePreview] = useState<ComicImageRef | null>(null);
     const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
     const pages = useMemo(() => comicPagesInBookOrder(project), [project]);
-    const [selectedKey, setSelectedKey] = useState(() => pages.find((item) => item.page.id === selectedPageId) ? `${pages.find((item) => item.page.id === selectedPageId)!.chapter.id}:${selectedPageId}` : pages[0] ? `${pages[0].chapter.id}:${pages[0].page.id}` : "");
-    const externalSelectedKey = useMemo(() => {
-        const selectedPage = pages.find((item) => item.page.id === selectedPageId);
-        return selectedPage ? `${selectedPage.chapter.id}:${selectedPage.page.id}` : "";
-    }, [pages, selectedPageId]);
-    useEffect(() => {
-        if (externalSelectedKey) setSelectedKey(externalSelectedKey);
-    }, [externalSelectedKey]);
+    const [selectedKey, setSelectedKey] = useState(() => pages[0] ? `${pages[0].chapter.id}:${pages[0].page.id}` : "");
     const [selectedPanelId, setSelectedPanelId] = useState("");
     const [preview, setPreview] = useState<{ panelId: string; rect: ComicPanelLayout } | null>(null);
     const dragRef = useRef<DragState | null>(null);

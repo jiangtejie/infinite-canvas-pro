@@ -13,7 +13,7 @@ import { applyComicProject, applyComicProjectUpdate, selectComicProject } from "
 
 type Commit = (next: ComicProjectUpdater) => ComicProject;
 
-export function ComicWorkbench({ project, onChangeProject }: { project: CanvasProject; selectedPageId?: string; onChangeProject: (project: CanvasProject) => void }) {
+export function ComicWorkbench({ project, onChangeProject }: { project: CanvasProject; onChangeProject: (project: CanvasProject) => void }) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const view = useMemo(() => selectComicProject(project), [project]);
     const projectRef = useRef(project);

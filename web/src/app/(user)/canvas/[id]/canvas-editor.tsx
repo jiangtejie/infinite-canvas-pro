@@ -229,7 +229,6 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
     const comicMode = currentProject?.domain === "comic";
     const comic = currentProject?.comic;
     const [comicView, setComicView] = useState<"book" | "workbench">("workbench");
-    const [comicPageId, setComicPageId] = useState<string | null>(null);
     const colorTheme = useThemeStore((state) => state.theme);
     const theme = canvasThemes[colorTheme];
     const [nodes, setNodes] = useState<CanvasNodeData[]>([]);
@@ -752,7 +751,6 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         }
         if (comicMode && clickedNode.type === CanvasNodeType.ComicPage) {
             closeOverlay();
-            setComicPageId(clickedNode.id);
             setComicView("workbench");
             const latest = useCanvasStore.getState().projects.find((project) => project.id === projectId);
             if (latest?.comic && latest.comic.stage !== "layout") updateProject(projectId, { comic: { ...latest.comic, stage: "layout" } });
@@ -3259,7 +3257,6 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         project: currentProject,
         view: comicView,
         onViewChange: setComicView,
-        selectedPageId: comicPageId || undefined,
         onChangeProject: commitComicProject,
     } : undefined;
 
