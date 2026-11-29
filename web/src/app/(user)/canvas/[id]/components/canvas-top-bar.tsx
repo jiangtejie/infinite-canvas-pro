@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Modal, Select } from "antd";
-import { Eraser, Focus, Home, Images, Menu, PanelLeftClose, PanelLeftOpen, Plus, Redo2, RotateCcw, Trash2, Undo2, Upload } from "lucide-react";
+import { Eraser, Focus, Home, Images, Menu, Plus, Redo2, RotateCcw, Trash2, Undo2, Upload } from "lucide-react";
 
 import { DesktopWindowControls } from "@/components/layout/desktop-window-controls";
 import { UserStatusActions } from "@/components/layout/user-status-actions";
@@ -17,8 +17,6 @@ import { enterCanvasZen, exitCanvasZen } from "../../utils/canvas-zen";
 
 export function CanvasTopBar({
     title,
-    sidePanelOpen,
-    onToggleSidePanel,
     titleDraft,
     isTitleEditing,
     onTitleDraftChange,
@@ -41,8 +39,6 @@ export function CanvasTopBar({
     onSceneChange,
 }: {
     title: string;
-    sidePanelOpen: boolean;
-    onToggleSidePanel: () => void;
     titleDraft: string;
     isTitleEditing: boolean;
     onTitleDraftChange: (value: string) => void;
@@ -151,11 +147,6 @@ export function CanvasTopBar({
         <>
             <div className="pointer-events-none absolute left-0 right-0 top-0 flex h-16 items-center justify-between px-4 max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-2" style={{ "--canvas-topbar-hover": theme.toolbar.itemHover, zIndex: CANVAS_Z.topbar, visibility: zenMode ? "hidden" : "visible", opacity: zenMode ? 0 : 1, transition: "opacity 250ms ease" } as React.CSSProperties}>
                 <div data-desktop-drag="canvas" className="pointer-events-auto flex min-w-0 flex-1 items-center gap-3 max-sm:w-full">
-                    {!filmMode ? (
-                        <button type="button" onClick={onToggleSidePanel} className="grid size-7 place-items-center rounded-full transition hover:bg-[var(--canvas-topbar-hover)] [@media(pointer:coarse)]:size-10" style={{ color: theme.node.text }} aria-label={sidePanelOpen ? "收起左侧面板" : "展开左侧面板"}>
-                            {sidePanelOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
-                        </button>
-                    ) : null}
                     <div className="relative">
                         <button
                             ref={menuButtonRef}

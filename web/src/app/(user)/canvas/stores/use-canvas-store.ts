@@ -22,7 +22,7 @@ export type CanvasSidePanelState = {
 
 export type CanvasSaveStatus = "idle" | "saving" | "saved" | "error";
 
-export const DEFAULT_CANVAS_SIDE_PANEL: CanvasSidePanelState = { open: true, width: 280 };
+export const DEFAULT_CANVAS_SIDE_PANEL: CanvasSidePanelState = { open: false, width: 280 };
 export const DEFAULT_CANVAS_AGENT_PANEL: CanvasSidePanelState = { open: false, width: 464 };
 
 export type CanvasProject = {

@@ -9,8 +9,8 @@ export type CanvasAssistantLayout = {
 
 export const DEFAULT_CANVAS_ASSISTANT_LAYOUT: CanvasAssistantLayout = {
     mode: "floating",
-    width: 460,
-    height: 600,
+    width: 380,
+    height: 700,
     right: 20,
     bottom: 80,
 };

@@ -39,6 +39,10 @@ export const canvasThemes = {
             itemHover: "#eceae4",
             activeBg: "#efece4",
             activeText: "#292524",
+            /** 面板左上角香槟顶光。 */
+            sheen: "radial-gradient(120% 70% at 0% 0%, rgba(125,95,42,.06), transparent 55%)",
+            /** 内凹底（搜索框、分段器）。 */
+            well: "rgba(60,57,51,.05)",
         },
         shadow: {
             /** 菜单等浮层投影。 */
@@ -83,6 +87,8 @@ export const canvasThemes = {
             itemHover: "#1b1c1b",
             activeBg: "#2a2b26",
             activeText: "#f5f4f0",
+            sheen: "radial-gradient(120% 70% at 0% 0%, rgba(230,207,152,.07), transparent 55%)",
+            well: "rgba(0,0,0,.24)",
         },
         shadow: {
             float: "0 12px 32px rgba(0,0,0,.32)",

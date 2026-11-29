@@ -13,7 +13,7 @@ export const CANVAS_Z = {
     hoverToolbar: 70,
     /** 顶栏容器：高于第二行视图工具栏，保证顶栏下拉菜单不被遮挡。 */
     topbar: 75,
-    /** 窄屏侧栏抽屉：盖住顶栏（75），与 canvas-side-panel 的 max-md:z-[85] 对应。 */
+    /** 画布背包浮层与窄屏左侧抽屉：盖住顶栏（75）。 */
     sideDrawer: 85,
     /** 悬浮助手：高于右键菜单，低于创建菜单和确认弹窗。 */
     assistant: 86,

@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties } from "react";
-import { Compass, Focus, HelpCircle } from "lucide-react";
+import { Backpack, Compass, Focus, HelpCircle } from "lucide-react";
 import { Button, Tooltip } from "antd";
 
 import { canvasThemes } from "@/lib/canvas-theme";
@@ -16,9 +16,13 @@ type CanvasZoomControlsProps = {
     isMiniMapOpen: boolean;
     onToggleMiniMap: () => void;
     onOpenShortcuts: () => void;
+    sidePanelOpen: boolean;
+    sidePanelAvailable: boolean;
+    onToggleSidePanel: () => void;
+    sidePanelAlert: boolean;
 };
 
-export function CanvasZoomControls({ scale, onScaleChange, onFitAll, onFitSelected, hasSelection, isMiniMapOpen, onToggleMiniMap, onOpenShortcuts }: CanvasZoomControlsProps) {
+export function CanvasZoomControls({ scale, onScaleChange, onFitAll, onFitSelected, hasSelection, isMiniMapOpen, onToggleMiniMap, onOpenShortcuts, sidePanelOpen, sidePanelAvailable, onToggleSidePanel, sidePanelAlert }: CanvasZoomControlsProps) {
     const colorTheme = useThemeStore((state) => state.theme);
     const theme = canvasThemes[colorTheme];
     const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
@@ -34,6 +38,25 @@ export function CanvasZoomControls({ scale, onScaleChange, onFitAll, onFitSelect
     return (
         <div data-canvas-no-zoom className="absolute canvas-floating-zoom left-4 sm:left-5" style={{ zIndex: CANVAS_Z.toolbar }} onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
             <div className="flex h-14 items-center gap-1 rounded-xl border px-2 shadow-lg backdrop-blur" style={dockStyle}>
+                {sidePanelAvailable ? (
+                    <>
+                        <Tooltip title={sidePanelOpen ? "收起画布背包" : "打开画布背包"}>
+                            <span className="relative flex" data-canvas-backpack>
+                                <Button
+                                    type="text"
+                                    className="!h-8 !w-8 !min-w-8 !p-0 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10 [@media(pointer:coarse)]:!min-w-10"
+                                    style={sidePanelOpen ? { ...activeStyle, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${theme.node.activeStroke} 38%, transparent), 0 0 14px color-mix(in srgb, ${theme.node.activeStroke} 18%, transparent)` } : { color: theme.toolbar.item }}
+                                    icon={<Backpack className="size-4" />}
+                                    onClick={onToggleSidePanel}
+                                    aria-label={sidePanelOpen ? "收起画布背包" : "打开画布背包"}
+                                    aria-expanded={sidePanelOpen}
+                                />
+                                {sidePanelAlert && !sidePanelOpen ? <span className="pointer-events-none absolute right-1 top-1 size-1.5 animate-pulse rounded-full" style={{ background: theme.node.activeStroke, boxShadow: `0 0 6px ${theme.node.activeStroke}` }} /> : null}
+                            </span>
+                        </Tooltip>
+                        <span className="mx-0.5 h-5 w-px shrink-0" style={{ background: theme.node.stroke }} />
+                    </>
+                ) : null}
                 <Tooltip title={isMiniMapOpen ? "关闭小地图" : "打开小地图"}>
                     <Button
                         type="text"
@@ -54,7 +77,7 @@ export function CanvasZoomControls({ scale, onScaleChange, onFitAll, onFitSelect
                         max="500"
                         step="1"
                         value={zoomPercent}
-                        className="h-3 w-24 cursor-pointer appearance-none rounded-full outline-none focus-visible:outline focus-visible:outline-offset-2 [@media(pointer:coarse)]:w-28 [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-[var(--zoom-accent)] [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--zoom-accent)] [&::-webkit-slider-thumb]:shadow"
+                        className="h-3 w-24 cursor-pointer appearance-none rounded-full outline-none focus-visible:outline focus-visible:outline-offset-2 [@media(pointer:coarse)]:w-24 [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-[var(--zoom-accent)] [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--zoom-accent)] [&::-webkit-slider-thumb]:shadow"
                         style={{
                             "--zoom-accent": theme.node.activeStroke,
                             backgroundImage: `linear-gradient(to right, ${theme.node.activeStroke} ${fillPercent}%, ${theme.node.stroke} ${fillPercent}%)`,

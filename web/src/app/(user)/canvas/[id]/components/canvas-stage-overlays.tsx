@@ -7,6 +7,7 @@ import { type VideoFramePosition } from "../../utils/canvas-video-frame";
 import { isLegacyFilmNodeType } from "../lib/film-node-registry";
 import { isFilmCanvasNodeType } from "../../utils/film-mode";
 import { buildGenerationConfig } from "../lib/canvas-generation-config";
+import { canvasNodeDisplayStatus } from "../lib/canvas-node-meta";
 import { sourceExpansionNeedsSync } from "../lib/canvas-source-plan";
 import { CanvasDirector } from "../../components/canvas-director";
 import { CanvasNodeContextMenu } from "../../components/canvas-context-menu";
@@ -18,7 +19,6 @@ import { CanvasZoomControls } from "../../components/canvas-zoom-controls";
 import { CanvasBatchProgress } from "./canvas-batch-progress";
 import { CANVAS_Z } from "../lib/canvas-layer";
 import { CanvasNodeType, type CanvasDirectorCapture, type CanvasDirectorPanorama, type CanvasDirectorVideo, type CanvasNodeData, type ContextMenuState, type Position } from "../../types";
-import type { CanvasSidePanelState } from "../../stores/use-canvas-store";
 import type { ViewportTransform } from "../../types";
 import type { ThemeName } from "@/stores/use-theme-store";
 import type { AiConfig } from "@/stores/use-config-store";
@@ -32,7 +32,9 @@ export type CanvasStageOverlaysModel = {
     theme: CanvasTheme;
     nodes: CanvasNodeData[];
     selectedNodeIds: Set<string>;
-    sidePanel: CanvasSidePanelState;
+    sidePanelOpen: boolean;
+    sidePanelAvailable: boolean;
+    onToggleSidePanel: () => void;
     historyState: { canUndo: boolean; canRedo: boolean; };
     handleUploadRequest: (nodeId?: string, position?: Position) => void;
     undoCanvas: () => void;
@@ -121,7 +123,9 @@ export function CanvasStageOverlays({ model }: { model: CanvasStageOverlaysModel
         theme,
         nodes,
         selectedNodeIds,
-        sidePanel,
+        sidePanelOpen,
+        sidePanelAvailable,
+        onToggleSidePanel,
         historyState,
         handleUploadRequest,
         undoCanvas,
@@ -303,14 +307,13 @@ export function CanvasStageOverlays({ model }: { model: CanvasStageOverlaysModel
                         setAssetPickerTab("my-assets");
                         setAssetPickerOpen(true);
                     }}
-                    sidePanelWidth={sidePanel.open ? sidePanel.width : 0}
                 /> : null}
 
                 <CanvasBatchProgress state={batchState} onStop={onStopBatch} />
 
                 {isMiniMapOpen && !zenMode ? <Minimap nodes={nodes} viewport={viewport} viewportSize={size} onViewportChange={setViewport} /> : null}
 
-                {!zenMode ? <CanvasZoomControls scale={viewport.k} onScaleChange={setZoomScale} onFitAll={fitAllNodes} onFitSelected={fitSelectedNodes} hasSelection={selectedNodeIds.size > 0} isMiniMapOpen={isMiniMapOpen} onToggleMiniMap={() => setIsMiniMapOpen((value) => !value)} onOpenShortcuts={() => setShortcutsOpen(true)} /> : null}
+                {!zenMode ? <CanvasZoomControls scale={viewport.k} onScaleChange={setZoomScale} onFitAll={fitAllNodes} onFitSelected={fitSelectedNodes} hasSelection={selectedNodeIds.size > 0} isMiniMapOpen={isMiniMapOpen} onToggleMiniMap={() => setIsMiniMapOpen((value) => !value)} onOpenShortcuts={() => setShortcutsOpen(true)} sidePanelOpen={sidePanelOpen} sidePanelAvailable={sidePanelAvailable} onToggleSidePanel={onToggleSidePanel} sidePanelAlert={nodes.some((node) => canvasNodeDisplayStatus(node) === "loading")} /> : null}
 
                 {zenMode ? <ZenZoomHud scale={viewport.k} theme={theme} /> : null}
 

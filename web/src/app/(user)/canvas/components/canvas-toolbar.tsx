@@ -53,7 +53,6 @@ export function CanvasToolbar({
     onShowImageInfoChange,
     onOpenAssetLibrary,
     onOpenMyAssets,
-    sidePanelWidth,
     selectedHasGroup,
     onAlign,
     onGroup,
@@ -92,7 +91,6 @@ export function CanvasToolbar({
     onShowImageInfoChange: (show: boolean) => void;
     onOpenAssetLibrary: () => void;
     onOpenMyAssets: () => void;
-    sidePanelWidth: number;
     selectedHasGroup: boolean;
     onAlign: (kind: CanvasAlignKind) => void;
     onGroup: () => void;
@@ -186,7 +184,7 @@ export function CanvasToolbar({
     }, [selectedCount]);
 
     return (
-        <div data-canvas-no-zoom data-canvas-toolbar className="pointer-events-none absolute inset-x-2 canvas-floating-toolbar flex justify-center md:left-[var(--canvas-toolbar-left)]" style={{ "--canvas-toolbar-left": `${sidePanelWidth + 16}px`, zIndex: CANVAS_Z.toolbar } as CSSProperties}>
+        <div data-canvas-no-zoom data-canvas-toolbar className="pointer-events-none absolute inset-x-2 canvas-floating-toolbar flex justify-center" style={{ zIndex: CANVAS_Z.toolbar } as CSSProperties}>
             <div ref={dockRef} className="pointer-events-auto relative flex h-14 max-w-full items-center gap-1 rounded-xl border px-1.5 shadow-lg backdrop-blur max-sm:h-auto max-sm:flex-wrap max-sm:justify-center max-sm:gap-0 max-sm:gap-y-0.5 max-sm:px-0.5 max-sm:py-1 sm:px-2" style={dockStyle}>
                 <Tooltip title={shortcutTitle("选择", CANVAS_SHORTCUT_LABELS.select)} placement="top"><Button type="text" aria-label="选择" aria-pressed={canvasTool === "select"} className="!size-10 !min-w-10 !p-0" style={canvasTool === "select" ? activeStyle : { color: theme.toolbar.item }} icon={<MousePointer2 className="size-4.5" />} onClick={() => onCanvasToolChange("select")} /></Tooltip>
                 <Tooltip title={shortcutTitle("移动画布", CANVAS_SHORTCUT_LABELS.pan)} placement="top"><Button type="text" aria-label="移动画布" aria-pressed={canvasTool === "pan"} className="!size-10 !min-w-10 !p-0" style={canvasTool === "pan" ? activeStyle : { color: theme.toolbar.item }} icon={<Hand className="size-4.5" />} onClick={() => onCanvasToolChange("pan")} /></Tooltip>

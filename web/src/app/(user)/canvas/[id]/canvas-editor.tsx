@@ -586,7 +586,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
             setSidePanel(prefs?.sidePanel || project.sidePanel || DEFAULT_CANVAS_SIDE_PANEL);
             const restoredAgentPanel = prefs?.agentPanel || project.agentPanel || DEFAULT_CANVAS_AGENT_PANEL;
             setAgentPanel(restoredAgentPanel);
-            setAssistantLayout({ ...DEFAULT_CANVAS_ASSISTANT_LAYOUT, ...(prefs?.assistantLayout || {}) });
+            setAssistantLayout({ ...DEFAULT_CANVAS_ASSISTANT_LAYOUT, ...(prefs?.assistantFrame || {}) });
             setAssistantMounted(restoredAgentPanel.open);
             resetHistory(restoredNodes, restoredConnections, project.backgroundMode, project.showImageInfo || false);
             setProjectLoaded(true);
@@ -649,7 +649,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         if (!projectLoaded) return;
         if (sidePanelSaveTimerRef.current) clearTimeout(sidePanelSaveTimerRef.current);
         sidePanelSaveTimerRef.current = setTimeout(() => {
-            void saveCanvasPrefs(projectId, { sidePanel, agentPanel, assistantLayout });
+            void saveCanvasPrefs(projectId, { sidePanel, agentPanel, assistantFrame: assistantLayout });
             sidePanelSaveTimerRef.current = null;
         }, 500);
         return () => {
@@ -3479,7 +3479,17 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
             locateFilmBeatShots,
         },
         overlays: {
-            theme, nodes, selectedNodeIds, sidePanel,
+            theme, nodes, selectedNodeIds,
+            sidePanelOpen: sidePanel.open,
+            sidePanelAvailable: !filmStudio && !comicStudio,
+            onToggleSidePanel: () => {
+                const nextOpen = !sidePanel.open;
+                setSidePanel((current) => ({ ...current, open: nextOpen }));
+                if (nextOpen && typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+                    setAssistantMounted(false);
+                    setAgentPanel((current) => ({ ...current, open: false }));
+                }
+            },
             historyState, handleUploadRequest, undoCanvas, redoCanvas,
             viewport, canvasTool, backgroundMode, setViewport,
             setContextMenu, showImageInfo, showConnections,
@@ -3551,7 +3561,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         shell: {
             theme, nodes, selectedNodeIds, sidePanel,
             setSidePanel, focusNode, draggedAssetPayloadRef, handleAssetInsert,
-            currentProject, setAssistantMounted, setAgentPanel, titleDraft,
+            currentProject, titleDraft,
             titleEditing, setTitleDraft, startTitleEditing, finishTitleEditing,
             setTitleEditing, historyState, router, createAndOpenProject,
             setDeleteProjectConfirmOpen, setClearConfirmOpen, handleUploadRequest, undoCanvas,

@@ -39,8 +39,6 @@ type CanvasShellModel = {
     draggedAssetPayloadRef: RefObject<InsertAssetPayload | null>;
     handleAssetInsert: (payload: InsertAssetPayload) => void;
     currentProject: CanvasProject | undefined;
-    setAssistantMounted: Dispatch<SetStateAction<boolean>>;
-    setAgentPanel: Dispatch<SetStateAction<CanvasSidePanelState>>;
     titleDraft: string;
     titleEditing: boolean;
     setTitleDraft: Dispatch<SetStateAction<string>>;
@@ -91,8 +89,6 @@ export function CanvasWorkspace({ model }: { model: CanvasWorkspaceModel }) {
         draggedAssetPayloadRef,
         handleAssetInsert,
         currentProject,
-        setAssistantMounted,
-        setAgentPanel,
         titleDraft,
         titleEditing,
         setTitleDraft,
@@ -128,9 +124,6 @@ export function CanvasWorkspace({ model }: { model: CanvasWorkspaceModel }) {
     const batchCurrentProgress = batchCurrentNode?.metadata?.progress ?? 0;
     const zenMode = useCanvasUiStore((state) => state.zenMode);
     // 回调保持稳定引用，侧栏（行数 = 节点数）才能在每帧平移时跳过重渲染。
-    const handleSidePanelWidthChange = useCallback((width: number) => {
-        setSidePanel((current) => ({ ...current, width }));
-    }, [setSidePanel]);
     const handleSidePanelClose = useCallback(() => {
         setSidePanel((current) => ({ ...current, open: false }));
     }, [setSidePanel]);
@@ -163,32 +156,9 @@ export function CanvasWorkspace({ model }: { model: CanvasWorkspaceModel }) {
                 if (selection?.toString() && panel?.contains(selection.anchorNode) && !panel.contains(event.target as Node)) selection.removeAllRanges();
             }}
         >
-            {!domainActive ? (
-            <MemoCanvasSidePanel
-                nodes={nodes}
-                selectedNodeIds={selectedNodeIds}
-                open={sidePanel.open && !zenMode}
-                width={sidePanel.width}
-                onWidthChange={handleSidePanelWidthChange}
-                onFocusNode={focusNode}
-                onAssetDragStart={handleAssetDragStart}
-                onAssetDragEnd={handleAssetDragEnd}
-                onInsertAsset={handleAssetInsert}
-                onClose={handleSidePanelClose}
-            />
-            ) : null}
             <section className="relative min-w-0 flex-1 overflow-hidden">
                 <CanvasTopBar
                     title={currentProject?.title || "未命名画布"}
-                    sidePanelOpen={sidePanel.open}
-                    onToggleSidePanel={() => {
-                        const nextOpen = !sidePanel.open;
-                        setSidePanel((current) => ({ ...current, open: nextOpen }));
-                        if (nextOpen && typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
-                            setAssistantMounted(false);
-                            setAgentPanel((current) => ({ ...current, open: false }));
-                        }
-                    }}
                     titleDraft={titleDraft}
                     isTitleEditing={titleEditing}
                     onTitleDraftChange={setTitleDraft}
@@ -254,6 +224,18 @@ export function CanvasWorkspace({ model }: { model: CanvasWorkspaceModel }) {
                 {filmStudio?.previewOpen ? <FilmPreviewOverlay theme={theme} model={filmStudio} onClose={filmStudio.onClosePreview} /> : null}
                 {filmStudio?.shotGroups.open ? <FilmShotGroupsDialog theme={theme} projectId={filmStudio.projectId} groups={filmStudio.shotGroups.groups} onCreate={filmStudio.shotGroups.onCreate} onRename={filmStudio.shotGroups.onRename} onDelete={filmStudio.shotGroups.onDelete} onSelect={filmStudio.shotGroups.onSelect} onPreview={filmStudio.shotGroups.onPreview} onProduce={filmStudio.shotGroups.onProduce} onClose={filmStudio.shotGroups.onClose} /> : null}
                 {filmStudio?.versionRoom ? <FilmVersionRoomDialog theme={theme} {...filmStudio.versionRoom} /> : null}
+                {!domainActive ? (
+                    <MemoCanvasSidePanel
+                        nodes={nodes}
+                        selectedNodeIds={selectedNodeIds}
+                        open={sidePanel.open && !zenMode}
+                        onFocusNode={focusNode}
+                        onAssetDragStart={handleAssetDragStart}
+                        onAssetDragEnd={handleAssetDragEnd}
+                        onInsertAsset={handleAssetInsert}
+                        onClose={handleSidePanelClose}
+                    />
+                ) : null}
             </section>
             {!domainActive ? (
             <div className={`flex h-full shrink-0 transition-opacity duration-300${model.assistant.layout.mode === "floating" ? " w-0" : ""}`} style={{ width: zenMode ? 0 : undefined, opacity: zenMode ? 0 : 1, visibility: zenMode ? "hidden" : "visible" }}>

@@ -9,7 +9,7 @@ export type CanvasPrefs = {
     viewport?: ViewportTransform;
     sidePanel?: CanvasSidePanelState;
     agentPanel?: CanvasSidePanelState;
-    assistantLayout?: CanvasAssistantLayout;
+    assistantFrame?: CanvasAssistantLayout;
 };
 
 let prefsStore: ReturnType<typeof accountScopedStore> | null = null;

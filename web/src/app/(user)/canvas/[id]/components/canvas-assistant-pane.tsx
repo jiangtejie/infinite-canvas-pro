@@ -167,7 +167,7 @@ export function CanvasAssistantPane({ model }: { model: CanvasAssistantModel }) 
         const startWidth = layout.width;
         const startHeight = layout.height;
         const maxWidth = Math.max(360, window.innerWidth - layout.right - 16);
-        const maxHeight = Math.max(420, window.innerHeight - layout.bottom - 72);
+        const maxHeight = Math.max(420, window.innerHeight - layout.bottom - 80);
         setFrameResizing(true);
         const move = (moveEvent: PointerEvent) => {
             const width = Math.min(maxWidth, Math.max(360, startWidth - (moveEvent.clientX - startX)));
@@ -250,7 +250,7 @@ export function CanvasAssistantPane({ model }: { model: CanvasAssistantModel }) 
                         width: layout.width,
                         height: layout.height,
                         maxWidth: "calc(100vw - 32px)",
-                        maxHeight: "calc(100dvh - 96px)",
+                        maxHeight: `calc(100dvh - ${layout.bottom + 80}px)`,
                         borderRadius: 22,
                         boxShadow: `${theme.shadow.panel}, 0 1px 2px rgba(0,0,0,.05), 0 42px 104px -46px ${colorTheme === "dark" ? "rgba(0,0,0,.78)" : "rgba(28,25,23,.34)"}`,
                         zIndex: CANVAS_Z.assistant,
