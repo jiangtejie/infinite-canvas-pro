@@ -2,11 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { CanvasImageTask } from "@/services/api/image/types";
+import type { ComicPanelTask } from "../types";
 import { createComicProject } from "../utils/comic-project";
-import { runComicPanelGeneration, type ComicImageTaskPort } from "./comic-panel-task";
+import { runComicPanelGeneration, runComicPromptImage, type ComicImageTaskPort } from "./comic-panel-task";
 
 function projectWithPage() {
     return createComicProject({ title: "任务", format: "page", direction: "rtl" });
+}
+
+function projectWithPanelTask(task: ComicPanelTask) {
+    const project = projectWithPage();
+    return {
+        ...project,
+        chapters: project.chapters.map((chapter) => ({ ...chapter, pages: chapter.pages.map((page) => ({ ...page, panels: page.panels.map((panel) => ({ ...panel, task })) })) })),
+    };
 }
 
 function completed(url: string): CanvasImageTask {
@@ -89,4 +98,71 @@ test("abort while polling stops the known task and returns stopped", async () =>
     assert.equal(result.status, "stopped");
     assert.deepEqual(stopped, ["task-running"]);
     assert.equal(project.chapters[0]!.pages[0]!.panels[0]!.task?.status, "stopped");
+});
+
+test("abort before resuming a stored task stops it and returns stopped", async () => {
+    let project = projectWithPanelTask({ clientTaskId: "comic:stored:2", taskId: "task-resume", status: "running", attempts: 2 });
+    const chapter = project.chapters[0]!;
+    const page = chapter.pages[0]!;
+    const controller = new AbortController();
+    controller.abort();
+    const stopped: string[] = [];
+    const port: ComicImageTaskPort = {
+        create: async () => { throw new Error("不应创建"); },
+        poll: async () => { throw new Error("不应轮询"); },
+        stop: async (taskId) => { stopped.push(taskId); },
+    };
+    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: controller.signal, pollIntervalMs: 0, update: (mutator) => project = mutator(project) });
+    assert.equal(result.status, "stopped");
+    assert.deepEqual(stopped, ["task-resume"]);
+    assert.equal(project.chapters[0]!.pages[0]!.panels[0]!.task?.status, "stopped");
+});
+
+test("transient poll error retries the same task and completes", async () => {
+    let project = projectWithPage();
+    const chapter = project.chapters[0]!;
+    const page = chapter.pages[0]!;
+    let created = 0;
+    let polls = 0;
+    const port: ComicImageTaskPort = {
+        create: async () => { created += 1; return { id: "task-poll", status: "processing" }; },
+        poll: async (taskId) => { polls += 1; if (polls === 1) throw new Error("网络错误"); return { ...completed("blob:recovered"), id: taskId }; },
+        stop: async () => {},
+    };
+    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, update: (mutator) => project = mutator(project) });
+    assert.equal(result.status, "completed");
+    assert.equal(created, 1);
+    assert.equal(polls, 2);
+    assert.equal(project.chapters[0]!.pages[0]!.panels[0]!.image?.url, "blob:recovered");
+});
+
+test("persistent poll errors keep task id and fail without resubmitting", async () => {
+    let project = projectWithPage();
+    const chapter = project.chapters[0]!;
+    const page = chapter.pages[0]!;
+    let created = 0;
+    let polls = 0;
+    const port: ComicImageTaskPort = {
+        create: async () => { created += 1; return { id: "task-lost", status: "processing" }; },
+        poll: async () => { polls += 1; throw new Error("网络错误"); },
+        stop: async () => {},
+    };
+    const result = await runComicPanelGeneration({ projectId: project.id, project, chapterId: chapter.id, pageId: page.id, panelId: page.panels[0]!.id, config: { model: "test" }, port, signal: new AbortController().signal, pollIntervalMs: 0, update: (mutator) => project = mutator(project) });
+    assert.equal(result.status, "failed");
+    assert.equal(created, 1);
+    assert.equal(polls, 3);
+    assert.equal(project.chapters[0]!.pages[0]!.panels[0]!.task?.taskId, "task-lost");
+    assert.equal(project.chapters[0]!.pages[0]!.panels[0]!.task?.status, "failed");
+});
+
+test("prompt image abort stops the remote portrait task and returns no image", async () => {
+    const controller = new AbortController();
+    const stopped: string[] = [];
+    const port: ComicImageTaskPort = {
+        create: async () => ({ id: "portrait-task", status: "processing" }),
+        poll: async () => { controller.abort(); throw new Error("aborted"); },
+        stop: async (taskId) => { stopped.push(taskId); },
+    };
+    await assert.rejects(runComicPromptImage({ prompt: "定妆", port, clientTaskId: "comic:portrait:1", signal: controller.signal, pollIntervalMs: 0 }), /aborted/);
+    assert.deepEqual(stopped, ["portrait-task"]);
 });

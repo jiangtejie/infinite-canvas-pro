@@ -69,18 +69,40 @@ async function wait(ms: number) {
     await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function pollWithRecovery(port: ComicImageTaskPort, taskId: string, signal: AbortSignal, pollIntervalMs: number, maxErrors = 3): Promise<CanvasImageTask> {
+    let lastError: unknown;
+    for (let errors = 1; errors <= maxErrors; errors += 1) {
+        try {
+            return await port.poll(taskId, signal);
+        } catch (error) {
+            if (signal.aborted) throw error;
+            lastError = error;
+            if (errors < maxErrors) await wait(pollIntervalMs);
+        }
+    }
+    throw lastError;
+}
+
 export async function runComicPanelGeneration(input: GenerateInput): Promise<{ status: "completed"; image: ComicGeneratedPanelImage } | { status: "failed"; error: string } | { status: "stopped" }> {
     let project = input.project;
     const maxAttempts = input.maxAttempts ?? 3;
     const pollIntervalMs = input.pollIntervalMs ?? 1500;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-        if (input.signal.aborted) return { status: "stopped" };
         const chapter = project.chapters.find((item) => item.id === input.chapterId);
         const page = chapter?.pages.find((item) => item.id === input.pageId);
         const panel = page?.panels.find((item) => item.id === input.panelId);
         if (!page || !panel) return { status: "failed", error: "页面或页格已删除" };
         const stored = panel.task;
         const resumeTaskId = stored && (stored.status === "running" || stored.status === "queued") ? stored.taskId : undefined;
+        if (input.signal.aborted) {
+            if (resumeTaskId) {
+                await input.port.stop(resumeTaskId).catch(() => undefined);
+                project = input.update((current) => updateComicPanel(current, input.chapterId, input.pageId, input.panelId, {
+                    task: { ...stored!, status: "stopped" },
+                }));
+            }
+            return { status: "stopped" };
+        }
         const clientTaskId = resumeTaskId ? stored!.clientTaskId : `comic:${input.projectId}:${input.pageId}:${input.panelId}:${attempt}`;
         const attempts = resumeTaskId ? stored!.attempts : attempt;
         const startedAt = stored?.startedAt || new Date().toISOString();
@@ -90,9 +112,10 @@ export async function runComicPanelGeneration(input: GenerateInput): Promise<{ s
             task: { clientTaskId, taskId: resumeTaskId, status: "queued", attempts, startedAt },
         }));
         let activeTaskId = resumeTaskId;
+        let pollError = false;
         try {
             let task = resumeTaskId
-                ? await input.port.poll(resumeTaskId, input.signal)
+                ? await pollWithRecovery(input.port, resumeTaskId, input.signal, pollIntervalMs).catch((error) => { pollError = true; throw error; })
                 : await input.port.create({ prompt: snapshot.context.prompt, references: loaded.references, clientTaskId, signal: input.signal });
             activeTaskId = task.id;
             project = input.update((current) => updateComicPanel(current, input.chapterId, input.pageId, input.panelId, {
@@ -107,7 +130,7 @@ export async function runComicPanelGeneration(input: GenerateInput): Promise<{ s
                     }));
                     return { status: "stopped" };
                 }
-                task = await input.port.poll(task.id, input.signal);
+                task = await pollWithRecovery(input.port, task.id, input.signal, pollIntervalMs).catch((error) => { pollError = true; throw error; });
                 activeTaskId = task.id;
             }
             if (taskStatus(task) === "completed") {
@@ -141,9 +164,9 @@ export async function runComicPanelGeneration(input: GenerateInput): Promise<{ s
             }
             const message = error instanceof Error ? error.message : "图片任务失败";
             project = input.update((current) => updateComicPanel(current, input.chapterId, input.pageId, input.panelId, {
-                task: { clientTaskId, status: "failed", attempts, error: message, startedAt },
+                task: { clientTaskId, taskId: pollError ? activeTaskId : undefined, status: "failed", attempts, error: message, startedAt },
             }));
-            if (attempt === maxAttempts) return { status: "failed", error: message };
+            if (pollError || attempt === maxAttempts) return { status: "failed", error: message };
         }
     }
     return { status: "failed", error: "图片任务失败" };
@@ -151,12 +174,17 @@ export async function runComicPanelGeneration(input: GenerateInput): Promise<{ s
 
 export async function runComicPromptImage(input: { prompt: string; port: ComicImageTaskPort; clientTaskId: string; signal: AbortSignal; pollIntervalMs?: number }): Promise<ComicImageRef> {
     let task = await input.port.create({ prompt: input.prompt, references: [], clientTaskId: input.clientTaskId, signal: input.signal });
-    while (taskStatus(task) === "running") {
-        await wait(input.pollIntervalMs ?? 1500);
-        if (input.signal.aborted) throw new Error("已停止");
-        task = await input.port.poll(task.id, input.signal);
+    try {
+        while (taskStatus(task) === "running") {
+            await wait(input.pollIntervalMs ?? 1500);
+            if (input.signal.aborted) throw new Error("已停止");
+            task = await input.port.poll(task.id, input.signal);
+        }
+        const ref = comicImageRefFromTask(task);
+        if (taskStatus(task) !== "completed" || !ref) throw new Error(task.error?.message || task.error_detail || "图片任务失败");
+        return ref;
+    } catch (error) {
+        if (input.signal.aborted) await input.port.stop(task.id).catch(() => undefined);
+        throw error;
     }
-    const ref = comicImageRefFromTask(task);
-    if (taskStatus(task) !== "completed" || !ref) throw new Error(task.error?.message || task.error_detail || "图片任务失败");
-    return ref;
 }
