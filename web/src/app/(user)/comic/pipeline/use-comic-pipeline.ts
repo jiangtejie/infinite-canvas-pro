@@ -9,9 +9,10 @@ import { createComicPipelineState } from "./comic-pipeline-brief";
 import { comicPipelineOutcome, comicPipelinePageApprovable } from "./comic-pipeline-machine";
 import { applyComicPlanDraft, requestComicPlan } from "./comic-plan-ai";
 import { runComicCharacterPortraits, runComicProduction } from "./comic-pipeline-runner";
+import { comicPageCompositionWarnings } from "../utils/comic-image-generation";
 import { composeComicPage } from "../utils/comic-page-composition";
 import { resetComicReviewStatus, updateComicPage, updateComicPipeline } from "../utils/comic-project";
-import type { ComicPage, ComicPipelinePhase, ComicPipelineState, ComicProject, ComicProjectUpdater } from "../types";
+import type { ComicPipelinePhase, ComicPipelineState, ComicProject, ComicProjectUpdater } from "../types";
 
 type Commit = (updater: ComicProjectUpdater) => ComicProject;
 
@@ -104,7 +105,6 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
         abortRef.current = controller;
         runningRef.current = true;
         setRunning(true);
-        const composePage = (latest: ComicProject, page: ComicPage) => composeComicPage(latest, page, { model: imageConfig.model, size: imageConfig.size });
         try {
             const port = createCanvasComicImageTaskPort({ ...imageConfig, count: "1" }, current.id, "pipeline");
             const result = await runComicProduction({
@@ -112,7 +112,6 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
                 update,
                 imageConfig: { model: imageConfig.model, size: imageConfig.size },
                 port,
-                composePage,
                 signal: controller.signal,
             });
             if (controller.signal.aborted) return;
@@ -165,9 +164,13 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
         if (!entry) throw new Error("页面不存在");
         if (!entry.page.panels.length) throw new Error("本页没有页格");
         const imageConfig = resolveImageConfig();
-        const result = await composeComicPage(current, entry.page, { model: imageConfig?.model, size: imageConfig?.size });
+        if (!imageConfig) throw new Error("请先配置图片模型");
+        const options = { model: imageConfig.model, size: imageConfig.size };
+        // 重新合成视为用户确认过期/无上下文的页格，缺参考的页格保留为警告。
+        const warnings = comicPageCompositionWarnings(current, entry.page, options);
+        const result = await composeComicPage(current, entry.page, { ...options, confirmedPanelIds: [...warnings.stalePanelIds, ...warnings.unrecordedPanelIds] });
         if (result.missing > 0) throw new Error(`拼页缺少 ${result.missing} 张页格图`);
-        update((latest) => updateComicPage(latest, entry.chapter.id, pageId, { pageImage: result.image, reviewStatus: resetComicReviewStatus(entry.page.reviewStatus) }));
+        update((latest) => updateComicPage(latest, entry.chapter.id, pageId, { pageImage: result.image, compositionContext: result.compositionContext, reviewStatus: resetComicReviewStatus(entry.page.reviewStatus) }));
         return result.image;
     };
 
@@ -182,7 +185,7 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
         const chapterId = entry.chapter.id;
         update((current) => updateComicPage(current, chapterId, pageId, { reviewStatus: "approved" }));
         const pages = projectRef.current.chapters.flatMap((chapter) => chapter.pages);
-        if (pages.length && pages.every((page) => page.reviewStatus === "approved")) setPhase("completed");
+        if (pages.length && pages.every((page) => page.reviewStatus === "approved" && comicPipelinePageApprovable(page))) setPhase("completed");
     };
 
     const returnPage = (pageId: string, note: string) => {

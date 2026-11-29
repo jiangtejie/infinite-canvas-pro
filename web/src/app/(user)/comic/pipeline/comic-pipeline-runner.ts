@@ -88,7 +88,7 @@ export async function runComicProduction(input: ProductionInput): Promise<ComicP
         project = input.update(mutator);
         return project;
     };
-    const compose: ComposePage = input.composePage || ((current, page) => composeComicPage(current, page));
+    const compose: ComposePage = input.composePage || ((current, page) => composeComicPage(current, page, { model: input.imageConfig.model, size: input.imageConfig.size }));
     if (project.pipeline?.brief?.autoCharacterPortraits) {
         await runComicCharacterPortraits({ project, update, imageConfig: input.imageConfig, port: input.port, signal: input.signal, pollIntervalMs: input.pollIntervalMs });
         if (input.signal.aborted) return { status: "stopped" };
