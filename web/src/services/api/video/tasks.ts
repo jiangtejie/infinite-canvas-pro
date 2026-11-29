@@ -71,7 +71,7 @@ export async function createVideoGenerationTask(config: AiConfig, prompt: string
         createOptions.signal?.throwIfAborted();
         if (accountProxy) createOptions.onServerTask?.();
         if (teamoVideo) {
-            const createdTeamo = await createTeamorouterVideoTaskFlow({ config: requestConfig, model, body, input: normalizedInput, options: createOptions, startedAt });
+            const createdTeamo = await createTeamorouterVideoTaskFlow({ config: requestConfig, model, body: body as Record<string, unknown>, input: normalizedInput, options: createOptions });
             refreshRemoteUser(config);
             const task = await syncGeneratedVideo(createdTeamo.task, config);
             if (typeof task.progress === "number") onProgress?.(task.progress, task);

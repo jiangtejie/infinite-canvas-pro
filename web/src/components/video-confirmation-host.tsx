@@ -23,7 +23,7 @@ export function VideoConfirmationHost() {
         if (request?.kind === "consent") setChecks([false, false, false]);
     }, [request]);
 
-    const quote = request?.kind === "quote" ? request.prompt : null;
+    const quotePrompt = request?.kind === "quote" ? request.prompt : null;
     const consent = request?.kind === "consent" ? request.challenge : null;
     const consentReady = checks.every(Boolean);
     const toggle = (index: number, checked: boolean) => setChecks((value) => value.map((item, current) => current === index ? checked : item));
@@ -31,7 +31,7 @@ export function VideoConfirmationHost() {
     return (
         <>
             <Modal
-                open={Boolean(quote)}
+                open={Boolean(quotePrompt)}
                 title="确认生成费用"
                 centered
                 mask={{ closable: false }}
@@ -42,11 +42,11 @@ export function VideoConfirmationHost() {
                     <Button key="ok" size="large" type="primary" onClick={() => settle(true)}>确认生成</Button>,
                 ]}
             >
-                {quote ? (
+                {quotePrompt ? (
                     <div className="space-y-3">
-                        <div className="text-2xl font-semibold">{quote.quote.currency} {quote.quote.toFixed(4)}</div>
-                        {quote.quote.estimated ? <Tag color="gold">估算价格</Tag> : null}
-                        <Typography.Text type="secondary">{quote.model} · {quote.duration}{quote.resolution ? ` · ${quote.resolution}` : ""}{quote.ratio ? ` · ${quote.ratio}` : ""}</Typography.Text>
+                        <div className="text-2xl font-semibold">{quotePrompt.quote.currency} {quotePrompt.quote.quote.toFixed(4)}</div>
+                        {quotePrompt.quote.estimated ? <Tag color="gold">估算价格</Tag> : null}
+                        <Typography.Text type="secondary">{quotePrompt.model} · {quotePrompt.duration}{quotePrompt.resolution ? ` · ${quotePrompt.resolution}` : ""}{quotePrompt.ratio ? ` · ${quotePrompt.ratio}` : ""}</Typography.Text>
                         <Typography.Paragraph type="secondary" className="!mb-0">确认后才会创建视频任务并按上游报价扣费。</Typography.Paragraph>
                     </div>
                 ) : null}

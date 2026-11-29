@@ -30,7 +30,7 @@ async function requestAndConfirmQuote({ config, model, input, signal }: { config
 async function confirmConsent({ config, model, body, challenge, quote, input, signal }: { config: AiConfig; model: string; body: Record<string, unknown>; challenge: TeamorouterConsentChallenge; quote: TeamorouterQuote | null; input: Required<VideoReferenceInput>; signal?: AbortSignal }) {
     const accepted = await useVideoConfirmationStore.getState().requestConsent(challenge);
     if (!accepted) throw new VideoTaskCancelledError();
-    let next = { ...body, consents: teamorouterConsentAttestations() };
+    let next: Record<string, unknown> = { ...body, consents: teamorouterConsentAttestations() };
     if (quote && Date.now() - quote.requestedAt > 10 * 60_000) {
         const refreshed = await requestAndConfirmQuote({ config, model, input, signal });
         next = { ...next };
@@ -48,7 +48,7 @@ function withLineage(body: Record<string, unknown>, options: { conversationId?: 
     };
 }
 
-export async function createTeamorouterVideoTaskFlow({ config, model, body, input, options, startedAt }: { config: AiConfig; model: string; body: Record<string, unknown>; input: Required<VideoReferenceInput>; options: { signal?: AbortSignal; clientTaskId?: string; idempotencyKey?: string; conversationId?: string; parentQueueId?: string; retrySubmission?: { idempotencyKey: string; requestBody: Record<string, unknown>; quoteId?: string } }; startedAt: number }) {
+export async function createTeamorouterVideoTaskFlow({ config, model, body, input, options }: { config: AiConfig; model: string; body: Record<string, unknown>; input: Required<VideoReferenceInput>; options: { signal?: AbortSignal; clientTaskId?: string; idempotencyKey?: string; conversationId?: string; parentQueueId?: string; retrySubmission?: { idempotencyKey: string; requestBody: Record<string, unknown>; quoteId?: string } }; startedAt?: number }) {
     if (options.retrySubmission) {
         const submitted = await submitWithConsent(config, model, options.retrySubmission.requestBody, options.retrySubmission.idempotencyKey, null, input, options.signal);
         return { task: submitted.task, requestBody: submitted.requestBody, idempotencyKey: submitted.idempotencyKey };
