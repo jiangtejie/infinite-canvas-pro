@@ -3,6 +3,57 @@ title: 待测试
 description: 当前版本已实现但仍需人工验证的变更项
 ---
 
+## Teamorouter 视频 API P0：路由与认证
+
+- 前端与后端同时精确识别 `teamorouter.ai` 与官方 `teamorouter.com` 根域及子域；`teamorouter.ai.example.com`、`teamorouter.com.attacker.test` 和非法 URL 不再命中。
+- 前端本地直连的视频创建/轮询 URL 对 `/v1`、`/v1beta` 基础地址统一归一到 `<host>/v1/videos...`；后端代理路径、Bearer 鉴权、模型目录发现和视频模型筛选对两个域名一致。
+- 未实测：真实 `api.teamorouter.com` 渠道的直连与账号代理创建/查询/下载、API Key 权限与余额；本次仅完成协议单测与代码核对，未调用付费上游。
+
+## Teamorouter 视频 API P1：模型目录与能力约束
+
+- 后端 `/models?type=video` 的 `model_spec.constraints` 解析为受控 `videoModelSpecs`，随渠道 JSON 保存并只投影已启用模型；pricing、provider 和 offline 模型不下发；缺少 constraints 时用 `/videos/catalog` 按已授权模型回填。
+- 管理员“拉取模型列表”返回 `{ models, videoModelSpecs }`，本地渠道刷新与手动选择同样把视频规格写入渠道配置；非 Teamorouter 渠道会清空旧规格。
+- 视频设置面板在存在规格时按目录渲染分辨率、画幅、时长与可配置音频，并展示模型支持的输入类型；无规格模型保持原有行为。
+- 未实测：管理员真实拉取与保存、本地渠道真实刷新、设置面板交互、浅/深主题与移动端；真实生成未执行。
+
+## Teamorouter 视频 API P2：参数与素材 serializer
+
+- 有 `videoModelSpecs` 的 TeamoRouter 模型按目录严格选择时长/分辨率/画幅；标准模型发 `seconds + size`，MiniMax native 发 `aspect_ratio + resolution`，不再把 4K 降级、不把 `-1` 静默改成 4 秒。
+- 支持首帧 `input_reference`、尾帧 `end_image_url`、`reference_image_urls`、`reference_video_urls`、`reference_audio_urls`；模型未声明能力或参考超限时提交前报错，不静默丢弃。
+- 负面提示词、可配置音频、提示词上限接入 Teamo 面板与统一提交校验；打开面板时会把无效的时长/分辨率/画幅写回目录首项。
+- elements/keyframes/camera/增强字段因官方目录暂无可声明能力标志，P2 不发送；`video_url` 视频编辑/升级模型也待目录区分后再接。
+- 未实测：真实生成、管理员/本地渠道真实目录、设置面板交互、浅/深主题与移动端；本轮未运行构建。
+
+## Teamorouter 视频 API P3：报价、consent 与幂等
+
+- 可报价模型创建前展示 USD 金额与估算标记，用户确认后才提交；quote 明确不支持时提示并直接生成，网络/鉴权错误仍阻断。
+- `needs_consent` 暂停创建并要求逐项勾选条款、素材权利与审核知情；未同意不创建。
+- TeamoRouter 创建携带 `Idempotency-Key`，网络不确定时同键重试；工作台失败记录保存 key/body/quote_id，重试复用同一请求。账号代理新增 `/api/v1/videos/quote` 代理并透传幂等头。
+- 工作台取消报价/consent 映射为“已停止”；画布/影视取消静默中止节点，不标红；画布/影视不确定提交的手动对账留待 P4。
+- 未实测：真实 Seedance consent 响应、真实报价、账号代理 quote、工作台/画布/影视弹窗与取消、浅/深主题与移动端；本轮未运行构建。
+
+## Teamorouter 视频 API P4：远端任务与对账
+
+- 视频工作台结果区新增“远端任务”Drawer：分页读取上游任务、状态/过期时间，支持 completed/failed 删除、已完成下载与 request 参数恢复。
+- 删除明确只删上游任务与媒体，不取消运行中生成；content 仅对 Teamo 使用 `variant=video`，409/404 有独立提示。
+- 恢复参数只填表单，不自动重放；工作台不确定提交优先同键重试，也可在远端任务中人工核对。
+- 未实测：真实远端列表/request/删除、媒体过期、Drawer 交互与主题/移动端；本轮未运行构建。
+
+## Teamorouter 视频 API P5：会话与版本链
+
+- 远端任务 Drawer 增加“任务/会话”双视图：会话创建/重命名/归档、按会话任务过滤；“基于任务新版本”恢复参数并在提交时携带 `conversation_id` / `parent_queue_id`。
+- 归档会话只删除组织关系，不删除视频；新版本只填表单不自动提交。
+- 未实测：真实会话 CRUD/过滤/版本链、Drawer 交互与主题/移动端；本轮未运行构建。
+
+## Teamorouter 视频 API P6：最终回归
+
+- 已补路由注册、模拟全链路、未声明高级字段守卫测试；P0–P5 端点在 mock 下贯通。
+- 全量回归：Go 全 package 通过；前端全量 1073 通过 / 0 失败；`bun run typecheck` 与 `bun run build` 已通过。
+- 真实本地直连验收已通过：Seedance 2.0 Mini 报价 $0.2271、4s/480p 创建完成、content 下载 1.4MB、request 恢复、列表、同 Idempotency-Key 重放同 ID、完成/失败任务删除；UI 验证 Teamo spec 面板、报价弹窗、远端 Drawer 列表/恢复/删除、会话创建/重命名/归档且归档不删任务。
+- 真实验收发现并修复：TeamoRouter 480p 尺寸需 `854x480`（不能复用 ARK 的 `864x496`）；request 恢复结构为 `{parameters:{...},missing_media}`。
+- 仍未实测：真实 `needs_consent` 挑战、账号代理 quote/列表/会话/创建（需登录态）、管理员重新拉取并保存模型目录、媒体 7 天过期、跨设备媒体、浅深主题与移动端。
+- 高级字段（elements/keyframes/camera/增强、`video_url` 编辑）因上游目录无能力标志未发送，保留在 todo。
+
 ## 导航「资产与资料」重组
 
 - 一级「素材与提示词」改为「资产与资料」，内部分「客户资料（营销资料）/ 素材（我的素材、公共素材库）/ 提示词（提示词库）」；营销资料从素材组移出。
