@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createComicProject } from "../utils/comic-project";
-import { applyComicPlanDraft, parseComicPlanDraft } from "./comic-plan-ai";
+import { applyComicPlanDraft, comicPlanPageCount, parseComicPlanDraft } from "./comic-plan-ai";
 
 const plan = {
     concept: { genre: "悬疑", audience: "青年", logline: "夜班保安追查失踪案", synopsis: "完整梗概", styleGuide: "黑白网点，强对比" },
@@ -17,6 +17,23 @@ test("plan parser validates pages and bounds fields", () => {
     assert.equal(parsed.chapters[0]?.pages[0]?.panels[0]?.characterKeys[0], "c1");
     assert.throws(() => parseComicPlanDraft(JSON.stringify({ ...plan, chapters: [] }), 1), /章节/);
     assert.throws(() => parseComicPlanDraft(JSON.stringify({ ...plan, concept: { ...plan.concept, logline: "" } }), 1), /logline/);
+    const page = plan.chapters[0].pages[0];
+    const manyPages = [{ ...plan.chapters[0], pages: Array.from({ length: 81 }, () => page) }];
+    assert.throws(() => parseComicPlanDraft(JSON.stringify({ ...plan, chapters: manyPages }), 81), /页数过多/);
+});
+
+test("plan parser keeps deviating page counts for the plan gate", () => {
+    const parsed = parseComicPlanDraft(JSON.stringify(plan), 30);
+    assert.equal(comicPlanPageCount(parsed), 1);
+});
+
+test("comicPlanPageCount counts pages across chapters", () => {
+    const page = plan.chapters[0].pages[0];
+    const draft = parseComicPlanDraft(JSON.stringify({
+        ...plan,
+        chapters: [plan.chapters[0], { ...plan.chapters[0], title: "第二章", pages: [page, page] }],
+    }), 3);
+    assert.equal(comicPlanPageCount(draft), 3);
 });
 
 test("applying a plan writes ids, bindings and plan keys", () => {

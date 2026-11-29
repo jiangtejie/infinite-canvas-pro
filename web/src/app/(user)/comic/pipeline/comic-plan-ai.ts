@@ -30,7 +30,11 @@ function text(value: unknown, max: number) { return typeof value === "string" ? 
 function record(value: unknown): value is Record<string, unknown> { return Boolean(value && typeof value === "object" && !Array.isArray(value)); }
 function stringList(value: unknown, max = 20) { return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, max) : []; }
 
-export function parseComicPlanDraft(content: string, targetPages: number): ComicPlanDraft {
+export function comicPlanPageCount(draft: ComicPlanDraft) {
+    return draft.chapters.reduce((total, chapter) => total + chapter.pages.length, 0);
+}
+
+export function parseComicPlanDraft(content: string, _targetPages: number): ComicPlanDraft {
     const value = JSON.parse(jsonrepair(cleanAiJsonText(content))) as Record<string, unknown>;
     const concept = record(value.concept) ? value.concept : {};
     const logline = text(concept.logline, 300);
@@ -76,13 +80,12 @@ export function parseComicPlanDraft(content: string, targetPages: number): Comic
         return pages.length ? [{ title: text(chapter.title, 100), summary: text(chapter.summary, 2000), pages }] : [];
     });
     if (!chapters.length) throw new Error("AI 方案没有可用的章节/页格");
-    const totalPages = chapters.reduce((total, chapter) => total + chapter.pages.length, 0);
-    if (totalPages > 80) throw new Error("AI 方案页数过多");
-    if (Math.abs(totalPages - targetPages) > 2) throw new Error(`AI 方案页数 ${totalPages} 与目标 ${targetPages} 偏差过大`);
-    return {
+    const draft = {
         concept: { genre: text(concept.genre, 100), audience: text(concept.audience, 100), logline, synopsis, styleGuide: text(concept.styleGuide, 5000) },
         characters: characters.slice(0, 20), locations: locations.slice(0, 30), chapters,
     };
+    if (comicPlanPageCount(draft) > 80) throw new Error("AI 方案页数过多");
+    return draft;
 }
 
 export function applyComicPlanDraft(project: ComicProject, draft: ComicPlanDraft): ComicProject {
@@ -163,21 +166,28 @@ export async function requestComicPlan(config: AiConfig, brief: ComicPipelineBri
     const systemPrompt = PLAN_PROMPT.replace("{targetPages}", String(brief.targetPages));
     const content = comicPlanBriefContent(brief, instruction);
     let lastError: unknown;
+    let deviatingDraft: ComicPlanDraft | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
+        const correction = !attempt ? "" : deviatingDraft
+            ? `上次方案 ${comicPlanPageCount(deviatingDraft)} 页，与目标 ${brief.targetPages} 页偏差超过 2 页，请按目标页数重新输出。`
+            : `上次输出不可用：${String(lastError)}。请严格按 JSON 结构重新输出。`;
         const turn = await requestCanvasAgentTurn({
             config,
             systemPrompt,
-            messages: [{ role: "user", content: attempt ? `${content}\n上次输出不可用：${String(lastError)}。请严格按 JSON 结构重新输出。` : content }],
+            messages: [{ role: "user", content: correction ? `${content}\n${correction}` : content }],
             tools: [],
             toolMode: "prompt-json",
             signal,
         });
         try {
-            return parseComicPlanDraft(turn.content, brief.targetPages);
+            const draft = parseComicPlanDraft(turn.content, brief.targetPages);
+            if (attempt === 1 || Math.abs(comicPlanPageCount(draft) - brief.targetPages) <= 2) return draft;
+            deviatingDraft = draft;
         } catch (error) {
             lastError = error instanceof Error ? error.message : error;
         }
     }
+    if (deviatingDraft) return deviatingDraft;
     throw new Error(`AI 方案生成失败：${String(lastError)}`);
 }
 
