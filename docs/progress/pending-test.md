@@ -51,7 +51,10 @@ description: 当前版本已实现但仍需人工验证的变更项
 - 全量回归：Go 全 package 通过；前端全量 1073 通过 / 0 失败；`bun run typecheck` 与 `bun run build` 已通过。
 - 真实本地直连验收已通过：Seedance 2.0 Mini 报价 $0.2271、4s/480p 创建完成、content 下载 1.4MB、request 恢复、列表、同 Idempotency-Key 重放同 ID、完成/失败任务删除；UI 验证 Teamo spec 面板、报价弹窗、远端 Drawer 列表/恢复/删除、会话创建/重命名/归档且归档不删任务。
 - 真实验收发现并修复：TeamoRouter 480p 尺寸需 `854x480`（不能复用 ARK 的 `864x496`）；request 恢复结构为 `{parameters:{...},missing_media}`。
-- 仍未实测：真实 `needs_consent` 挑战、账号代理 quote/列表/会话/创建（需登录态）、管理员重新拉取并保存模型目录、媒体 7 天过期、跨设备媒体、浅深主题与移动端。
+- 管理员目录已真实保存：后台 Teamo 渠道 101 模型 / 21 specs，公开接口投影 21 specs；后端重启后生效。
+- 账号代理已真实验证 quote/list/conversations；管理员登录后公开 Teamo 渠道 UI 报价弹窗、远端 Drawer、会话创建/归档通过。
+- UI 移动端已实测：390 / 768 / 1440 宽度无横向溢出，浅色主题可用。
+- 仍未实测：真实 `needs_consent` 挑战、账号代理**创建**付费任务、媒体 7 天真实过期、跨设备媒体。
 - 高级字段（elements/keyframes/camera/增强、`video_url` 编辑）因上游目录无能力标志未发送，保留在 todo。
 
 ## 导航「资产与资料」重组
