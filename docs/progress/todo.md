@@ -81,7 +81,7 @@ description: 当前项目后续值得处理的事项
 
 ## 结构与工程
 
-- 【画布】`canvas/[id]/canvas-client-page.tsx` 约 1795 行、`canvas/[id]/canvas-editor.tsx` 3123 行；容器/侧栏/顶栏/舞台/弹窗/助手已分层，任务/视口/选中/生成/音频裁剪/Overlay 状态 hooks、媒体恢复、Overlay 类型与纯派生索引、动作节拍任务已迁出，剩余主要为提交与交互编排。z-index 档位未合并（合并会改遮挡，需专门回归）。画布库派生分页已收敛；侧栏剩余 effect 为动画与选中滚动，属真实副作用。
+- 【画布】`canvas/[id]/canvas-client-page.tsx` 约 1795 行、`canvas/[id]/canvas-editor.tsx` 3123 行；容器/侧栏/顶栏/舞台/弹窗/助手已分层，任务/视口/选中/生成/音频裁剪/Overlay 状态 hooks、媒体恢复、Overlay 类型与纯派生索引、动作节拍任务已迁出，剩余主要为提交与交互编排。z-index 档位未合并（合并会改遮挡，需专门回归）。画布库派生分页已收敛；背包面板剩余 effect 为选中滚动与浮层关闭监听，属真实副作用。
 - 【素材选择器】查询、筛选与插入载荷已收敛到共享层（`hooks/use-asset-browser.ts`、`lib/asset-picker.ts`），弹窗卡片与侧栏卡片 UI 仍是两套（侧栏画布主题加拖拽插入，弹窗语义 token 加点击插入），合并需先定产品语义。
 - 【生图/视频】`image/page.tsx` 926 行、`video/page.tsx` 1047 行；结果下载、云同步、素材保存与删除已分别迁入页面私有 hook，删除时保留引用文件与账号日志语义。剩余 retry / mask edit 为薄编排，不再为拆而拆。Kling 面板 TEXT 字典/Section/OptionGrid/参考图条与共享实现视觉文案不同，统一需先定设计。
 - 【工作流】模型类型、纯逻辑、编辑弹窗、Agent 弹窗、卡片组件与任务轮询/恢复/停止已抽离，`creative-workflow-workspace.tsx` 1214 行；仍保留任务提交与页面编排，继续拆分需保持真实「提交 → 轮询 → 完成 / 停止 / 重试」回归。
