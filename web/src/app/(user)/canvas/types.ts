@@ -1,3 +1,4 @@
+import type { ComicLetterElement } from "@/app/(user)/comic/types";
 import type { InsertAssetPayload } from "@/lib/asset-picker";
 import type { FilmAssetSuggestion, FilmAssetSuggestionKind } from "@/lib/film/film-asset-suggestions";
 import type {
@@ -70,25 +71,7 @@ export enum CanvasNodeType {
     FilmBeat = "filmBeat",
 }
 
-export type ComicLetterKind = "speech" | "thought" | "caption" | "sfx";
-export type ComicLetterTemplate = "oval" | "rounded" | "boxed" | "cloud" | "caption";
-
-export type ComicLetterElement = {
-    id: string;
-    kind: ComicLetterKind;
-    text: string;
-    /** 以下均为相对页面宽高的 0-1 值；fontSize 相对页宽。 */
-    x: number;
-    y: number;
-    width: number;
-    fontSize: number;
-    align: "left" | "center" | "right";
-    tail: "none" | "left" | "right";
-    /** 气泡模板；未设置时按 kind 取默认。 */
-    template?: ComicLetterTemplate;
-    /** 尾巴水平位置，相对气泡宽度 0-1。 */
-    tailX?: number;
-};
+export type { ComicLetterElement, ComicLetterKind, ComicLetterTemplate } from "@/app/(user)/comic/types";
 
 export type ComicExportPreset = {
     pageSize: "fit" | "a4" | "b5";

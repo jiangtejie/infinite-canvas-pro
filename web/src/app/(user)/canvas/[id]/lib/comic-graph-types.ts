@@ -1,4 +1,4 @@
-import type { ComicCharacter, ComicLocation, ComicPage, ComicStage } from "@/app/(user)/comic/types";
+import type { ComicCharacter, ComicLocation, ComicPage, ComicPipelineState, ComicStage } from "@/app/(user)/comic/types";
 
 export type CanvasComicMeta = {
     bookNodeId: string;
@@ -14,6 +14,7 @@ export type CanvasComicMeta = {
     status: "draft" | "completed";
     chapterOrder: { id: string; title: string; summary: string }[];
     cast: { characters: ComicCharacter[]; locations: ComicLocation[] };
+    pipeline?: ComicPipelineState;
 };
 
 export type ComicPageNodeData = Omit<ComicPage, "id"> & {

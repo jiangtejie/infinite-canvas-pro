@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { App, Button } from "antd";
 import { BookOpen, Library, Plus, Upload } from "lucide-react";
@@ -15,15 +15,16 @@ import { useCanvasStore, type CanvasProject } from "../canvas/stores/use-canvas-
 import { comicCanvasProjects } from "../canvas/utils/canvas-project-domain";
 import { comicProjectCardSummary } from "../canvas/utils/comic-book-state";
 import { parseComicCanvasProjectBackup, serializeComicCanvasProject } from "../canvas/[id]/lib/comic-canvas-backup";
+import { ComicCreateDialog } from "./components/comic-create-dialog";
 
 export default function ComicListPage() {
     const router = useRouter();
     const { message } = App.useApp();
     const hydrated = useCanvasStore((state) => state.hydrated);
     const projects = useCanvasStore((state) => state.projects);
-    const createComicProject = useCanvasStore((state) => state.createComicProject);
     const importProject = useCanvasStore((state) => state.importProject);
     const importInputRef = useRef<HTMLInputElement>(null);
+    const [createOpen, setCreateOpen] = useState(false);
     const ordered = useMemo(() => [...comicCanvasProjects(projects)].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)), [projects]);
     const totals = useMemo(() => ordered.reduce((acc, project) => {
         const loaded = project.loaded !== false;
@@ -35,10 +36,7 @@ export default function ComicListPage() {
             missing: acc.missing + (local ? local.missingCount : summary?.missing ?? 0),
         };
     }, { pages: 0, composed: 0, missing: 0 }), [ordered]);
-    const create = () => {
-        const id = createComicProject();
-        router.push(`/comic/studio/${id}`);
-    };
+    const create = () => setCreateOpen(true);
     const exportComic = async (project: CanvasProject) => {
         const full = project.loaded === false ? await useCanvasStore.getState().loadProject(project.id) : project;
         if (!full || full.loaded === false) {
@@ -99,6 +97,7 @@ export default function ComicListPage() {
                     </section>
                 ) : null}
             </div>
+            <ComicCreateDialog open={createOpen} onClose={() => setCreateOpen(false)} />
             <CanvasDeleteProjectsDialog />
         </main>
     );

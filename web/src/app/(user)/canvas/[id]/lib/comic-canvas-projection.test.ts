@@ -267,6 +267,18 @@ test("functional commits preserve unrelated edits made after an async task start
     assert.notEqual(committed, staleView);
 });
 
+test("pipeline and page letters round trip through the canvas document", () => {
+    const view = comicProject({
+        pipeline: { phase: "producing", stage: "panel", budget: { estimatedImages: 10, maxImages: 12, usedImages: 2 }, updatedAt: "2026-11-29T00:00:00.000Z" },
+        chapters: [{ id: "ch1", title: "第一幕", summary: "", pages: [{ ...page("p1", "ch1"), letters: [{ id: "l1", kind: "speech", text: "站住", x: 0.1, y: 0.1, width: 0.3, fontSize: 0.02, align: "center", tail: "none", source: "ai" }] }] }],
+    });
+    const committed = applyComicProject(buildComicCanvasProject("雨夜", context), view);
+    assert.equal(committed.comic?.pipeline?.phase, "producing");
+    const selected = selectComicProject(committed);
+    assert.equal(selected?.pipeline?.budget?.usedImages, 2);
+    assert.equal(selected?.chapters[0]?.pages[0]?.letters?.[0]?.text, "站住");
+});
+
 test("comic domain keeps format and direction only on project metadata", () => {
     const canvas = applyComicProject(buildComicCanvasProject("雨夜", context), comicProject({
         format: "strip",

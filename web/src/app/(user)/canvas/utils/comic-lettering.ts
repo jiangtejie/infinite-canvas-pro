@@ -1,4 +1,4 @@
-import type { ComicLetterElement, ComicLetterKind, ComicLetterTemplate } from "../types";
+import type { ComicLetterElement, ComicLetterKind, ComicLetterTemplate } from "@/app/(user)/comic/types";
 
 export const COMIC_LETTER_TEMPLATE_OPTIONS: { value: ComicLetterTemplate; label: string }[] = [
     { value: "oval", label: "椭圆" },

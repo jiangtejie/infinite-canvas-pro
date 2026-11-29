@@ -66,6 +66,7 @@ export function selectComicProject(project: CanvasProject): ComicProject | null 
         pageOrder: pageNodeIds,
         characters: comic.cast.characters,
         locations: comic.cast.locations,
+        pipeline: comic.pipeline,
         createdAt: project.createdAt,
         updatedAt: project.updatedAt,
     };
@@ -140,6 +141,7 @@ export function applyComicProject(project: CanvasProject, next: ComicProject): C
         status: next.status,
         chapterOrder: next.chapters.map((chapter) => ({ id: chapter.id, title: chapter.title, summary: chapter.summary })),
         cast: { characters: next.characters, locations: next.locations },
+        pipeline: next.pipeline,
     };
     return {
         ...project,
