@@ -201,3 +201,22 @@ export type ComicProject = {
     createdAt: string;
     updatedAt: string;
 };
+
+export type ComicLetterKind = "speech" | "thought" | "caption" | "sfx";
+export type ComicLetterTemplate = "oval" | "rounded" | "boxed" | "cloud" | "caption";
+
+export type ComicLetterElement = {
+    id: string;
+    kind: ComicLetterKind;
+    text: string;
+    x: number;
+    y: number;
+    width: number;
+    fontSize: number;
+    align: "left" | "center" | "right";
+    tail: "none" | "left" | "right";
+    template?: ComicLetterTemplate;
+    tailX?: number;
+    panelId?: string;
+    source?: "ai" | "manual";
+};
