@@ -243,12 +243,11 @@ export type ComicPipelineBrief = {
     autoCharacterPortraits: boolean;
     sourceScript?: string;
 };
-export type ComicPipelineImageConfig = { model: string; size?: string; quality?: string };
+export type ComicPipelineImageConfig = { model: string; size?: string };
 export type ComicPipelineBudget = { estimatedImages: number; maxImages: number; usedImages: number };
 export type ComicPipelineState = {
     phase: ComicPipelinePhase;
     stage?: ComicPipelineStage;
-    cursor?: { pageId?: string; panelId?: string };
     pauseReason?: ComicPipelinePauseReason;
     brief?: ComicPipelineBrief;
     budget?: ComicPipelineBudget;
@@ -265,5 +264,4 @@ export type ComicPanelTask = {
     attempts: number;
     error?: string;
     startedAt?: string;
-    finishedAt?: string;
 };

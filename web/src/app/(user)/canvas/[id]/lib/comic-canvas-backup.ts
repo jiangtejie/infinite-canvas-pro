@@ -206,7 +206,6 @@ function validatePanel(value: unknown) {
         optionalText(task, "taskId", "页格任务", false);
         optionalText(task, "error", "页格任务");
         optionalText(task, "startedAt", "页格任务");
-        optionalText(task, "finishedAt", "页格任务");
     }
 }
 

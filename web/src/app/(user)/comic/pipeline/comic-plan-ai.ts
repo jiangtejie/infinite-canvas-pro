@@ -106,14 +106,12 @@ export function applyComicPlanDraft(project: ComicProject, draft: ComicPlanDraft
         characterIds.set(item.key, character);
         return character;
     });
-    const locationIds = new Map<string, string>();
     const locations = draft.locations.map((item, index) => {
         const location = createComicLocation(index + 1);
         location.name = item.name;
         location.description = item.description;
         location.atmosphere = item.atmosphere;
         location.planKey = item.key;
-        locationIds.set(item.key, location.id);
         return location;
     });
     const chapters = draft.chapters.map((chapter, chapterIndex) => ({
