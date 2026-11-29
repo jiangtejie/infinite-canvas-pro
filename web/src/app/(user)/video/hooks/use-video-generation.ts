@@ -4,7 +4,7 @@ import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction 
 
 import { boolConfig } from "@/lib/seedance-video";
 import type { ReferenceImage } from "@/types/image";
-import { createVideoGenerationTask } from "@/services/api/video";
+import { createVideoGenerationTask, isVideoTaskCancelledError, VideoSubmissionUncertainError } from "@/services/api/video";
 import type { VideoResponse } from "@/services/api/video";
 import { submitWorkflowTask, workflowMediaSource } from "@/services/api/workflow-generation";
 
@@ -68,7 +68,7 @@ export function useVideoGeneration({ videoTaskRunsRef, setResults, saveGeneratio
             }
             const created = await createVideoGenerationTask(snapshot.config, snapshot.text, { references: snapshot.references, firstFrame: snapshot.firstFrame, lastFrame: snapshot.lastFrame, videoReferences: snapshot.videoReferences, audioReferences: snapshot.audioReferences }, (progress) => {
                 if (active()) setResults((value) => active() ? updateResultByLogId(value, pendingLog.id, { progress }) : value);
-            }, { signal, onServerTask, clientTaskId: pendingLog.task?.id, source: "video-workbench", sourceId: pendingLog.id });
+            }, { signal, onServerTask, clientTaskId: pendingLog.task?.id, source: "video-workbench", sourceId: pendingLog.id, retrySubmission: snapshot.retrySubmission });
             if (!active()) throw signal.reason || new Error("登录状态已变化");
             const nextLog = { ...pendingLog, taskBackend: run.backend, task: created.task, lastPolledAt: Date.now() };
             await saveGenerationLog(nextLog, active);
@@ -78,12 +78,29 @@ export function useVideoGeneration({ videoTaskRunsRef, setResults, saveGeneratio
         } catch (error) {
             if (!active()) throw error;
             const durationMs = Date.now() - pendingLog.createdAt;
-            const nextLog = { ...pendingLog, status: "失败" as const, durationMs, lastPolledAt: Date.now(), error: errorMessage(error), errorDetail: errorDetail(error) };
+            if (isVideoTaskCancelledError(error)) {
+                const nextLog = { ...pendingLog, status: "已停止" as const, durationMs, lastPolledAt: Date.now(), error: undefined, errorDetail: undefined };
+                await saveGenerationLog(nextLog, active);
+                if (!active()) return nextLog;
+                await persistVideoLog(nextLog);
+                setResults((value) => updateResultByLogId(value, pendingLog.id, { status: "stopped", error: undefined, errorDetail: undefined }));
+                return nextLog;
+            }
+            const uncertain = error instanceof VideoSubmissionUncertainError;
+            const nextLog = {
+                ...pendingLog,
+                status: "失败" as const,
+                durationMs,
+                lastPolledAt: Date.now(),
+                error: errorMessage(error),
+                errorDetail: errorDetail(error),
+                ...(uncertain ? { errorCode: "submission_uncertain" as const, idempotencyKey: error.idempotencyKey, requestBody: error.requestBody, quoteId: error.quoteId } : {}),
+            };
             await saveGenerationLog(nextLog, active);
             if (!active()) throw error;
             await persistVideoLog(nextLog);
             if (!active()) throw error;
-            setResults((value) => updateResultByLogId(value, pendingLog.id, { status: "failed", taskLogId: nextLog.id, error: nextLog.error, errorDetail: nextLog.errorDetail, durationMs }));
+            setResults((value) => updateResultByLogId(value, pendingLog.id, { status: "failed", taskLogId: nextLog.id, error: nextLog.error, errorDetail: nextLog.errorDetail, durationMs, ...(uncertain ? { errorCode: "submission_uncertain" as const, idempotencyKey: error.idempotencyKey, requestBody: error.requestBody, quoteId: error.quoteId } : {}) }));
             return nextLog;
         }
     }, [persistVideoLog, saveGenerationLog, setResults, videoTaskRunsRef]);

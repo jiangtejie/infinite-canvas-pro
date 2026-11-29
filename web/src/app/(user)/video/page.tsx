@@ -640,8 +640,12 @@ export default function VideoPage() {
 
     const retryResult = useCallback((result: GenerationResult) => {
         const retryChannelId = videoTaskChannelId(result.task);
-        const snapshot = buildRequestSnapshot({ promptText: result.prompt, negativePromptText: result.config.videoNegativePrompt || "", referenceItems: result.references, firstFrameItem: result.firstFrame, lastFrameItem: result.lastFrame, videoReferenceItems: result.videoReferences, audioReferenceItems: result.audioReferences, taskCountValue: 1, configValue: { ...videoConfig, ...result.config, ...(retryChannelId ? { videoChannelId: retryChannelId, activeChannelId: retryChannelId } : {}), model: result.model, videoModel: result.model }, modelValue: result.model, workflowRef: result.providerWorkflowRef || null });
-        if (!snapshot) return;
+        const baseSnapshot = buildRequestSnapshot({ promptText: result.prompt, negativePromptText: result.config.videoNegativePrompt || "", referenceItems: result.references, firstFrameItem: result.firstFrame, lastFrameItem: result.lastFrame, videoReferenceItems: result.videoReferences, audioReferenceItems: result.audioReferences, taskCountValue: 1, configValue: { ...videoConfig, ...result.config, ...(retryChannelId ? { videoChannelId: retryChannelId, activeChannelId: retryChannelId } : {}), model: result.model, videoModel: result.model }, modelValue: result.model, workflowRef: result.providerWorkflowRef || null });
+        if (!baseSnapshot) return;
+        const retrySubmission = result.errorCode === "submission_uncertain" && result.idempotencyKey && result.requestBody
+            ? { idempotencyKey: result.idempotencyKey, requestBody: result.requestBody, quoteId: result.quoteId }
+            : undefined;
+        const snapshot = { ...baseSnapshot, retrySubmission };
         if (submittingRef.current) {
             message.warning("正在提交，请稍候");
             return;
@@ -851,8 +855,12 @@ export default function VideoPage() {
 
     const retryGenerationLog = useCallback((log: GenerationLog) => {
         const retryChannelId = videoTaskChannelId(log.task);
-        const snapshot = buildRequestSnapshot({ promptText: log.prompt, negativePromptText: log.config.videoNegativePrompt || "", referenceItems: log.references || [], firstFrameItem: log.firstFrame || null, lastFrameItem: log.lastFrame || null, videoReferenceItems: log.videoReferences || [], audioReferenceItems: log.audioReferences || [], taskCountValue: 1, configValue: { ...videoConfig, ...log.config, ...(retryChannelId ? { videoChannelId: retryChannelId, activeChannelId: retryChannelId } : {}), model: log.model, videoModel: log.model }, modelValue: log.model, workflowRef: log.providerWorkflowRef || null });
-        if (!snapshot) return;
+        const baseSnapshot = buildRequestSnapshot({ promptText: log.prompt, negativePromptText: log.config.videoNegativePrompt || "", referenceItems: log.references || [], firstFrameItem: log.firstFrame || null, lastFrameItem: log.lastFrame || null, videoReferenceItems: log.videoReferences || [], audioReferenceItems: log.audioReferences || [], taskCountValue: 1, configValue: { ...videoConfig, ...log.config, ...(retryChannelId ? { videoChannelId: retryChannelId, activeChannelId: retryChannelId } : {}), model: log.model, videoModel: log.model }, modelValue: log.model, workflowRef: log.providerWorkflowRef || null });
+        if (!baseSnapshot) return;
+        const retrySubmission = log.errorCode === "submission_uncertain" && log.idempotencyKey && log.requestBody
+            ? { idempotencyKey: log.idempotencyKey, requestBody: log.requestBody, quoteId: log.quoteId }
+            : undefined;
+        const snapshot = { ...baseSnapshot, retrySubmission };
         if (submittingRef.current) {
             message.warning("正在提交，请稍候");
             return;

@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dedupeVideoLogs, isCloudVideo, mergeBackendTaskIntoLog, mergeDuplicateVideoLog, mergePendingLogResults, parseTaskTimestamp, shouldPreferVideoLog, updateResultByLogId, videoLogBackendMergeKeys, videoLogIdentityKeys, videoLogScore, videoTaskIdentityKeys, type GenerationLog, type GenerationResult } from "./history";
+import { dedupeVideoLogs, isCloudVideo, mergeBackendTaskIntoLog, mergeDuplicateVideoLog, mergePendingLogResults, normalizeLog, parseTaskTimestamp, shouldPreferVideoLog, updateResultByLogId, videoLogBackendMergeKeys, videoLogIdentityKeys, videoLogScore, videoTaskIdentityKeys, type GenerationLog, type GenerationResult } from "./history";
 
 const makeLog = (patch: Partial<GenerationLog>): GenerationLog => ({ ...({} as GenerationLog), ...patch });
+
+test("uncertain submission fields survive normalize", async () => {
+    const normalized = await normalizeLog({ id: "l1", status: "失败", errorCode: "submission_uncertain", idempotencyKey: "teamorouter-k", requestBody: { model: "m" }, quoteId: "q1" });
+    assert.equal(normalized.errorCode, "submission_uncertain");
+    assert.equal(normalized.idempotencyKey, "teamorouter-k");
+    assert.deepEqual(normalized.requestBody, { model: "m" });
+    assert.equal(normalized.quoteId, "q1");
+});
 
 test("video history merges logs that share a backend task id", () => {
     const pending = makeLog({ id: "log-a", status: "生成中", task: { id: "task-1" } as never, createdAt: 1 });

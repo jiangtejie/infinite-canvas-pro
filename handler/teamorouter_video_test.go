@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -56,5 +57,19 @@ func TestTeamorouterVideoResponsePassthrough(t *testing.T) {
 		if string(got) != string(payload) {
 			t.Fatalf("%s teamo video response transformed: %s", channel.BaseURL, got)
 		}
+	}
+}
+
+func TestVideoProxyRequestHeadersForwardIdempotencyKey(t *testing.T) {
+	source := httptest.NewRequest("POST", "https://local.invalid/api/v1/videos", nil)
+	source.Header.Set("Content-Type", "application/json")
+	source.Header.Set("Idempotency-Key", "teamorouter-key-1")
+	target := httptest.NewRequest("POST", "https://api.teamorouter.com/v1/videos", nil)
+	copyVideoRequestHeaders(source, target)
+	if got := target.Header.Get("Idempotency-Key"); got != "teamorouter-key-1" {
+		t.Fatalf("Idempotency-Key = %q", got)
+	}
+	if got := target.Header.Get("Content-Type"); got != "application/json" {
+		t.Fatalf("Content-Type = %q", got)
 	}
 }

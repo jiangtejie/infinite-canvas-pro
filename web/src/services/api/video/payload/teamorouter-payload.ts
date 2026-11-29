@@ -17,7 +17,7 @@ export function teamorouterVideoDialect(model: string): "native" | "standard" {
     return model.toLowerCase().includes("minimax-h3") ? "native" : "standard";
 }
 
-function durationSeconds(config: AiConfig, spec: TeamorouterVideoModelSpec) {
+export function teamorouterDurationSeconds(config: AiConfig, spec: TeamorouterVideoModelSpec) {
     const raw = String(config.videoSeconds ?? "").trim();
     const smart = teamorouterSmartDuration(spec);
     if (raw === "-1" || raw.toLowerCase() === "auto") return smart.toLowerCase() === "auto" ? "auto" : smart;
@@ -37,14 +37,14 @@ function sizeFor(config: AiConfig, spec: TeamorouterVideoModelSpec) {
     return w >= h ? `${even((height * w) / h)}x${even(height)}` : `${even(height)}x${even((height * h) / w)}`;
 }
 
-async function imageUrl(reference: ReferenceImage) {
+export async function teamorouterImageUrl(reference: ReferenceImage) {
     const direct = reference.dataUrl?.startsWith("data:") ? reference.dataUrl : publicHttpUrl(reference.url) || publicHttpUrl(reference.dataUrl);
     const url = direct || await imageToDataUrl(reference);
     if (!url) throw new VideoRequestError("参考图读取失败，请重新上传");
     return url;
 }
 
-async function mediaUrl(media: ReferenceVideo | ReferenceAudio, maxBytes: number, label: string) {
+export async function teamorouterMediaUrl(media: ReferenceVideo | ReferenceAudio, maxBytes: number, label: string) {
     const resolved = await resolveMediaUrl(media.storageKey, media.url);
     const direct = publicHttpUrl(resolved) || publicHttpUrl(media.url);
     if (direct) return direct;
@@ -57,16 +57,16 @@ async function mediaUrl(media: ReferenceVideo | ReferenceAudio, maxBytes: number
 
 async function applyMedia(body: Record<string, unknown>, spec: TeamorouterVideoModelSpec, input: Required<VideoReferenceInput>) {
     const first = input.firstFrame || (!spec.referenceImages && spec.imageInput ? input.references[0] : null);
-    if (first) body.input_reference = { image_url: await imageUrl(first) };
-    if (input.lastFrame) body.end_image_url = await imageUrl(input.lastFrame);
+    if (first) body.input_reference = { image_url: await teamorouterImageUrl(first) };
+    if (input.lastFrame) body.end_image_url = await teamorouterImageUrl(input.lastFrame);
     if (spec.referenceImages && input.references.length) {
-        body.reference_image_urls = await Promise.all(input.references.map(imageUrl));
+        body.reference_image_urls = await Promise.all(input.references.map(teamorouterImageUrl));
     }
     if (input.videoReferences.length) {
-        body.reference_video_urls = await Promise.all(input.videoReferences.map((video) => mediaUrl(video, 50 * 1024 * 1024, "参考视频")));
+        body.reference_video_urls = await Promise.all(input.videoReferences.map((video) => teamorouterMediaUrl(video, 50 * 1024 * 1024, "参考视频")));
     }
     if (input.audioReferences.length) {
-        body.reference_audio_urls = await Promise.all(input.audioReferences.map((audio) => mediaUrl(audio, 15 * 1024 * 1024, "参考音频")));
+        body.reference_audio_urls = await Promise.all(input.audioReferences.map((audio) => teamorouterMediaUrl(audio, 15 * 1024 * 1024, "参考音频")));
     }
 }
 
@@ -79,7 +79,7 @@ export async function createTeamorouterVideoBody({ config, model, prompt, spec, 
 }) {
     const issue = teamorouterVideoIssue({ config, spec, prompt, references: input.references, videoReferences: input.videoReferences, audioReferences: input.audioReferences, firstFrame: input.firstFrame, lastFrame: input.lastFrame });
     if (issue) throw new VideoRequestError(issue);
-    const seconds = durationSeconds(config, spec);
+    const seconds = teamorouterDurationSeconds(config, spec);
     const body: Record<string, unknown> = { model, prompt };
     if (seconds === "auto" || seconds === "-1") body.duration = seconds;
     else body.seconds = seconds;

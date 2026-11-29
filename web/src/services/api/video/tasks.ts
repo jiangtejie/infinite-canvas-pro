@@ -18,7 +18,8 @@ import { readAxiosError, stringifyLogPayload, summarizeVideoRequestBody, without
 import { cacheProtectedGeminiVideo, cacheProtectedVideo, syncGeneratedVideo } from "./media";
 import { aiVideoPollUrl, createVideoRequestBody, elementReferenceToInputUrl, isGrok2APIVideoConfig, isTeamoVideoConfig, miniMaxApiUrl, publicHttpUrl, videoChannelProtocol, videoPollId } from "./payload";
 import { isCompletedVideoStatus, isFailedVideoStatus, normalizeVideoResponse, unwrapVideoResponse, unwrapVideoResponseForConfig } from "./response";
-import { VIDEO_POLL_INTERVAL_MS, VideoRequestError } from "./types";
+import { createTeamorouterVideoTaskFlow } from "./teamorouter-task";
+import { VIDEO_POLL_INTERVAL_MS, VideoRequestError, VideoSubmissionUncertainError, isVideoTaskCancelledError } from "./types";
 import type { ApiVideoEnvelope, ApiVideoResponse, CreatedVideoGenerationTask, VideoGenerationResult, VideoProgressHandler, VideoReferenceInput, VideoResponse, VideoTaskCreateOptions } from "./types";
 
 export const VIDEO_POLL_TIMEOUT_MS = 5 * 60_000;
@@ -38,7 +39,8 @@ export async function createVideoGenerationTask(config: AiConfig, prompt: string
     const requestConfig = { ...config, model };
     const translation = await findParameterTranslation(requestConfig);
     if (translation) return createTranslatedVideoTask(requestConfig,translation,systemPrompt ? `${systemPrompt}\n\n${prompt}` : prompt,normalizeVideoReferenceInput(references),normalizeVideoTaskCreateOptions(options),onProgress);
-    const body = await createVideoRequestBody(requestConfig, model, systemPrompt ? `${systemPrompt}\n\n${prompt}` : prompt, normalizeVideoReferenceInput(references));
+    const normalizedInput = normalizeVideoReferenceInput(references);
+    const body = await createVideoRequestBody(requestConfig, model, systemPrompt ? `${systemPrompt}\n\n${prompt}` : prompt, normalizedInput);
     const startedAt = Date.now();
     try {
         const createOptions = normalizeVideoTaskCreateOptions(options);
@@ -68,6 +70,13 @@ export async function createVideoGenerationTask(config: AiConfig, prompt: string
         }
         createOptions.signal?.throwIfAborted();
         if (accountProxy) createOptions.onServerTask?.();
+        if (teamoVideo) {
+            const createdTeamo = await createTeamorouterVideoTaskFlow({ config: requestConfig, model, body, input: normalizedInput, options: createOptions, startedAt });
+            refreshRemoteUser(config);
+            const task = await syncGeneratedVideo(createdTeamo.task, config);
+            if (typeof task.progress === "number") onProgress?.(task.progress, task);
+            return { task, pollId: videoPollId(model, task), startedAt, requestBody: createdTeamo.requestBody, idempotencyKey: createdTeamo.idempotencyKey };
+        }
         const created = directProvider
             ? await (await import("@/services/api/direct-ai")).createDirectVideoTask(config, directProvider, body, createOptions.signal)
             : unwrapVideoResponseForConfig(config, model, (await axios.post<ApiVideoResponse>(createUrl, requestBody, { headers, signal: accountProxy ? undefined : createOptions.signal })).data);
@@ -77,6 +86,11 @@ export async function createVideoGenerationTask(config: AiConfig, prompt: string
         if (typeof task.progress === "number") onProgress?.(task.progress, task);
         return { task, pollId: videoPollId(model, task), startedAt, requestBody: body };
     } catch (error) {
+        if (isVideoTaskCancelledError(error) || error instanceof VideoSubmissionUncertainError) {
+            const { message: logMessage } = readAxiosError(error, "视频生成失败");
+            void writeVideoAICallLog(config, model, "/videos", "POST", startedAt, axios.isAxiosError(error) ? error.response?.status || 0 : 0, stringifyLogPayload(summarizeVideoRequestBody(body)), stringifyLogPayload(error), logMessage);
+            throw error;
+        }
         const { message, detail } = readAxiosError(error, "视频生成失败");
         void writeVideoAICallLog(config, model, "/videos", "POST", startedAt, axios.isAxiosError(error) ? error.response?.status || 0 : 0, stringifyLogPayload(summarizeVideoRequestBody(body)), stringifyLogPayload(detail), message);
         throw new VideoRequestError(message, detail);

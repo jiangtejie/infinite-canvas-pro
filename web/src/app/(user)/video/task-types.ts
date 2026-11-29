@@ -18,4 +18,5 @@ export type VideoGenerationSnapshot = {
     audioReferences: ReferenceAudio[];
     taskCount: number;
     workflowRef?: WorkflowRef | null;
+    retrySubmission?: { idempotencyKey: string; requestBody: Record<string, unknown>; quoteId?: string };
 };

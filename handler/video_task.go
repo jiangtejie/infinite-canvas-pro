@@ -128,9 +128,7 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	service.SetModelChannelAuthHeader(request, channel)
-	if contentType != "" {
-		request.Header.Set("Content-Type", contentType)
-	}
+	copyVideoRequestHeaders(r, request)
 	logContext := aiLogContext{
 		StartedAt:       startedAt,
 		Endpoint:        "/videos",
@@ -218,6 +216,15 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	saveAIProxyLog(logContext, status, string(transformed), "")
 	OK(w, service.VideoTaskResponse(task))
+}
+
+func copyVideoRequestHeaders(source *http.Request, target *http.Request) {
+	if contentType := strings.TrimSpace(source.Header.Get("Content-Type")); contentType != "" {
+		target.Header.Set("Content-Type", contentType)
+	}
+	if idempotencyKey := strings.TrimSpace(source.Header.Get("Idempotency-Key")); idempotencyKey != "" {
+		target.Header.Set("Idempotency-Key", idempotencyKey)
+	}
 }
 
 func readClientVideoTaskID(r *http.Request) string {

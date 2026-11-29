@@ -60,6 +60,10 @@ export type GenerationResult = {
     video?: GeneratedVideo;
     error?: string;
     errorDetail?: string;
+    errorCode?: "submission_uncertain";
+    idempotencyKey?: string;
+    requestBody?: Record<string, unknown>;
+    quoteId?: string;
     lastPolledAt?: number;
 };
 
@@ -88,6 +92,10 @@ export type GenerationLog = {
     video?: GeneratedVideo;
     error?: string;
     errorDetail?: string;
+    errorCode?: "submission_uncertain";
+    idempotencyKey?: string;
+    requestBody?: Record<string, unknown>;
+    quoteId?: string;
     lastPolledAt?: number;
 };
 
@@ -119,6 +127,10 @@ export function createResultFromLog(log: GenerationLog, status: GenerationResult
         video: log.video,
         error: log.error,
         errorDetail: log.errorDetail,
+        errorCode: log.errorCode,
+        idempotencyKey: log.idempotencyKey,
+        requestBody: log.requestBody,
+        quoteId: log.quoteId,
         lastPolledAt: log.lastPolledAt,
     };
 }
@@ -615,6 +627,10 @@ export async function normalizeLog(log: Partial<GenerationLog>): Promise<Generat
         video,
         error: log.error,
         errorDetail: log.errorDetail,
+        errorCode: log.errorCode,
+        idempotencyKey: log.idempotencyKey,
+        requestBody: log.requestBody,
+        quoteId: log.quoteId,
         lastPolledAt: log.lastPolledAt,
     };
 }
