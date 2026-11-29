@@ -16,8 +16,7 @@ import { CanvasConfigNodePanel } from "../../components/canvas-config-node-panel
 import { CanvasDirectorNodePanel } from "../../components/canvas-director-node-panel";
 import { CanvasPublishNodeCard } from "../../components/canvas-publish-node-card";
 import { CanvasPublishNodePanel } from "../../components/canvas-publish-node-panel";
-import { CanvasComicBookNodeCard } from "../../components/canvas-comic-book-node-card";
-import { ComicProjectBookNodeCard } from "../../components/comic-project-book-node-card";
+import { ComicBookNodeCard } from "../../components/comic-book-node-card";
 import { CanvasMaterialTextCard } from "../../components/canvas-material-text-card";
 import { CanvasRemixPlanNodeCard } from "../../components/canvas-remix-plan-node-card";
 import { CanvasSourceNodeCard } from "../../components/canvas-source-node-card";
@@ -402,29 +401,18 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
         contentNode.metadata?.sourceMaterialRole === "text" || contentNode.id.endsWith("-material-text") ? (
             <CanvasMaterialTextCard node={contentNode} />
         ) : contentNode.type === CanvasNodeType.Comic ? (
-            comic ? (
-                <ComicProjectBookNodeCard
-                    node={contentNode}
-                    nodes={nodes}
-                    comic={comic}
-                    onOpenWorkbench={() => onOpenComicWorkbench?.()}
-                    onOpenBook={() => openOverlay({ kind: "comic", nodeId: contentNode.id, mode: "preview" })}
-                    onEnterLettering={() => openOverlay({ kind: "comic", nodeId: contentNode.id, mode: "lettering" })}
-                    onHandleMissingPages={() => openOverlay({ kind: "comic", nodeId: contentNode.id, mode: "manage" })}
-                />
-            ) : (
-                <CanvasComicBookNodeCard
-                    node={contentNode}
-                    nodes={nodes}
-                    selectedImageCount={selectedImageCount}
-
-                    onOpenBook={() => openOverlay({ kind: "comic", nodeId: contentNode.id, mode: "preview" })}
-                    onEnterLettering={() => openOverlay({ kind: "comic", nodeId: contentNode.id, mode: "lettering" })}
-                    onFocusPage={focusNode}
-                    onAddSelectedPages={() => addSelectedComicPages(contentNode.id)}
-                    onHandleMissingPages={() => openOverlay({ kind: "comic", nodeId: contentNode.id, mode: "manage" })}
-                />
-            )
+            <ComicBookNodeCard
+                node={contentNode}
+                nodes={nodes}
+                comic={comic ?? undefined}
+                selectedImageCount={selectedImageCount}
+                onOpenWorkbench={() => onOpenComicWorkbench?.()}
+                onOpenBook={() => openOverlay({ kind: "comic", nodeId: contentNode.id, mode: "preview" })}
+                onEnterLettering={() => openOverlay({ kind: "comic", nodeId: contentNode.id, mode: "lettering" })}
+                onAddSelectedPages={() => addSelectedComicPages(contentNode.id)}
+                onFocusPage={focusNode}
+                onHandleMissingPages={() => openOverlay({ kind: "comic", nodeId: contentNode.id, mode: "manage" })}
+            />
         ) : contentNode.metadata?.remixRole === "plan" && contentNode.metadata.remixRun ? (
             <CanvasRemixPlanNodeCard
                 node={contentNode}
