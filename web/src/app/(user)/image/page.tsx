@@ -618,7 +618,6 @@ export default function ImagePage() {
         if (typeof config.streamImages === "boolean") updateConfig("streamImages", config.streamImages);
         if (config.streamPartialImages) updateConfig("streamPartialImages", config.streamPartialImages);
         if (typeof config.responseFormatB64Json === "boolean") updateConfig("responseFormatB64Json", config.responseFormatB64Json);
-        if (typeof config.codexCli === "boolean") updateConfig("codexCli", config.codexCli);
     };
 
     const confirmDraftOverwrite = async (previewLogId?: string) => {

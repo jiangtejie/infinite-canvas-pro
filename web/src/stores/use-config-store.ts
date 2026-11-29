@@ -94,7 +94,6 @@ export type AiConfig = {
     streamImages: string;
     streamPartialImages: string;
     responseFormatB64Json: string;
-    codexCli: string;
     systemPrompts: {
         image: string;
         video: string;
@@ -172,7 +171,6 @@ export const defaultConfig: AiConfig = {
     streamImages: "",
     streamPartialImages: "1",
     responseFormatB64Json: "",
-    codexCli: "",
     systemPrompts: {
         image: "",
         video: "",

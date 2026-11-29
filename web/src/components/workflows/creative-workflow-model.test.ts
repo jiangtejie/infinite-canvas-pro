@@ -15,7 +15,7 @@ function task(patch: Partial<WorkflowTask>): WorkflowTask {
         references: [],
         model: "image-model",
         apiMode: "images",
-        config: { model: "image-model", imageModel: "image-model", imageChannelId: "", quality: "high", size: "1024x1024", count: "1", apiMode: "images", timeout: "600", streamImages: "", streamPartialImages: "1", responseFormatB64Json: "", codexCli: "", systemPrompt: "", promptTemplate: "", negativePrompt: "" },
+        config: { model: "image-model", imageModel: "image-model", imageChannelId: "", quality: "high", size: "1024x1024", count: "1", apiMode: "images", timeout: "600", streamImages: "", streamPartialImages: "1", responseFormatB64Json: "", systemPrompt: "", promptTemplate: "", negativePrompt: "" },
         count: 1,
         startedAt: 1,
         images: [],

@@ -9,7 +9,7 @@ import { ReferenceImage } from "@/types/image";
 import { nanoid } from "nanoid";
 
 import { fetchErrorDetail, imageRequestRetries, readAxiosError, requestWithTransientRetry, stringifyLogPayload, summarizeFormData, summarizeGeneratedImages, withSystemMessage, withTimeout, writeLocalAICallLog } from "./client";
-import { IMAGE_MIME, IMAGE_REQUEST_TIMEOUT_SECONDS, applyAgnesImageSize, applyImageGenerationOptions, applyImageGenerationParams, assertImageReferencesSupported, createChatImageBody, createGeminiImageBody, createGrokImageEditBody, createImageRequestParams, createResponsesImageTool, createResponsesInput, createTeamoRouterUpscaleEditBody, imageTranslationInput, isAgnesImageModel, isGrok2APIImageConfig, isTeamorouterUpscaleImageConfig, isZhipuImageModel, publicHttpUrl, withPromptGuard, withSystemPrompt } from "./payload";
+import { IMAGE_MIME, IMAGE_REQUEST_TIMEOUT_SECONDS, applyAgnesImageSize, applyImageGenerationOptions, applyImageGenerationParams, assertImageReferencesSupported, createChatImageBody, createGeminiImageBody, createGrokImageEditBody, createImageRequestParams, createResponsesImageTool, createResponsesInput, createTeamoRouterUpscaleEditBody, imageTranslationInput, isAgnesImageModel, isGrok2APIImageConfig, isTeamorouterUpscaleImageConfig, isZhipuImageModel, publicHttpUrl, withSystemPrompt } from "./payload";
 import { isEventStreamResponse, parseChatImagesPayload, parseGeminiImages, parseImagePayload, parseImagesStreamResponse, parseResponsesPayload, parseResponsesStreamResponse, readJsonServerSentEvents } from "./stream";
 import { ImageRequestError } from "./types";
 import type { ChatCompletionMessage, ChatImagesApiResponse, GeneratedImage, ImageApiResponse, ImageRequestParams, ParsedImageResponse, ResponsesApiResponse, SeedableImageConfig } from "./types";
@@ -25,7 +25,7 @@ async function requestImageGenerationSingle(config: SeedableImageConfig, prompt:
     if (isAgnesImageModel(config.model)) {
         const body: Record<string, unknown> = {
             model: config.model,
-            prompt: withPromptGuard(config, withSystemPrompt(config, prompt)),
+            prompt: withSystemPrompt(config, prompt),
         };
         applyAgnesImageSize(body, config, params);
 
@@ -58,7 +58,7 @@ async function requestImageGenerationSingle(config: SeedableImageConfig, prompt:
 
     const body: Record<string, unknown> = {
         model: config.model,
-        prompt: withPromptGuard(config, withSystemPrompt(config, prompt)),
+        prompt: withSystemPrompt(config, prompt),
     };
     applyImageGenerationParams(body, config, params);
     applyImageGenerationOptions(body, config, params);
@@ -148,12 +148,12 @@ async function requestImageEditSingle(config: AiConfig, prompt: string, referenc
     const cloudOpenAI = config.channelMode === "remote" && channelProtocolForConfig(config) === "openai";
     const formData = new FormData();
     formData.set("model", config.model);
-    formData.set("prompt", withPromptGuard(config, withSystemPrompt(config, prompt)));
+    formData.set("prompt", withSystemPrompt(config, prompt));
     if (params.n > 1) formData.set("n", String(params.n));
     const cloudSize = cloudOpenAI ? normalizeCloudEditSize(config) : undefined;
     if (cloudSize) formData.set("size", cloudSize);
     else if (params.size) formData.set("size", params.size);
-    if (params.quality && !config.codexCli) formData.set("quality", params.quality);
+    if (params.quality) formData.set("quality", params.quality);
     if (!cloudOpenAI && config.responseFormatB64Json) formData.set("response_format", "b64_json");
     if (!cloudOpenAI && config.streamImages) {
         formData.set("stream", "true");
@@ -207,7 +207,7 @@ async function requestResponsesSingle(config: AiConfig, prompt: string, inputIma
     const mime = IMAGE_MIME;
     const body: Record<string, unknown> = {
         model: config.model,
-        input: createResponsesInput(config, withSystemPrompt(config, prompt), inputImageDataUrls),
+        input: createResponsesInput(withSystemPrompt(config, prompt), inputImageDataUrls),
         tools: [createResponsesImageTool(config, params, inputImageDataUrls.length > 0)],
         tool_choice: "required",
     };
@@ -292,7 +292,7 @@ export async function requestImages(config: SeedableImageConfig, prompt: string,
     assertImageReferencesSupported(config.model, references);
     const params = { ...createImageRequestParams(config), signal };
     const inputImageDataUrls = references.length ? await Promise.all(references.map((image) => imageToDataUrl(image))) : [];
-    const useConcurrentSingleRequests = isGeminiConfig(config) || config.apiMode === "responses" || config.apiMode === "chat" || config.codexCli || config.streamImages || isZhipuImageModel(config.model);
+    const useConcurrentSingleRequests = isGeminiConfig(config) || config.apiMode === "responses" || config.apiMode === "chat" || config.streamImages || isZhipuImageModel(config.model);
     if (params.n > 1 && useConcurrentSingleRequests) {
         const results = await Promise.allSettled(Array.from({ length: params.n }, () => requestImages({ ...config, count: "1" }, prompt, references, signal)));
         const images = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
@@ -481,7 +481,7 @@ async function requestAgnesImageEdit(config: SeedableImageConfig, prompt: string
 
     const body: Record<string, unknown> = {
         model: config.model,
-        prompt: withPromptGuard(config, withSystemPrompt(config, prompt)),
+        prompt: withSystemPrompt(config, prompt),
         extra_body: {
             image: imageUrls, // 👈 核心对齐：官方文档参考图参数 extra_body.image 数组
         },

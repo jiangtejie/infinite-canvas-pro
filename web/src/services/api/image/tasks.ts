@@ -16,7 +16,7 @@ import { ReferenceImage } from "@/types/image";
 import { nanoid } from "nanoid";
 
 import { fetchErrorDetail, readAxiosError } from "./client";
-import { IMAGE_REQUEST_TIMEOUT_SECONDS, applyAgnesImageSize, applyImageGenerationOptions, applyImageGenerationParams, assertImageReferencesSupported, createChatImageBody, createGeminiImageBody, createGrokImageEditBody, createImageRequestParams, createResponsesImageTool, createResponsesInput, createTeamoRouterUpscaleEditBody, imageTranslationInput, isAgnesImageModel, isGrok2APIImageConfig, isTeamorouterUpscaleImageConfig, isZhipuImageModel, publicHttpUrl, withPromptGuard, withSystemPrompt } from "./payload";
+import { IMAGE_REQUEST_TIMEOUT_SECONDS, applyAgnesImageSize, applyImageGenerationOptions, applyImageGenerationParams, assertImageReferencesSupported, createChatImageBody, createGeminiImageBody, createGrokImageEditBody, createImageRequestParams, createResponsesImageTool, createResponsesInput, createTeamoRouterUpscaleEditBody, imageTranslationInput, isAgnesImageModel, isGrok2APIImageConfig, isTeamorouterUpscaleImageConfig, isZhipuImageModel, publicHttpUrl, withSystemPrompt } from "./payload";
 import { requestImages } from "./request";
 import { ImageRequestError } from "./types";
 import type { CanvasImageTask, CanvasImageTaskOptions, ImageRequestParams, SeedableImageConfig } from "./types";
@@ -131,7 +131,7 @@ async function createCanvasImageTaskRequest(config: SeedableImageConfig, prompt:
         );
         const body: Record<string, unknown> = {
             model: config.model,
-            prompt: withPromptGuard(config, withSystemPrompt(config, prompt)),
+            prompt: withSystemPrompt(config, prompt),
             extra_body: { image: imageUrls },
         };
         applyAgnesImageSize(body, config, params);
@@ -153,7 +153,7 @@ async function createCanvasImageTaskRequest(config: SeedableImageConfig, prompt:
         const inputImageDataUrls = references.length ? await Promise.all(references.map((image) => imageToDataUrl(image))) : [];
         const body: Record<string, unknown> = {
             model: config.model,
-            input: createResponsesInput(config, withSystemPrompt(config, prompt), inputImageDataUrls),
+            input: createResponsesInput(withSystemPrompt(config, prompt), inputImageDataUrls),
             tools: [createResponsesImageTool(config, params, inputImageDataUrls.length > 0)],
             tool_choice: "required",
         };
@@ -190,9 +190,9 @@ async function createCanvasImageTaskRequest(config: SeedableImageConfig, prompt:
         formData.set("_canvas_prompt", meta.prompt);
         if (meta.channelId) formData.set("_canvas_channel_id", meta.channelId);
         formData.set("model", config.model);
-        formData.set("prompt", withPromptGuard(config, withSystemPrompt(config, prompt)));
+        formData.set("prompt", withSystemPrompt(config, prompt));
         if (params.n > 1) formData.set("n", String(params.n));
-        if (params.quality && !config.codexCli) formData.set("quality", params.quality);
+        if (params.quality) formData.set("quality", params.quality);
         if (config.responseFormatB64Json) formData.set("response_format", "b64_json");
         if (config.streamImages) {
             formData.set("stream", "true");
@@ -206,7 +206,7 @@ async function createCanvasImageTaskRequest(config: SeedableImageConfig, prompt:
     if (isAgnesImageModel(config.model)) {
         const body: Record<string, unknown> = {
             model: config.model,
-            prompt: withPromptGuard(config, withSystemPrompt(config, prompt)),
+            prompt: withSystemPrompt(config, prompt),
         };
         applyAgnesImageSize(body, config, params);
         return {
@@ -217,7 +217,7 @@ async function createCanvasImageTaskRequest(config: SeedableImageConfig, prompt:
     }
     const body: Record<string, unknown> = {
         model: config.model,
-        prompt: withPromptGuard(config, withSystemPrompt(config, prompt)),
+        prompt: withSystemPrompt(config, prompt),
     };
     applyImageGenerationParams(body, config, params);
     applyImageGenerationOptions(body, config, params);

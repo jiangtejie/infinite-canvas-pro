@@ -4,7 +4,7 @@ import { App, Button, Form, Input, Modal, Segmented, Select, Switch } from "antd
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { FileImage, Terminal, Volume2, Waves } from "lucide-react";
+import { FileImage, Volume2, Waves } from "lucide-react";
 
 import { ChannelModelSelectorModal } from "@/components/channel-model-selector-modal";
 import { CreditSymbol } from "@/constant/credits";
@@ -729,7 +729,6 @@ export function AppConfigModal() {
                     <div className="mb-5 divide-y divide-border/50 overflow-hidden rounded-xl border border-border/60 bg-muted/10">
                         <FeatureSwitch icon={<Waves className="size-4" />} title="流式传输" description="请求追加 stream，边生成边返回。" checked={Boolean(config.streamImages)} onChange={(checked) => updateConfig("streamImages", checked ? "1" : "")} />
                         <FeatureSwitch icon={<FileImage className="size-4" />} title="Base64 图片" description="要求 API 返回 b64_json。" checked={Boolean(config.responseFormatB64Json)} onChange={(checked) => updateConfig("responseFormatB64Json", checked ? "1" : "")} />
-                        <FeatureSwitch icon={<Terminal className="size-4" />} title="Codex CLI 兼容" description="减少不兼容参数，防止提示词被改写。" checked={Boolean(config.codexCli)} onChange={(checked) => updateConfig("codexCli", checked ? "1" : "")} />
                         <FeatureSwitch icon={<Volume2 className="size-4" />} title="视频附带音频" description="视频同时生成音频。" checked={config.videoGenerateAudio === "true"} onChange={(checked) => updateConfig("videoGenerateAudio", String(checked))} />
                     </div>
                     </div>

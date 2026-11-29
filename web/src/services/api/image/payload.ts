@@ -23,7 +23,6 @@ const QUALITY_ALIASES: Record<string, string> = {
 };
 export const IMAGE_MIME = "image/png";
 export const IMAGE_REQUEST_TIMEOUT_SECONDS = 600;
-const PROMPT_REWRITE_GUARD_PREFIX = "Use the following text as the complete prompt. Do not rewrite it:";
 
 function normalizeQuality(quality: string) {
     const value = quality.trim().toLowerCase();
@@ -135,7 +134,7 @@ export function applyImageGenerationParams(body: Record<string, unknown>, config
     }
 
     if (params.size) body.size = params.size;
-    if (params.quality && !config.codexCli) body.quality = params.quality;
+    if (params.quality) body.quality = params.quality;
 }
 
 export function applyImageGenerationOptions(body: Record<string, unknown>, config: AiConfig, params: ImageRequestParams) {
@@ -162,10 +161,6 @@ export function withSystemPrompt(config: AiConfig, prompt: string) {
     return systemPrompt ? `${systemPrompt}\n\n${prompt}` : prompt;
 }
 
-export function withPromptGuard(config: AiConfig, prompt: string) {
-    return config.codexCli ? `${PROMPT_REWRITE_GUARD_PREFIX}\n${prompt}` : prompt;
-}
-
 /** TeamoRouter 的 4K Upscale 型号编辑接口只接受 JSON，image 需传图片 data URL 而非 multipart 文件。 */
 export function isTeamorouterUpscaleImageConfig(config: AiConfig) {
     if (!config.model.trim().toLowerCase().endsWith("-4k-upscale")) return false;
@@ -180,7 +175,7 @@ export async function createTeamoRouterUpscaleEditBody(config: AiConfig, prompt:
     if (!images.length) throw new ImageRequestError("参考图无法读取");
     const body: Record<string, unknown> = {
         model: config.model,
-        prompt: withPromptGuard(config, withSystemPrompt(config, prompt)),
+        prompt: withSystemPrompt(config, prompt),
         image: images.length === 1 ? images[0] : images,
     };
     applyImageGenerationParams(body, config, params, "edit");
@@ -191,7 +186,7 @@ export async function createTeamoRouterUpscaleEditBody(config: AiConfig, prompt:
 export async function createGrokImageEditBody(config: AiConfig, prompt: string, references: ReferenceImage[], params: ImageRequestParams) {
     const body: Record<string, unknown> = {
         model: config.model,
-        prompt: withPromptGuard(config, withSystemPrompt(config, prompt)),
+        prompt: withSystemPrompt(config, prompt),
         images: await Promise.all(references.map(async (image) => ({ url: await imageToDataUrl(image) }))),
     };
     if (params.n > 1) body.n = params.n;
@@ -210,19 +205,18 @@ export function createResponsesImageTool(config: AiConfig, params: ImageRequestP
         action: isEdit ? "edit" : "generate",
         size: params.size || "auto",
     };
-    if (params.quality && !config.codexCli) tool.quality = params.quality;
+    if (params.quality) tool.quality = params.quality;
     if (config.streamImages) tool.partial_images = params.streamPartialImages;
     return tool;
 }
 
-export function createResponsesInput(config: AiConfig, prompt: string, inputImageDataUrls: string[]) {
-    const text = config.codexCli ? `${PROMPT_REWRITE_GUARD_PREFIX}\n${prompt}` : prompt;
-    if (!inputImageDataUrls.length) return text;
+export function createResponsesInput(prompt: string, inputImageDataUrls: string[]) {
+    if (!inputImageDataUrls.length) return prompt;
     return [
         {
             role: "user",
             content: [
-                { type: "input_text", text },
+                { type: "input_text", text: prompt },
                 ...inputImageDataUrls.map((dataUrl) => ({
                     type: "input_image",
                     image_url: dataUrl,
@@ -238,7 +232,7 @@ export function createChatImageBody(config: AiConfig, prompt: string, inputImage
         ...(image.aspectRatio ? { aspect_ratio: image.aspectRatio } : {}),
         ...(image.imageSize ? { image_size: image.imageSize } : {}),
     };
-    const text = withPromptGuard(config, withSystemPrompt(config, prompt));
+    const text = withSystemPrompt(config, prompt);
     return {
         model: config.model,
         messages: [{
@@ -258,7 +252,7 @@ export async function imageTranslationInput(config: AiConfig, prompt: string, re
         kind: "image",
         variables: {
             model: config.model,
-            prompt: withPromptGuard(config, withSystemPrompt(config, prompt)),
+            prompt: withSystemPrompt(config, prompt),
             size: params.size,
             aspectRatio: normalizeTranslationAspectRatio(config.size),
             quality: config.quality,
@@ -270,7 +264,7 @@ export async function imageTranslationInput(config: AiConfig, prompt: string, re
 
 export async function createGeminiImageBody(config: AiConfig, prompt: string, references: ReferenceImage[], params: ImageRequestParams) {
     const image = geminiImageSettings(config.model, config.quality, config.size, params.size);
-    const parts: Array<Record<string, unknown>> = [{ text: withPromptGuard(config, prompt) }];
+    const parts: Array<Record<string, unknown>> = [{ text: prompt }];
     const dataUrls = await Promise.all(references.map(imageToDataUrl));
     parts.push(...dataUrls.map(dataUrlToGeminiInlineData));
     const systemPrompt = (config.systemPrompts.image || config.systemPrompt).trim();

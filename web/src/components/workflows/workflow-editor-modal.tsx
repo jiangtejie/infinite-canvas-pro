@@ -164,7 +164,6 @@ export function WorkflowEditorModal({
                     <div className="space-y-2 rounded-md bg-muted p-3 text-sm dark:bg-background">
                         <ToggleRow label="流式传输" checked={Boolean(workflow.config.streamImages)} onChange={(checked) => patchConfig({ streamImages: checked ? "1" : "" })} />
                         <ToggleRow label="返回 Base64" checked={Boolean(workflow.config.responseFormatB64Json)} onChange={(checked) => patchConfig({ responseFormatB64Json: checked ? "1" : "" })} />
-                        <ToggleRow label="Codex CLI 兼容" checked={Boolean(workflow.config.codexCli)} onChange={(checked) => patchConfig({ codexCli: checked ? "1" : "" })} />
                         <Space.Compact className="w-full">
                             <span className="inline-flex h-8 shrink-0 items-center rounded-l-md border border-r-0 border-border bg-muted/50 px-3 text-xs text-muted-foreground">超时(秒)</span>
                             <Input value={workflow.config.timeout} onChange={(event) => patchConfig({ timeout: event.target.value })} />

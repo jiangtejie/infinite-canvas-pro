@@ -93,7 +93,6 @@ export function createWorkflowConfig(config: AiConfig): WorkflowGenerationConfig
         streamImages: config.streamImages || "",
         streamPartialImages: config.streamPartialImages || "1",
         responseFormatB64Json: config.responseFormatB64Json || "",
-        codexCli: config.codexCli || "",
         systemPrompt: config.systemPrompts.workflow || config.systemPrompt || "",
         promptTemplate: "",
         negativePrompt: "",
