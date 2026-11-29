@@ -8,7 +8,3 @@ export const FILM_ASSET_KIND_LABELS: Record<FilmAssetKind, string> = {
     costume: "服装",
     style: "风格",
 };
-
-export function filmAssetKindLabel(kind: FilmAssetKind) {
-    return FILM_ASSET_KIND_LABELS[kind];
-}

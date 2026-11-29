@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createComicPanel, createComicProject, updateComicPage, updateComicPanel } from "../utils/comic-project";
-import { comicPipelineCanSubmitImage, comicPipelineOutcome, comicPipelinePageApprovable, comicPipelinePageIssues, comicPipelinePageStatus, comicPipelineProgress } from "./comic-pipeline-machine";
+import { comicPipelineOutcome, comicPipelinePageApprovable, comicPipelinePageIssues, comicPipelinePageStatus, comicPipelineProgress } from "./comic-pipeline-machine";
 
 function onePageProject() {
     return createComicProject({ title: "状态机" });
@@ -26,12 +26,8 @@ test("page pipeline status follows task, image and review state", () => {
     assert.equal(comicPipelinePageStatus(project.chapters[0]!.pages[0]!), "failed");
 });
 
-test("budget guard and progress count in-flight tasks", () => {
+test("progress counts pages and panels", () => {
     const project = onePageProject();
-    const state = { phase: "producing" as const, budget: { estimatedImages: 2, maxImages: 2, usedImages: 1 }, updatedAt: "2026-11-29T00:00:00.000Z" };
-    assert.equal(comicPipelineCanSubmitImage(state), true);
-    assert.equal(comicPipelineCanSubmitImage({ ...state, budget: { ...state.budget, usedImages: 2 } }), false);
-    assert.equal(comicPipelineCanSubmitImage({ ...state, phase: "paused" }), false);
     assert.deepEqual(comicPipelineProgress(project), { totalPages: 1, readyPages: 0, approvedPages: 0, failedPages: 0, totalPanels: 1, donePanels: 0 });
 });
 

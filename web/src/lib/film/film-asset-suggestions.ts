@@ -14,8 +14,6 @@ export type FilmAssetSuggestion = {
     forceNew?: boolean;
 };
 
-export const FILM_ASSET_SUGGESTION_KINDS: FilmAssetSuggestionKind[] = ["character", "location", "prop", "costume"];
-
 const KIND_ALIASES: Record<string, FilmAssetSuggestionKind> = {
     character: "character", "人物": "character", "角色": "character", "人": "character",
     location: "location", "场景": "location", "地点": "location", "环境": "location",

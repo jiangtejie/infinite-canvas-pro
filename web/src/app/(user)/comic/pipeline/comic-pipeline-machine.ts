@@ -26,10 +26,6 @@ export function comicPipelineProgress(project: ComicProject) {
     };
 }
 
-export function comicPipelineCanSubmitImage(state?: ComicPipelineState) {
-    return Boolean(state?.phase === "producing" && state.budget && state.budget.usedImages < state.budget.maxImages);
-}
-
 export function comicPipelinePageIssues(page: ComicPage): ComicPagePipelineIssue[] {
     const issues: ComicPagePipelineIssue[] = [...comicPageIssues(page)];
     page.panels.forEach((panel, index) => {

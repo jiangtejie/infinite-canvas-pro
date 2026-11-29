@@ -315,12 +315,6 @@ export function comicPagesInBookOrder(project: ComicProject) {
     return orderedIds.flatMap((id) => entryById.has(id) ? [entryById.get(id)!] : []);
 }
 
-export const COMIC_STAGE_LABELS: Record<ComicProject["stage"], string> = { concept: "企划", cast: "设定", script: "剧本", layout: "页布局", review: "审稿" };
-
-export function comicStageLabel(stage: ComicProject["stage"]) {
-    return COMIC_STAGE_LABELS[stage];
-}
-
 type ComicPageIssue = { level: "error" | "warning"; message: string };
 
 export function comicPageCompositionSize(format: ComicProject["format"]) {
@@ -440,10 +434,6 @@ export function updateComicPanel(project: ComicProject, chapterId: string, pageI
 export function updateComicPipeline(project: ComicProject, patch: Partial<ComicPipelineState>): ComicProject {
     const base: ComicPipelineState = project.pipeline || { phase: "idle", updatedAt: new Date().toISOString() };
     return { ...project, pipeline: { ...base, ...patch, updatedAt: new Date().toISOString() } };
-}
-
-export function setComicPanelTask(project: ComicProject, chapterId: string, pageId: string, panelId: string, task: ComicPanelTask | undefined): ComicProject {
-    return updateComicPanel(project, chapterId, pageId, panelId, { task });
 }
 
 export function recordComicPanelGenerationResult(

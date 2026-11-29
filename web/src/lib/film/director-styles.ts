@@ -191,7 +191,3 @@ export function directorStyleFor(id?: string) {
     return DIRECTOR_STYLES.find((style) => style.id === id);
 }
 
-export function directorStyleLabel(id?: string) {
-    return directorStyleFor(id)?.name || "";
-}
-

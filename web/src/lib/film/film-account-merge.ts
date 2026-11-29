@@ -8,4 +8,3 @@ export type FilmLibrarySnapshot = {
     styles: FilmAsset[];
 };
 
-export const EMPTY_FILM_LIBRARY: FilmLibrarySnapshot = { characters: [], locations: [], props: [], costumes: [], styles: [] };
