@@ -82,7 +82,7 @@ func AIVideoContent(w http.ResponseWriter, r *http.Request, id string) {
 			return
 		}
 	}
-	proxyAIGetRequest(w, r, "/videos/"+id+"/content")
+	proxyAIGetRequest(w, r, videoContentProxyPath(r, id))
 }
 
 func AIAudioSpeech(w http.ResponseWriter, r *http.Request) {

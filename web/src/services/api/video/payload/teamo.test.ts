@@ -114,7 +114,7 @@ test("TeamoRouter Gemini 渠道按视频模型轮询和下载", async () => {
         const local = config({ model: "gemini-3.1-flash-image", videoModel: config().model, localChannels: [{ id: "teamo", protocol: "gemini", name: "teamo", baseUrl: "https://api.teamorouter.ai", apiKey: "unused", models: [config().model] }] });
         await pollCreatedVideoGenerationTask(local, { id: "video_1", task_id: "video_1", object: "video", status: "queued" } as VideoResponse, { initialDelayMs: 0 });
         assert.equal(requests[0]?.url, "https://api.teamorouter.ai/v1/videos/video_1");
-        assert.equal(requests[1]?.url, "https://api.teamorouter.ai/v1/videos/video_1/content?model=seedance-2-0-mini-text-to-video-basic");
+        assert.equal(requests[1]?.url, "https://api.teamorouter.ai/v1/videos/video_1/content?model=seedance-2-0-mini-text-to-video-basic&variant=video");
     } finally {
         axios.defaults.adapter = originalAdapter;
         globalThis.fetch = originalFetch;

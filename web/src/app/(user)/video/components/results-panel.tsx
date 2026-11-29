@@ -26,6 +26,7 @@ export function ResultsPanel({
     activeLogId,
     onSelectedLogIdsChange,
     onCreateSession,
+    onOpenRemoteTasks,
     onDeleteSelected,
     onDeleteLog,
     onPreviewLog,
@@ -49,6 +50,7 @@ export function ResultsPanel({
     activeLogId?: string;
     onSelectedLogIdsChange: (ids: string[]) => void;
     onCreateSession: () => void;
+    onOpenRemoteTasks?: () => void;
     onDeleteSelected: () => void;
     onDeleteLog: (log: GenerationLog) => void;
     onPreviewLog: (log: GenerationLog) => void;
@@ -89,6 +91,7 @@ export function ResultsPanel({
             actions={
                 <ResultsToolbarActions
                     onNew={onCreateSession}
+                    onOpenRemoteTasks={onOpenRemoteTasks}
                     onToggleSelectAll={toggleVisibleLogs}
                     selectAllLabel={allSelected ? "取消" : "全选"}
                     selectAllDisabled={!visibleLogs.length}

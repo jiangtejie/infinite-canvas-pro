@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { parseTeamorouterRemoteRequest, teamorouterRemoteContentUrl } from "./remote";
+
+test("解析远端 list 与 request 参数", () => {
+    const request = parseTeamorouterRemoteRequest({
+        request: {
+            model: "seedance-2-0-text-to-video-basic",
+            prompt: "镜头推近",
+            seconds: "8",
+            size: "3840x2160",
+            aspect_ratio: "16:9",
+            resolution: "4k",
+            negative_prompt: "模糊",
+            audio: false,
+            image_url: "data:image/png;base64,AAAA",
+            end_image_url: "https://cdn/end.png",
+            reference_image_urls: ["https://cdn/ref.png"],
+            reference_video_urls: ["https://cdn/ref.mp4"],
+            reference_audio_urls: ["https://cdn/ref.mp3"],
+        },
+    }, { id: "v1", model: "seedance-2-0-text-to-video-basic" } as never);
+    assert.equal(request.prompt, "镜头推近");
+    assert.equal(request.seconds, "8");
+    assert.equal(request.size, "3840x2160");
+    assert.equal(request.aspectRatio, "16:9");
+    assert.equal(request.negativePrompt, "模糊");
+    assert.equal(request.audio, false);
+    assert.equal(request.firstFrame?.dataUrl, "data:image/png;base64,AAAA");
+    assert.equal(request.lastFrame?.url, "https://cdn/end.png");
+    assert.equal(request.references[0]?.url, "https://cdn/ref.png");
+    assert.equal(request.videoReferences[0]?.url, "https://cdn/ref.mp4");
+    assert.equal(request.audioReferences[0]?.url, "https://cdn/ref.mp3");
+});
+
+test("content URL 使用 variant=video 并保留渠道选择模型", () => {
+    const config = { channelMode: "local", baseUrl: "https://api.teamorouter.com", model: "m", videoModel: "m" } as never;
+    assert.equal(teamorouterRemoteContentUrl(config, "m", "v1"), "https://api.teamorouter.com/v1/videos/v1/content?model=m&variant=video");
+});

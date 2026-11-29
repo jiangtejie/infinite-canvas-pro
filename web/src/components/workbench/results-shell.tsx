@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Button } from "antd";
-import { CheckSquare, Download, History, Plus, Trash2 } from "lucide-react";
+import { CheckSquare, Cloud, Download, History, Plus, Trash2 } from "lucide-react";
 
 import { EmptyState } from "@/components/ui/state-panel";
 
@@ -56,9 +56,10 @@ export function ResultsEmptyState({ icon, title, description, examples, onUseExa
     );
 }
 
-export function ResultsToolbarActions({ onNew, newLabel = "新建", onToggleSelectAll, selectAllLabel, selectAllDisabled, onDownload, downloadDisabled, onDelete, deleteDisabled }: {
+export function ResultsToolbarActions({ onNew, newLabel = "新建", onOpenRemoteTasks, onToggleSelectAll, selectAllLabel, selectAllDisabled, onDownload, downloadDisabled, onDelete, deleteDisabled }: {
     onNew: () => void;
     newLabel?: string;
+    onOpenRemoteTasks?: () => void;
     onToggleSelectAll: () => void;
     selectAllLabel: string;
     selectAllDisabled: boolean;
@@ -72,6 +73,11 @@ export function ResultsToolbarActions({ onNew, newLabel = "新建", onToggleSele
             <Button size="small" className="!h-8 pointer-coarse:!h-10 !px-2.5" icon={<Plus className="size-3.5" />} onClick={onNew}>
                 {newLabel}
             </Button>
+            {onOpenRemoteTasks ? (
+                <Button size="small" type="text" className="!h-8 pointer-coarse:!h-10 !px-2.5 !text-muted-foreground hover:!text-foreground" icon={<Cloud className="size-3.5" />} onClick={onOpenRemoteTasks}>
+                    远端任务
+                </Button>
+            ) : null}
             <Button size="small" type="text" className="!h-8 pointer-coarse:!h-10 !px-2.5 !text-muted-foreground hover:!text-foreground" icon={<CheckSquare className="size-3.5" />} disabled={selectAllDisabled} onClick={onToggleSelectAll}>
                 {selectAllLabel}
             </Button>

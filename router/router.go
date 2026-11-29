@@ -65,6 +65,13 @@ func New() *gin.Engine {
 	v1.POST("/ai-logs", gin.WrapF(handler.ClientAICallLog))
 	v1.POST("/videos/quote", gin.WrapF(handler.AIVideoQuote))
 	v1.POST("/videos", gin.WrapF(handler.AIVideos))
+	v1.GET("/videos", gin.WrapF(handler.AIVideosList))
+	v1.GET("/videos/:id/request", func(c *gin.Context) {
+		handler.AIVideoRequest(c.Writer, c.Request, c.Param("id"))
+	})
+	v1.DELETE("/videos/:id", func(c *gin.Context) {
+		handler.AIVideoDelete(c.Writer, c.Request, c.Param("id"))
+	})
 	v1.GET("/video-tasks", gin.WrapF(handler.UserVideoTasks))
 	v1.DELETE("/video-tasks/:id", func(c *gin.Context) {
 		handler.DeleteUserVideoTask(c.Writer, c.Request, c.Param("id"))

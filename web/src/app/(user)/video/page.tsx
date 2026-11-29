@@ -12,6 +12,7 @@ import { ConfirmDialog, useConfirm } from "@/components/ui/confirm-dialog";
 import { PageFrame } from "@/components/ui/page-frame";
 import { LoadingState } from "@/components/ui/state-panel";
 import { WORKBENCH_BOTTOM_RESULTS_CLASS, WorkbenchShell } from "@/components/workbench/workbench-shell";
+import { TeamorouterRemoteTasksDrawer } from "./components/teamorouter-remote-tasks-drawer";
 import { VideoWorkbenchPanel } from "./components/workbench-panel";
 import type { GenerationResult, GenerationLog, UpdateAiConfig, AssetPickerTarget, WorkflowPollContext } from "./history";
 import { logStore, createResultFromLog, shouldSyncVideoLog, dedupeVideoLogs, isLocalClientVideoLog, referenceUsedByGeneration, mediaReferenceUsedByGeneration, mergePendingLogResults, sortVideoResults, sortVideoLogs, readStoredLogs, serializeLog, isSupportedAudioFile, filterAudioReferencesByDuration, moveListItem, buildLog, buildVideoConfig, videoTaskChannelId, resolveVideoChannelId, normalizeCharacterOrientation, defaultKlingElementList, normalizeKlingElementList, normalizeKlingMultiPrompts, normalizeVideoCount, buildResumeVideoConfig, videoLogTaskId } from "./history";
@@ -31,7 +32,8 @@ import { videoFrameReferencesEnabled, videoReferenceCapacity } from "@/lib/video
 import { deleteStoredMedia, uploadMediaFile } from "@/services/file-storage";
 import { deleteStoredImages, uploadImage } from "@/services/image-storage";
 import { saveVideoGenerationLogs } from "@/services/api/generation-logs";
-import { VIDEO_POLL_INTERVAL_MS, type VideoResponse } from "@/services/api/video";
+import { VIDEO_POLL_INTERVAL_MS, type TeamorouterRemoteRequest, type VideoResponse } from "@/services/api/video";
+import { isTeamoVideoConfig } from "@/services/api/video/payload";
 import { useConfigStore, useEffectiveConfig, type AiConfig, type VideoElementItem, type VideoElementReference } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
 import type { ReferenceImage } from "@/types/image";
@@ -65,6 +67,7 @@ export default function VideoPage() {
     const effectiveConfig = useEffectiveConfig();
     const updateConfig = useConfigStore((state) => state.updateConfig);
     const videoConfig = useMemo(() => ({ ...effectiveConfig, activeChannelId: effectiveConfig.videoChannelId || effectiveConfig.activeChannelId, size: effectiveConfig.videoSize }), [effectiveConfig]);
+    const teamoRemoteEnabled = isTeamoVideoConfig(videoConfig);
     const updateVideoConfig = useCallback<UpdateAiConfig>((key, value) => {
         if (key === "size") {
             updateConfig("videoSize", String(value));
@@ -84,6 +87,7 @@ export default function VideoPage() {
     const [lastFrame, setLastFrame] = useState<ReferenceImage | null>(null);
     const [videoReferences, setVideoReferences] = useState<ReferenceVideo[]>([]);
     const [audioReferences, setAudioReferences] = useState<ReferenceAudio[]>([]);
+    const [remoteTasksOpen, setRemoteTasksOpen] = useState(false);
     const [results, setResults] = useState<GenerationResult[]>([]);
     const [logs, setLogs] = useState<GenerationLog[]>([]);
     const refreshLogs = async () => {
@@ -699,6 +703,27 @@ export default function VideoPage() {
         applyVideoGenerationConfig(result.config, result.model, result.task, result.providerWorkflowRef, result.taskCount);
     }, [applyVideoGenerationConfig, confirmDraftOverwrite]);
 
+    const restoreRemoteRequest = useCallback(async (remote: TeamorouterRemoteRequest) => {
+        if (!(await confirmDraftOverwrite())) return;
+        setPreviewLog(null);
+        setPrompt(remote.prompt || "");
+        setNegativePrompt(remote.negativePrompt || "");
+        setReferences(remote.references);
+        setFirstFrame(remote.firstFrame);
+        setLastFrame(remote.lastFrame);
+        setVideoReferences(remote.videoReferences);
+        setAudioReferences(remote.audioReferences);
+        if (remote.model) updateConfig("videoModel", remote.model);
+        updateConfig("videoNegativePrompt", remote.negativePrompt || "");
+        if (remote.seconds) updateVideoConfig("videoSeconds", remote.seconds);
+        if (remote.aspectRatio) updateVideoConfig("size", remote.aspectRatio);
+        else if (remote.size) updateVideoConfig("size", remote.size);
+        if (remote.resolution) updateVideoConfig("vquality", remote.resolution);
+        if (remote.audio !== undefined) updateConfig("videoGenerateAudio", String(remote.audio));
+        setRemoteTasksOpen(false);
+        message.success("已恢复远端参数，可编辑后重新生成");
+    }, [confirmDraftOverwrite, message, updateConfig, updateVideoConfig]);
+
     const insertPickedAsset = async (payload: InsertAssetPayload) => {
         const insertImage = async () => {
             if (!referenceImageLimit) {
@@ -885,6 +910,7 @@ export default function VideoPage() {
             activeLogId={previewLog?.id}
             onSelectedLogIdsChange={setSelectedLogIds}
             onCreateSession={createSession}
+            onOpenRemoteTasks={teamoRemoteEnabled ? () => setRemoteTasksOpen(true) : undefined}
             onDeleteSelected={() => setDeleteConfirmOpen(true)}
             onDeleteLog={deleteLog}
             onPreviewLog={previewGenerationLog}
@@ -1037,6 +1063,7 @@ export default function VideoPage() {
             />
             <PromptSelectDialog open={promptDialogOpen} onOpenChange={setPromptDialogOpen} onSelect={setPrompt} />
             <AssetPickerModal open={assetPickerOpen} defaultTab="my-assets" onInsert={(payload) => void insertPickedAsset(payload)} onClose={() => setAssetPickerOpen(false)} />
+            {teamoRemoteEnabled ? <TeamorouterRemoteTasksDrawer open={remoteTasksOpen} config={videoConfig} model={videoConfig.videoModel || videoConfig.model} onClose={() => setRemoteTasksOpen(false)} onRestore={restoreRemoteRequest} /> : null}
             <ConfirmDialog
                 open={deleteConfirmOpen}
                 title="删除生成记录"

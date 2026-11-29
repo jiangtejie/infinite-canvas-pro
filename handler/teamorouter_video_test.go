@@ -60,6 +60,20 @@ func TestTeamorouterVideoResponsePassthrough(t *testing.T) {
 	}
 }
 
+func TestVideoListProxyPathForwardsCursorParams(t *testing.T) {
+	request := httptest.NewRequest("GET", "/api/v1/videos?model=m&limit=20&order=asc&after=last-1&other=1", nil)
+	if got, want := videoListProxyPath(request), "/videos?after=last-1&limit=20&order=asc"; got != want {
+		t.Fatalf("videoListProxyPath = %q, want %q", got, want)
+	}
+}
+
+func TestVideoContentProxyPathForwardsVariant(t *testing.T) {
+	request := httptest.NewRequest("GET", "/api/v1/videos/v1/content?variant=video", nil)
+	if got, want := videoContentProxyPath(request, "v1"), "/videos/v1/content?variant=video"; got != want {
+		t.Fatalf("videoContentProxyPath = %q, want %q", got, want)
+	}
+}
+
 func TestVideoProxyRequestHeadersForwardIdempotencyKey(t *testing.T) {
 	source := httptest.NewRequest("POST", "https://local.invalid/api/v1/videos", nil)
 	source.Header.Set("Content-Type", "application/json")

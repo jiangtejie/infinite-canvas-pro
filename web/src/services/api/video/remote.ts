@@ -1,0 +1,105 @@
+import axios from "axios";
+
+import type { AiConfig } from "@/stores/use-config-store";
+import type { ReferenceImage } from "@/types/image";
+import type { ReferenceAudio, ReferenceVideo } from "@/types/media";
+
+import { aiApiUrl, aiHeaders } from "../ai-request";
+import { normalizeVideoResponse } from "./response";
+import { VideoRequestError, type VideoResponse } from "./types";
+
+export type TeamorouterRemoteTask = VideoResponse & { object?: string; expires_at?: number; completed_at?: number; prompt?: string };
+export type TeamorouterRemotePage = { tasks: TeamorouterRemoteTask[]; nextCursor: string; hasMore: boolean };
+export type TeamorouterRemoteRequest = {
+    prompt: string;
+    model: string;
+    negativePrompt: string;
+    seconds: string;
+    size: string;
+    aspectRatio: string;
+    resolution: string;
+    audio?: boolean;
+    references: ReferenceImage[];
+    videoReferences: ReferenceVideo[];
+    audioReferences: ReferenceAudio[];
+    firstFrame: ReferenceImage | null;
+    lastFrame: ReferenceImage | null;
+};
+
+function record(value: unknown): Record<string, unknown> {
+    return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+function text(...values: unknown[]) {
+    return values.find((value): value is string => typeof value === "string" && Boolean(value.trim()))?.trim() || "";
+}
+
+function urls(value: unknown) {
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim())) : [];
+}
+
+function image(url: string, name: string): ReferenceImage {
+    return { id: `${name}-${url.slice(-24)}`, name, type: url.startsWith("data:") ? "image/png" : "image/*", dataUrl: url, url: url.startsWith("http") ? url : undefined };
+}
+
+export function parseTeamorouterRemoteRequest(payload: unknown, task: TeamorouterRemoteTask): TeamorouterRemoteRequest {
+    const root = record(record(payload).data ?? payload);
+    const body = record(root.request ?? root.body ?? root.input ?? root);
+    const prompt = text(body.prompt, body.text, task.prompt);
+    const imageUrls = urls(body.reference_image_urls);
+    const firstUrl = text(record(body.input_reference).image_url, body.image_url);
+    const lastUrl = text(body.end_image_url);
+    return {
+        prompt,
+        model: text(body.model, task.model),
+        negativePrompt: text(body.negative_prompt),
+        seconds: text(body.seconds, body.duration).replace(/s$/i, ""),
+        size: text(body.size),
+        aspectRatio: text(body.aspect_ratio),
+        resolution: text(body.resolution),
+        audio: typeof body.audio === "boolean" ? body.audio : undefined,
+        references: imageUrls.map((url, index) => image(url, `参考图${index + 1}`)),
+        videoReferences: urls(body.reference_video_urls).map((url, index) => ({ id: `ref-video-${index}`, name: `参考视频${index + 1}`, type: "video/mp4", url })),
+        audioReferences: urls(body.reference_audio_urls).map((url, index) => ({ id: `ref-audio-${index}`, name: `参考音频${index + 1}`, type: "audio/mpeg", url })),
+        firstFrame: firstUrl ? image(firstUrl, "首帧") : null,
+        lastFrame: lastUrl ? image(lastUrl, "尾帧") : null,
+    };
+}
+
+export function teamorouterRemoteContentUrl(config: AiConfig, model: string, id: string) {
+    return aiApiUrl(config, `/videos/${encodeURIComponent(id)}/content?model=${encodeURIComponent(model)}&variant=video`);
+}
+
+export async function listTeamorouterRemoteTasks(config: AiConfig, model: string, after = ""): Promise<TeamorouterRemotePage> {
+    const params = new URLSearchParams({ model, limit: "20", order: "desc" });
+    if (after) params.set("after", after);
+    const response = await axios.get(aiApiUrl(config, `/videos?${params.toString()}`), { headers: aiHeaders(config) });
+    const root = record(record(response.data).data ?? response.data);
+    const tasks = (Array.isArray(root.data) ? root.data : []).map((item) => normalizeVideoResponse(item) as TeamorouterRemoteTask);
+    return { tasks, nextCursor: text(root.last_id), hasMore: root.has_more === true };
+}
+
+export async function getTeamorouterRemoteRequest(config: AiConfig, model: string, id: string) {
+    const response = await axios.get(aiApiUrl(config, `/videos/${encodeURIComponent(id)}/request?model=${encodeURIComponent(model)}`), { headers: aiHeaders(config) });
+    return response.data;
+}
+
+export async function deleteTeamorouterRemoteTask(config: AiConfig, model: string, id: string) {
+    const response = await axios.delete(aiApiUrl(config, `/videos/${encodeURIComponent(id)}?model=${encodeURIComponent(model)}`), { headers: aiHeaders(config) });
+    const payload = record(response.data);
+    if (typeof payload.code === "number" && payload.code !== 0) throw new VideoRequestError(text(payload.msg, payload.message) || "删除远端任务失败");
+}
+
+export async function downloadTeamorouterRemoteVideo(config: AiConfig, model: string, id: string) {
+    const response = await fetch(teamorouterRemoteContentUrl(config, model, id), { headers: aiHeaders(config) });
+    if (response.status === 409) throw new VideoRequestError("视频仍未完成，请稍后刷新");
+    if (response.status === 404) throw new VideoRequestError("视频已过期、删除或不可访问");
+    if (!response.ok) throw new VideoRequestError(`视频下载失败：${response.status}`);
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = `teamo-${id}.mp4`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
