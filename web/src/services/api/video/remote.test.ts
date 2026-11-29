@@ -34,6 +34,14 @@ test("解析远端 list 与 request 参数", () => {
     assert.equal(request.audioReferences[0]?.url, "https://cdn/ref.mp3");
 });
 
+test("解析 request 的 parameters 结构", () => {
+    const request = parseTeamorouterRemoteRequest({ parameters: { model: "m", prompt: "p", duration: "4s", resolution: "480p", aspect_ratio: "16:9" }, missing_media: [] }, { id: "v1", model: "m" } as never);
+    assert.equal(request.prompt, "p");
+    assert.equal(request.seconds, "4");
+    assert.equal(request.resolution, "480p");
+    assert.equal(request.aspectRatio, "16:9");
+});
+
 test("解析会话列表的容错字段", () => {
     const page = parseTeamorouterConversations({ data: [{ id: "c1", title: "短剧", queue_ids: ["v1", "v2"] }, { id: "c2", name: "备用", videos: ["v3"] }], has_more: true, last_id: "c2" });
     assert.equal(page.items.length, 2);

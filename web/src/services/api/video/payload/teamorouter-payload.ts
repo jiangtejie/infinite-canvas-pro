@@ -1,5 +1,5 @@
 import { readFileAsDataUrl } from "@/lib/image-utils";
-import { boolConfig, seedancePixelLabel } from "@/lib/seedance-video";
+import { boolConfig } from "@/lib/seedance-video";
 import { teamorouterAspectRatioMatch, teamorouterResolutionMatch, teamorouterSmartDuration, teamorouterVideoIssue, type TeamorouterVideoModelSpec } from "@/lib/teamorouter-video";
 import { resolveMediaUrl } from "@/services/file-storage";
 import { imageToDataUrl } from "@/services/image-storage";
@@ -11,7 +11,6 @@ import { VideoRequestError, type VideoReferenceInput } from "../types";
 import { publicHttpUrl } from "./shared";
 
 const PIXEL_HEIGHTS: Record<string, number> = { "480p": 480, "720p": 720, "1080p": 1080, "2k": 1440, "4k": 2160 };
-const PIXEL_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"];
 
 export function teamorouterVideoDialect(model: string): "native" | "standard" {
     return model.toLowerCase().includes("minimax-h3") ? "native" : "standard";
@@ -29,7 +28,6 @@ function sizeFor(config: AiConfig, spec: TeamorouterVideoModelSpec) {
     if (!ratio || ratio === "adaptive" || ratio === "auto") return "";
     const resolution = teamorouterResolutionMatch(spec, config.vquality);
     const known = resolution.toLowerCase();
-    if (PIXEL_HEIGHTS[known] && PIXEL_RATIOS.includes(ratio)) return seedancePixelLabel(known, ratio);
     const height = PIXEL_HEIGHTS[known] || Number(/^(\d+)/.exec(resolution)?.[1]) || 720;
     const [w, h] = ratio.split(":").map(Number);
     if (!w || !h) return "";

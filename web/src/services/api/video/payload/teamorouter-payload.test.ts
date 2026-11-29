@@ -62,6 +62,17 @@ test("标准方言生成 size/参考/尾帧/音频/负面提示词", async () =>
     assert.equal(body.audio, false);
 });
 
+test("480p 16:9 使用 TeamoRouter 的 854x480", async () => {
+    const body = await createTeamorouterVideoBody({
+        config: config({ vquality: "480p", size: "16:9" }),
+        model: "seedance-2-0-mini-text-to-video-basic",
+        prompt: "p",
+        spec: spec({ resolutions: ["480p", "720p"] }) as never,
+        input: input(),
+    });
+    assert.equal(body.size, "854x480");
+});
+
 test("MiniMax native 方言发 aspect_ratio 与精确 resolution，不发 size", async () => {
     assert.equal(teamorouterVideoDialect("minimax-h3-image-to-video"), "native");
     const body = await createTeamorouterVideoBody({

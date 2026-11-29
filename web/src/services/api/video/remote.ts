@@ -44,7 +44,7 @@ function image(url: string, name: string): ReferenceImage {
 
 export function parseTeamorouterRemoteRequest(payload: unknown, task: TeamorouterRemoteTask): TeamorouterRemoteRequest {
     const root = record(record(payload).data ?? payload);
-    const body = record(root.request ?? root.body ?? root.input ?? root);
+    const body = record(root.request ?? root.body ?? root.input ?? root.parameters ?? root);
     const prompt = text(body.prompt, body.text, task.prompt);
     const imageUrls = urls(body.reference_image_urls);
     const firstUrl = text(record(body.input_reference).image_url, body.image_url);
