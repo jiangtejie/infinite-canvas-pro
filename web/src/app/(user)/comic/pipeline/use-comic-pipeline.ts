@@ -139,6 +139,18 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
 
     const approvePlan = () => setPhase("producing", { pauseReason: undefined, lastError: undefined });
 
+    const rewritePlan = (instruction: string) => {
+        update((current) => updateComicPipeline(current, {
+            phase: "planning",
+            lastError: undefined,
+            brief: current.pipeline?.brief ? {
+                ...current.pipeline.brief,
+                sourceScript: [current.pipeline.brief.sourceScript, `修改要求：${instruction}`].filter(Boolean).join("\n"),
+            } : undefined,
+        }));
+    };
+    const retryPlanning = () => setPhase("planning", { lastError: undefined });
+
     const pause = () => {
         abortRef.current?.abort();
         return setPhase("paused", { pauseReason: "user" });
@@ -234,5 +246,5 @@ export function useComicPipeline({ project, commit }: { project: ComicProject; c
         };
     }, []);
 
-    return { running, approvePlan, pause, resume, retryFailed, approvePage, returnPage, batchApprove, composeForReview, setBudgetLimit, startFromExisting, patchProject };
+    return { running, approvePlan, rewritePlan, retryPlanning, pause, resume, retryFailed, approvePage, returnPage, batchApprove, composeForReview, setBudgetLimit, startFromExisting, patchProject };
 }

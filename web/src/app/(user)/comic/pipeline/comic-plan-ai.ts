@@ -30,8 +30,9 @@ function text(value: unknown, max: number) { return typeof value === "string" ? 
 function record(value: unknown): value is Record<string, unknown> { return Boolean(value && typeof value === "object" && !Array.isArray(value)); }
 function stringList(value: unknown, max = 20) { return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, max) : []; }
 
-export function comicPlanPageCount(draft: ComicPlanDraft) {
-    return draft.chapters.reduce((total, chapter) => total + chapter.pages.length, 0);
+/** 页数统计同时接受方案草稿与已落库的漫画项目，方案闸门用它对照简报目标页数。 */
+export function comicPlanPageCount(plan: { chapters: Array<{ pages: unknown[] }> }) {
+    return plan.chapters.reduce((total, chapter) => total + chapter.pages.length, 0);
 }
 
 export function parseComicPlanDraft(content: string, _targetPages: number): ComicPlanDraft {
