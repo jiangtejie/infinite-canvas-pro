@@ -1,0 +1,235 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { useModelConfig } from "@/hooks/use-model-config";
+import { errorMessage } from "@/lib/utils";
+import { createCanvasComicImageTaskPort } from "./comic-panel-task";
+import { createComicPipelineState } from "./comic-pipeline-brief";
+import { comicPipelineOutcome, comicPipelinePageApprovable } from "./comic-pipeline-machine";
+import { applyComicPlanDraft, requestComicPlan } from "./comic-plan-ai";
+import { runComicCharacterPortraits, runComicProduction } from "./comic-pipeline-runner";
+import { composeComicPage } from "../utils/comic-page-composition";
+import { resetComicReviewStatus, updateComicPage, updateComicPipeline } from "../utils/comic-project";
+import type { ComicPage, ComicPipelinePhase, ComicPipelineState, ComicProject, ComicProjectUpdater } from "../types";
+
+type Commit = (updater: ComicProjectUpdater) => ComicProject;
+
+function findComicPageEntry(project: ComicProject, pageId: string) {
+    for (const chapter of project.chapters) {
+        const page = chapter.pages.find((item) => item.id === pageId);
+        if (page) return { chapter, page };
+    }
+    return null;
+}
+
+export function useComicPipeline({ project, commit }: { project: ComicProject; commit: Commit }) {
+    const projectRef = useRef(project);
+    projectRef.current = project;
+    const resolveModelConfig = useModelConfig();
+    const resolveModelRef = useRef(resolveModelConfig);
+    resolveModelRef.current = resolveModelConfig;
+    const abortRef = useRef<AbortController | null>(null);
+    const runningRef = useRef(false);
+    const planningRef = useRef("");
+    const mountedRef = useRef(false);
+    const [running, setRunning] = useState(false);
+    const update = useCallback((updater: ComicProjectUpdater) => {
+        const next = commit(updater);
+        projectRef.current = next;
+        return next;
+    }, [commit]);
+    const setPhase = useCallback((phase: ComicPipelinePhase, patch: Partial<ComicPipelineState> = {}) => {
+        return update((current) => updateComicPipeline(current, { phase, ...patch }));
+    }, [update]);
+    // 制作与合成要使用开始时的图片模型快照，否则生成签名与拼页签名会对不上。
+    const resolveImageConfig = useCallback(() => {
+        const config = resolveModelRef.current("image");
+        if (!config) return null;
+        const snapshot = projectRef.current.pipeline?.imageConfig;
+        return snapshot?.model ? { ...config, model: snapshot.model, size: snapshot.size || config.size } : config;
+    }, []);
+
+    const runPlanning = useCallback(async () => {
+        const current = projectRef.current;
+        const state = current.pipeline;
+        if (!state?.brief) return setPhase("failed", { lastError: "缺少创作简报" });
+        const key = `${current.id}:${state.updatedAt}`;
+        if (planningRef.current === key || runningRef.current) return;
+        planningRef.current = key;
+        const controller = new AbortController();
+        abortRef.current = controller;
+        runningRef.current = true;
+        setRunning(true);
+        try {
+            const textConfig = resolveModelRef.current("text");
+            if (!textConfig) throw new Error("请先配置文本模型");
+            const draft = await requestComicPlan(textConfig, state.brief, "", controller.signal);
+            const next = update((latest) => applyComicPlanDraft(latest, draft));
+            update((latest) => {
+                const budget = latest.pipeline?.budget;
+                if (!budget) return latest;
+                const panels = latest.chapters.flatMap((chapter) => chapter.pages).reduce((total, page) => total + page.panels.length, 0);
+                const portraits = latest.characters.filter((character) => character.isMain).slice(0, 6).length;
+                return updateComicPipeline(latest, { budget: { ...budget, estimatedImages: panels + portraits } });
+            });
+            const imageConfig = resolveImageConfig();
+            if (state.brief.autoCharacterPortraits && imageConfig) {
+                const port = createCanvasComicImageTaskPort({ ...imageConfig, count: "1" }, next.id, "portrait");
+                await runComicCharacterPortraits({ project: projectRef.current, update, imageConfig: { model: imageConfig.model, size: imageConfig.size }, port, signal: controller.signal });
+            }
+            if (!controller.signal.aborted) setPhase("plan_review", { lastError: undefined, stage: undefined });
+        } catch (error) {
+            if (!controller.signal.aborted) setPhase("failed", { lastError: errorMessage(error, "方案生成失败") });
+        } finally {
+            if (abortRef.current === controller) {
+                abortRef.current = null;
+                runningRef.current = false;
+                setRunning(false);
+            }
+        }
+    }, [resolveImageConfig, setPhase, update]);
+
+    useEffect(() => {
+        if (project.pipeline?.phase === "planning") void runPlanning();
+    }, [project.pipeline?.phase, runPlanning]);
+
+    const runProduction = useCallback(async () => {
+        const current = projectRef.current;
+        if (current.pipeline?.phase !== "producing" || runningRef.current) return;
+        if (!current.chapters.some((chapter) => chapter.pages.length)) return setPhase("paused", { pauseReason: "error", lastError: "项目还没有页面" });
+        const imageConfig = resolveImageConfig();
+        if (!imageConfig) return setPhase("paused", { pauseReason: "error", lastError: "请先配置图片模型" });
+        const controller = new AbortController();
+        abortRef.current = controller;
+        runningRef.current = true;
+        setRunning(true);
+        const composePage = (latest: ComicProject, page: ComicPage) => composeComicPage(latest, page, { model: imageConfig.model, size: imageConfig.size });
+        try {
+            const port = createCanvasComicImageTaskPort({ ...imageConfig, count: "1" }, current.id, "pipeline");
+            const result = await runComicProduction({
+                project: current,
+                update,
+                imageConfig: { model: imageConfig.model, size: imageConfig.size },
+                port,
+                composePage,
+                signal: controller.signal,
+            });
+            if (controller.signal.aborted) return;
+            if (result.status === "budget") setPhase("paused", { pauseReason: "budget" });
+            else if (result.status === "stopped") setPhase("paused", { pauseReason: "user" });
+            else if (result.status === "failed") setPhase("failed", { lastError: `${result.failures.length} 个页格或页面失败` });
+            else {
+                const outcome = comicPipelineOutcome(projectRef.current);
+                setPhase(outcome === "page_review" ? "page_review" : outcome === "failed" ? "failed" : "producing");
+            }
+        } catch (error) {
+            if (!controller.signal.aborted) setPhase("failed", { lastError: errorMessage(error, "制作失败") });
+        } finally {
+            if (abortRef.current === controller) {
+                abortRef.current = null;
+                runningRef.current = false;
+                setRunning(false);
+            }
+        }
+    }, [resolveImageConfig, setPhase, update]);
+
+    useEffect(() => {
+        if (project.pipeline?.phase === "producing") void runProduction();
+    }, [project.pipeline?.phase, project.pipeline?.updatedAt, runProduction]);
+
+    const approvePlan = () => setPhase("producing", { pauseReason: undefined, lastError: undefined });
+
+    const pause = () => {
+        abortRef.current?.abort();
+        return setPhase("paused", { pauseReason: "user" });
+    };
+    const resume = () => setPhase("producing", { pauseReason: undefined, lastError: undefined });
+    const retryFailed = () => {
+        update((current) => ({
+            ...current,
+            chapters: current.chapters.map((chapter) => ({
+                ...chapter,
+                pages: chapter.pages.map((page) => ({
+                    ...page,
+                    panels: page.panels.map((panel) => panel.task?.status === "failed" ? { ...panel, task: undefined, imageError: undefined } : panel),
+                })),
+            })),
+        }));
+        return setPhase("producing", { pauseReason: undefined, lastError: undefined });
+    };
+
+    const composeForReview = async (pageId: string) => {
+        const current = projectRef.current;
+        const entry = findComicPageEntry(current, pageId);
+        if (!entry) throw new Error("页面不存在");
+        if (!entry.page.panels.length) throw new Error("本页没有页格");
+        const imageConfig = resolveImageConfig();
+        const result = await composeComicPage(current, entry.page, { model: imageConfig?.model, size: imageConfig?.size });
+        if (result.missing > 0) throw new Error(`拼页缺少 ${result.missing} 张页格图`);
+        update((latest) => updateComicPage(latest, entry.chapter.id, pageId, { pageImage: result.image, reviewStatus: resetComicReviewStatus(entry.page.reviewStatus) }));
+        return result.image;
+    };
+
+    const approvePage = async (pageId: string) => {
+        let entry = findComicPageEntry(projectRef.current, pageId);
+        if (!entry) throw new Error("页面不存在");
+        if (!entry.page.pageImage) {
+            await composeForReview(pageId);
+            entry = findComicPageEntry(projectRef.current, pageId);
+        }
+        if (!entry || !comicPipelinePageApprovable(entry.page)) throw new Error("该页还有缺图、失败或未合成，暂不能通过");
+        const chapterId = entry.chapter.id;
+        update((current) => updateComicPage(current, chapterId, pageId, { reviewStatus: "approved" }));
+        const pages = projectRef.current.chapters.flatMap((chapter) => chapter.pages);
+        if (pages.length && pages.every((page) => page.reviewStatus === "approved")) setPhase("completed");
+    };
+
+    const returnPage = (pageId: string, note: string) => {
+        const entry = findComicPageEntry(projectRef.current, pageId);
+        if (entry) update((current) => updateComicPage(current, entry.chapter.id, pageId, { reviewStatus: "changes", reviewNotes: note }));
+    };
+
+    const batchApprove = async () => {
+        const ids = projectRef.current.chapters.flatMap((chapter) => chapter.pages).filter((page) => page.pageImage && comicPipelinePageApprovable(page)).map((page) => page.id);
+        for (const id of ids) await approvePage(id);
+    };
+
+    const setBudgetLimit = (maxImages: number) => update((current) => {
+        const budget = current.pipeline?.budget;
+        return budget ? updateComicPipeline(current, { budget: { ...budget, maxImages: Math.max(1, Math.round(maxImages)) } }) : current;
+    });
+
+    const startFromExisting = () => {
+        const current = projectRef.current;
+        const imageConfig = resolveImageConfig();
+        if (!imageConfig) return;
+        const pages = current.chapters.flatMap((chapter) => chapter.pages).length;
+        const brief = {
+            idea: current.logline || current.title,
+            genre: current.genre,
+            style: current.styleGuide,
+            format: current.format,
+            direction: current.direction,
+            targetPages: current.targetPages || pages || 12,
+            autoCharacterPortraits: true,
+        };
+        update((latest) => updateComicPipeline(latest, createComicPipelineState(brief, { model: imageConfig.model, size: imageConfig.size })));
+    };
+
+    const patchProject = (patch: Partial<ComicProject>) => update((current) => ({ ...current, ...patch }));
+
+    // 开发环境 StrictMode 会模拟卸载再挂载；延迟一拍再确认确实卸载，避免误停自动规划/续跑。
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            const controller = abortRef.current;
+            queueMicrotask(() => {
+                if (!mountedRef.current) controller?.abort();
+            });
+        };
+    }, []);
+
+    return { running, approvePlan, pause, resume, retryFailed, approvePage, returnPage, batchApprove, composeForReview, setBudgetLimit, startFromExisting, patchProject };
+}

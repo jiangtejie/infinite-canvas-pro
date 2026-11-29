@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
 
+import type { ComicPipelineState } from "@/app/(user)/comic/types";
 import { nanoid } from "nanoid";
 import { buildFilmCanvasProject } from "../utils/film-canvas-project";
 import { buildComicCanvasProject } from "../utils/comic-canvas-project";
@@ -60,7 +61,7 @@ type CanvasStore = {
     createProject: (title?: string, options?: { agentConfig?: CanvasAgentConfig; pendingAgentRequest?: CanvasPendingAgentRequest }) => string;
     createFilmProject: (title?: string, options?: { id?: string; scriptPublicationId?: string }) => string;
     saveProjectNow: (id: string) => Promise<void>;
-    createComicProject: (title?: string) => string;
+    createComicProject: (title?: string, pipeline?: ComicPipelineState) => string;
     importProject: (project: Partial<CanvasProject>) => string;
     loadProject: (id: string) => Promise<CanvasProject | null>;
     renameProject: (id: string, title: string) => Promise<void>;
@@ -399,14 +400,14 @@ export const useCanvasStore = create<CanvasStore>()(
                     }
                 }
             },
-            createComicProject: (title = "未命名漫画") => {
+            createComicProject: (title = "未命名漫画", pipeline) => {
                 const project = buildComicCanvasProject(title, {
                     id: nanoid(),
                     now: new Date().toISOString(),
                     viewport: initialViewport,
                     sidePanel: DEFAULT_CANVAS_SIDE_PANEL,
                     agentPanel: DEFAULT_CANVAS_AGENT_PANEL,
-                });
+                }, pipeline);
                 set((state) => ({ projects: [project, ...state.projects] }));
                 queueProjectSave(project);
                 return project.id;
