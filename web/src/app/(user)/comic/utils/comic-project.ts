@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 
-import type { ComicChapter, ComicCharacter, ComicCharacterReference, ComicCharacterVariant, ComicImageRef, ComicImageSlot, ComicLocation, ComicPanel, ComicPanelLayout, ComicPanelTask, ComicPage, ComicPipelineState, ComicProject, ComicReviewStatus, ComicSlotImage } from "../types";
+import type { ComicChapter, ComicCharacter, ComicCharacterReference, ComicCharacterVariant, ComicImageRef, ComicImageSlot, ComicLocation, ComicPanel, ComicPanelLayout, ComicPage, ComicPipelineState, ComicProject, ComicReviewStatus, ComicSlotImage } from "../types";
 
 type CreateComicProjectInput = {
     title: string;
@@ -19,36 +19,8 @@ export type LegacyComicCharacter = Partial<ComicCharacter> & {
     image?: ComicImageRef;
 };
 
-type LegacyComicPanel = Omit<Partial<ComicPanel>, "layout"> & {
-    layout?: Partial<ComicPanelLayout>;
-};
-
-type LegacyComicPage = Omit<Partial<ComicPage>, "panels"> & {
-    panels?: LegacyComicPanel[];
-};
-
-type LegacyComicChapter = Omit<Partial<ComicChapter>, "pages"> & {
-    pages?: LegacyComicPage[];
-};
-
-export type LegacyComicProject = Omit<Partial<ComicProject>, "chapters" | "characters" | "locations"> & {
-    chapters?: LegacyComicChapter[];
-    characters?: LegacyComicCharacter[];
-    locations?: Array<Partial<ComicLocation>>;
-};
-
 function stringList(value: unknown) {
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-}
-
-function normalizeLayout(layout: Partial<ComicPanelLayout> | undefined): ComicPanelLayout | undefined {
-    if (!layout || ![layout.x, layout.y, layout.w, layout.h].every((value) => typeof value === "number" && Number.isFinite(value))) return undefined;
-    return {
-        x: Math.min(1, Math.max(0, layout.x as number)),
-        y: Math.min(1, Math.max(0, layout.y as number)),
-        w: Math.min(1, Math.max(0.05, layout.w as number)),
-        h: Math.min(1, Math.max(0.05, layout.h as number)),
-    };
 }
 
 function normalizeSlotImage(value: unknown, fallbackId: string): ComicSlotImage | undefined {
@@ -153,78 +125,6 @@ export function normalizeComicCharacter(character: LegacyComicCharacter, fallbac
         planKey: character.planKey,
         sourceLibraryCharacterId: character.sourceLibraryCharacterId,
         sourceLibraryUpdatedAt: typeof character.sourceLibraryUpdatedAt === "string" ? character.sourceLibraryUpdatedAt : undefined,
-    };
-}
-
-export function normalizeComicProject(project: LegacyComicProject, projectId: string): ComicProject {
-    if (!projectId) throw new Error("缺少漫画项目 ID");
-    const chapters: ComicChapter[] = (project.chapters || []).map((chapter, chapterIndex) => {
-        const chapterId = chapter.id || `legacy:${projectId}:chapter:${chapterIndex}`;
-        const pages: ComicPage[] = (chapter.pages || []).map((page, pageIndex) => {
-            const pageId = page.id || `legacy:${projectId}:chapter:${chapterIndex}:page:${pageIndex}`;
-            const panels: ComicPanel[] = (page.panels || []).map((panel, panelIndex) => ({
-                id: panel.id || `legacy:${projectId}:chapter:${chapterIndex}:page:${pageIndex}:panel:${panelIndex}`,
-                description: panel.description || "",
-                dialogue: panel.dialogue || "",
-                caption: panel.caption || "",
-                sfx: panel.sfx || "",
-                layout: normalizeLayout(panel.layout),
-                characterBindings: panel.characterBindings || [],
-                characterSuggestions: panel.characterSuggestions || [],
-                image: panel.image,
-                imageError: panel.imageError,
-                task: panel.task,
-            }));
-            return {
-                id: pageId,
-                title: page.title || `第 ${pageIndex + 1} 页`,
-                summary: page.summary || "",
-                panels,
-                letters: Array.isArray(page.letters) ? page.letters : undefined,
-                reviewStatus: page.reviewStatus === "approved" || page.reviewStatus === "pending" || page.reviewStatus === "changes" ? page.reviewStatus : "draft",
-                reviewNotes: page.reviewNotes || "",
-                pageImage: page.pageImage,
-                compositionContext: page.compositionContext,
-                pendingPanelTask: page.pendingPanelTask,
-            };
-        });
-        return { id: chapterId, title: chapter.title || `第 ${chapterIndex + 1} 章`, summary: chapter.summary || "", pages };
-    });
-    const characters = (project.characters || []).map((character, index) => normalizeComicCharacter(character, `legacy:${projectId}:character:${index}`));
-    const locations = (project.locations || []).map((location, index) => {
-        const id = location.id || `legacy:${projectId}:location:${index}`;
-        return {
-            id,
-            name: location.name || `场景 ${index + 1}`,
-            description: location.description || "",
-            atmosphere: location.atmosphere || "",
-            notes: location.notes || "",
-            image: normalizeComicImageSlot(location.image, `${id}:image`),
-            planKey: location.planKey,
-            sourceLibraryLocationId: typeof location.sourceLibraryLocationId === "string" ? location.sourceLibraryLocationId : undefined,
-            sourceLibraryUpdatedAt: typeof location.sourceLibraryUpdatedAt === "string" ? location.sourceLibraryUpdatedAt : undefined,
-        };
-    });
-    return {
-        id: projectId,
-        title: project.title?.trim() || "未命名漫画",
-        status: project.status === "completed" ? "completed" : "draft",
-        stage: project.stage === "script" || project.stage === "cast" || project.stage === "layout" || project.stage === "review" ? project.stage : "concept",
-        genre: project.genre || "",
-        audience: project.audience || "",
-        format: project.format === "strip" ? "strip" : "page",
-        direction: project.direction === "ltr" ? "ltr" : "rtl",
-        targetPages: typeof project.targetPages === "number" && project.targetPages > 0 ? Math.round(project.targetPages) : undefined,
-        logline: project.logline || "",
-        synopsis: project.synopsis || "",
-        styleGuide: project.styleGuide || "",
-        chapters,
-        pageOrder: Array.from(new Set([...(project.pageOrder || []), ...chapters.flatMap((chapter) => chapter.pages.map((page) => page.id))])),
-        characters,
-        locations,
-        pipeline: project.pipeline,
-        createdAt: project.createdAt || "",
-        updatedAt: project.updatedAt || "",
     };
 }
 
@@ -549,15 +449,3 @@ export function moveComicPanel(page: ComicPage, panelId: string, offset: number)
     return { ...page, panels };
 }
 
-export function serializeComicProject(project: ComicProject) {
-    return JSON.stringify({ app: "infinite-canvas-comic", version: 1, exportedAt: new Date().toISOString(), project }, null, 2);
-}
-
-export function parseComicProjectBackup(text: string): ComicProject {
-    const data = JSON.parse(text) as { project?: LegacyComicProject } | null;
-    const source = data?.project;
-    if (!source || typeof source.title !== "string" || !Array.isArray(source.chapters)) throw new Error("不是有效的漫画项目备份");
-    const now = new Date().toISOString();
-    const projectId = source.id || nanoid();
-    return normalizeComicProject({ ...source, createdAt: source.createdAt || now, updatedAt: now }, projectId);
-}

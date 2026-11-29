@@ -1,29 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { comicComposedPageCount, comicPageCompositionSize, comicPageIssues, comicPagesInBookOrder, comicPanelRect, comicReviewProgress, comicStats, createComicCharacter, createComicCharacterVariant, createComicLocation, createComicPanel, createComicPage, createComicProject, equalGridLayouts, equalVerticalLayouts, invalidateComicPageCompositions, invalidateComicPagesForCharacter, moveComicPanel, normalizeComicCharacter, normalizeComicProject, parseComicProjectBackup, recordComicPanelGenerationResult, removeComicCharacterFromProject, invalidateComicPagesForVariantChanges, removeComicPage, resetComicReviewStatus, serializeComicProject, updateComicChapter, updateComicPage, updateComicPanel } from "./comic-project";
-
-test("legacy character and panel data normalize deterministically", () => {
-    const legacy = {
-        title: "旧项目",
-        createdAt: "2026-01-01T00:00:00.000Z",
-        chapters: [{ title: "第一章", pages: [{ title: "第一页", panels: [{ description: "林夏走进教室" }] }] }],
-        characters: [{ name: "林夏", appearance: "短发，校服", personality: "冷静", wardrobe: "校服", expressions: "克制", notes: "怕水", image: { url: "blob:a", storageKey: "image:a" } }],
-        locations: [],
-    };
-    const once = normalizeComicProject(legacy, "project-1");
-    const twice = normalizeComicProject(once, "project-1");
-    assert.deepEqual(twice, once);
-    assert.equal(once.characters[0]?.visualIdentity.description, "短发，校服");
-    assert.equal(once.characters[0]?.defaultLook.outfit, "校服");
-    assert.equal(once.characters[0]?.behavior.personality, "冷静");
-    assert.equal(once.characters[0]?.behavior.expressionBaseline, "克制");
-    assert.equal(once.characters[0]?.references.primary?.id, "legacy:project-1:character:0:primary");
-    assert.equal(once.characters[0]?.references.primary?.revision, 0);
-    assert.equal(once.characters[0]?.references.primary?.slot.images[0]?.storageKey, "image:a");
-    assert.deepEqual(once.chapters[0]?.pages[0]?.panels[0]?.characterBindings, []);
-    assert.equal(once.chapters[0]?.pages[0]?.panels[0]?.image, undefined);
-});
+import { comicPageIssues, comicPagesInBookOrder, comicPanelRect, comicReviewProgress, comicStats, createComicCharacter, createComicCharacterVariant, createComicPanel, createComicPage, createComicProject, equalGridLayouts, equalVerticalLayouts, invalidateComicPageCompositions, invalidateComicPagesForCharacter, moveComicPanel, normalizeComicCharacter, recordComicPanelGenerationResult, removeComicCharacterFromProject, invalidateComicPagesForVariantChanges, removeComicPage, resetComicReviewStatus, updateComicChapter, updateComicPage, updateComicPanel } from "./comic-project";
 
 test("legacy library characters normalize without inventing bindings", () => {
     const normalized = normalizeComicCharacter({ name: "阿明", wardrobe: "夹克", image: { url: "blob:b" } }, "legacy:cast:0");
@@ -321,78 +299,6 @@ test("removing a character clears only its bindings and invalidates affected pag
     assert.equal(next.chapters[0]!.pages[2]!.reviewStatus, "approved");
 });
 
-test("character and location sheets survive backup round trip", () => {
-    const project = createComicProject({ title: "设定" });
-    const character = createComicCharacter(1);
-    character.name = "林夏";
-    character.visualIdentity.description = "短发，校服";
-    const location = createComicLocation(1);
-    location.name = "旧校舍";
-    const withCast = { ...project, characters: [character], locations: [location] };
-    const restored = parseComicProjectBackup(serializeComicProject(withCast));
-    assert.equal(restored.characters[0]?.name, "林夏");
-    assert.equal(restored.characters[0]?.visualIdentity.description, "短发，校服");
-    assert.equal(restored.locations[0]?.name, "旧校舍");
-});
-
-test("backup round trip keeps chapters, pages and panels; invalid data is rejected", () => {
-    const project = createComicProject({ title: "备份" });
-    const restored = parseComicProjectBackup(serializeComicProject(project));
-    assert.equal(restored.title, "备份");
-    assert.deepEqual(comicStats(restored), comicStats(project));
-    assert.throws(() => parseComicProjectBackup("{}"), /不是有效的漫画项目备份/);
-    assert.throws(() => parseComicProjectBackup("null"), /不是有效的漫画项目备份/);
-});
-
-test("character consistency data survives backup round trip", () => {
-    const project = createComicProject({ title: "角色备份" });
-    const character = createComicCharacter(1);
-    character.id = "character-1";
-    character.name = "林夏";
-    character.aliases = ["小夏"];
-    character.references.primary = { id: "character-1:primary", revision: 2, slot: { images: [{ id: "character-1:primary:image", url: "blob:portrait", storageKey: "image:portrait" }], activeImageId: "character-1:primary:image" } };
-    character.variants = [{
-        id: "variant-1",
-        name: "校服",
-        description: "故事前期",
-        outfitOverride: "白衬衫与藏青百褶裙",
-        referenceImage: { id: "variant-1:reference", revision: 1, slot: { images: [{ id: "variant-1:reference:image", url: "blob:uniform", storageKey: "image:uniform" }], activeImageId: "variant-1:reference:image" } },
-        createdAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
-    }];
-    project.characters = [character];
-    const page = project.chapters[0]!.pages[0]!;
-    const panel = page.panels[0]!;
-    panel.characterBindings = [{ characterId: "character-1", variantId: "variant-1", source: "manual", characterNameSnapshot: "林夏", variantNameSnapshot: "校服" }];
-    panel.characterSuggestions = [{ characterName: "陌生人", reason: "unknown-character" }];
-    panel.image = {
-        url: "blob:panel",
-        storageKey: "image:panel",
-        generationContext: {
-            inputSignature: "signature-1",
-            compilerVersion: "1",
-            prompt: "画面",
-            references: [{ id: "character-1:primary", revision: "2", role: "character-primary" }],
-            missingReferenceIds: [],
-            model: "image-model",
-            size: "1k",
-            createdAt: "2026-01-01T00:00:00.000Z",
-        },
-    };
-    page.pageImage = { url: "blob:page", storageKey: "image:page" };
-    page.compositionContext = { stalePanelIds: [], unrecordedPanelIds: [], incompletePanelIds: [], confirmedAt: "2026-01-01T00:00:00.000Z" };
-    const restored = parseComicProjectBackup(serializeComicProject(project));
-    assert.equal(restored.characters[0]?.references.primary?.id, "character-1:primary");
-    assert.equal(restored.characters[0]?.references.primary?.revision, 2);
-    assert.equal(restored.characters[0]?.variants[0]?.outfitOverride, "白衬衫与藏青百褶裙");
-    assert.equal(restored.characters[0]?.variants[0]?.referenceImage?.slot.images[0]?.storageKey, "image:uniform");
-    assert.deepEqual(restored.chapters[0]?.pages[0]?.panels[0]?.characterBindings, panel.characterBindings);
-    assert.deepEqual(restored.chapters[0]?.pages[0]?.panels[0]?.characterSuggestions, panel.characterSuggestions);
-    assert.deepEqual(restored.chapters[0]?.pages[0]?.panels[0]?.image?.generationContext, panel.image.generationContext);
-    assert.deepEqual(restored.chapters[0]?.pages[0]?.compositionContext, page.compositionContext);
-    assert.equal(restored.chapters[0]?.pages[0]?.pageImage?.storageKey, "image:page");
-});
-
 test("character invalidation clears only affected page compositions and keeps panel art", () => {
     const project = createComicProject({ title: "失效" });
     const character = createComicCharacter(1);
@@ -416,40 +322,3 @@ test("character invalidation clears only affected page compositions and keeps pa
     assert.equal(all.chapters[0]?.pages[1]?.pageImage, undefined);
 });
 
-test("composed page image survives backup and uses format-specific canvas size", () => {
-    const project = createComicProject({ title: "合成", format: "page" });
-    const pageImage = { url: "blob:composed", storageKey: "image:composed", width: 1600, height: 2133 };
-    project.chapters[0]!.pages[0]!.pageImage = pageImage;
-    const restored = parseComicProjectBackup(serializeComicProject(project));
-    assert.deepEqual(restored.chapters[0]?.pages[0]?.pageImage, pageImage);
-    assert.deepEqual(comicPageCompositionSize("page"), { width: 1600, height: 2133 });
-    assert.deepEqual(comicPageCompositionSize("strip"), { width: 1080, height: 1920 });
-    assert.deepEqual(comicComposedPageCount(project), { total: 1, composed: 1 });
-});
-
-test("pipeline, page letters and panel tasks survive normalization", () => {
-    const input = {
-        title: "流水线",
-        pipeline: {
-            phase: "producing" as const,
-            stage: "panel" as const,
-            cursor: { pageId: "p1", panelId: "p1-1" },
-            budget: { estimatedImages: 12, maxImages: 14, usedImages: 3 },
-            brief: { idea: "雨夜追凶", genre: "悬疑", style: "黑白网点", format: "page" as const, direction: "rtl" as const, targetPages: 12, autoCharacterPortraits: true },
-            updatedAt: "2026-11-29T00:00:00.000Z",
-        },
-        chapters: [{
-            id: "ch1",
-            pages: [{
-                id: "p1",
-                panels: [{ id: "p1-1", task: { clientTaskId: "c1", taskId: "t1", status: "running" as const, attempts: 1 } }],
-                letters: [{ id: "l1", kind: "speech" as const, text: "别回头", x: 0.1, y: 0.1, width: 0.3, fontSize: 0.02, align: "center" as const, tail: "none" as const, panelId: "p1-1", source: "ai" as const }],
-            }],
-        }],
-    };
-    const normalized = normalizeComicProject(input, "comic-pipeline");
-    assert.equal(normalized.pipeline?.budget?.usedImages, 3);
-    assert.equal(normalized.chapters[0]?.pages[0]?.panels[0]?.task?.taskId, "t1");
-    assert.equal(normalized.chapters[0]?.pages[0]?.letters?.[0]?.text, "别回头");
-    assert.deepEqual(normalizeComicProject(normalized, "comic-pipeline"), normalized);
-});
