@@ -27,10 +27,14 @@ function findComicPageEntry(project: ComicProject, pageId: string) {
 
 export function useComicPipeline({ project, commit }: { project: ComicProject; commit: Commit }) {
     const projectRef = useRef(project);
-    projectRef.current = project;
     const resolveModelConfig = useModelConfig();
     const resolveModelRef = useRef(resolveModelConfig);
-    resolveModelRef.current = resolveModelConfig;
+    useEffect(() => {
+        projectRef.current = project;
+    }, [project]);
+    useEffect(() => {
+        resolveModelRef.current = resolveModelConfig;
+    });
     const abortRef = useRef<AbortController | null>(null);
     const runningRef = useRef(false);
     const planningRef = useRef("");
