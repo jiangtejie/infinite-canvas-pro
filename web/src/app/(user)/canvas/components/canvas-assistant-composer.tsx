@@ -86,13 +86,21 @@ export function CanvasAssistantComposer({
 
     return (
         <div className="px-2 pb-2" onWheelCapture={(event) => event.stopPropagation()}>
-            <div className={cn("border", homeMode ? "rounded-[24px] px-4 pb-3 pt-4 composer-beam" : "rounded-[18px] px-3 pb-2.5 pt-3")} style={{
+            <div className={cn("border", homeMode ? "home-composer-frame relative rounded-[24px] px-4 pb-3 pt-4" : "rounded-[18px] px-3 pb-2.5 pt-3")} style={{
                 background: `linear-gradient(160deg, color-mix(in srgb, ${theme.toolbar.panel} 78%, transparent), color-mix(in srgb, ${theme.node.panel} 58%, transparent))`,
-                borderColor: `color-mix(in srgb, ${theme.node.stroke} 65%, transparent)`,
+                borderColor: homeMode ? "color-mix(in srgb, var(--brand-ink) 30%, transparent)" : `color-mix(in srgb, ${theme.node.stroke} 65%, transparent)`,
                 backdropFilter: "blur(16px) saturate(145%)",
                 WebkitBackdropFilter: "blur(16px) saturate(145%)",
-                boxShadow: "inset 0 1px 0 rgba(255,255,255,.1), 0 16px 38px -30px rgba(0,0,0,.55)",
+                boxShadow: homeMode ? undefined : "inset 0 1px 0 rgba(255,255,255,.1), 0 16px 38px -30px rgba(0,0,0,.55)",
             }}>
+                {homeMode ? (
+                    <>
+                        <span aria-hidden className="home-composer-corner tl" />
+                        <span aria-hidden className="home-composer-corner tr" />
+                        <span aria-hidden className="home-composer-corner bl" />
+                        <span aria-hidden className="home-composer-corner br" />
+                    </>
+                ) : null}
                 <CanvasPromptChipInput
                     value={prompt}
                     references={promptReferences}

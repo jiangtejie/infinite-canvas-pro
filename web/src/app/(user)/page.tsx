@@ -600,7 +600,7 @@ function HomeHeroTitle() {
     }, [entryDone, reduced]);
 
     return (
-        <h1 id="home-title" className="relative text-4xl font-semibold leading-[1.06] sm:text-6xl">
+        <h1 id="home-title" className="home-hero-title relative text-4xl font-semibold leading-[1.14] sm:text-6xl">
             <span className="sr-only">{HOME_HERO_PHRASES[0]}</span>
             <span aria-hidden className="invisible block">{HOME_HERO_PHRASES[phraseIndex]}</span>
             {reduced ? (

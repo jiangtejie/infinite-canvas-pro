@@ -1,10 +1,19 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import Script from "next/script";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { AppProviders } from "@/components/layout/app-providers";
 import { appFontFamily } from "@/lib/app-font";
 import "./globals.css";
 import React from "react";
+
+const heroSerif = localFont({
+    src: "./fonts/noto-serif-sc-hero.ttf",
+    variable: "--font-hero-serif",
+    weight: "600",
+    style: "normal",
+    display: "swap",
+});
 
 export const viewport: Viewport = {
     viewportFit: "cover",
@@ -24,7 +33,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="zh-CN" suppressHydrationWarning className="font-sans">
+        <html lang="zh-CN" suppressHydrationWarning className={`${heroSerif.variable} font-sans`}>
             <head>
                 <link rel="preconnect" href="https://gcore.jsdelivr.net" crossOrigin="" />
                 <link rel="dns-prefetch" href="https://gcore.jsdelivr.net" />
