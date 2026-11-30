@@ -19,7 +19,6 @@ import { AssetPickerModal } from "@/components/assets/asset-picker-modal";
 import { CanvasAssistantComposer } from "./canvas/components/canvas-assistant-composer";
 import { useCanvasStore, nextCanvasProjectTitle } from "./canvas/stores/use-canvas-store";
 import { canvasResourceLabel } from "./canvas/utils/canvas-resource-references";
-import { HomeBannerCarousel, type HomeBanner } from "./home-banner-carousel";
 import {
     MAX_CANVAS_AGENT_SKILLS,
     CanvasNodeType,
@@ -30,15 +29,6 @@ import {
     type PendingAgentAsset,
 } from "./canvas/types";
 
-
-const HOME_BANNERS: HomeBanner[] = [
-    { imageUrl: "/banners/88-anim-480.webp", imageSrcSet: "/banners/88-anim-480.webp 480w", videoUrl: "", linkUrl: "https://88api.ai/sign-up?aff=25ty", alt: "88API 创作服务" },
-    { imageUrl: "/banners/metaso-anim-480.webp", imageSrcSet: "/banners/metaso-anim-480.webp 480w", videoUrl: "", linkUrl: "https://metaso.cn/minimax-h3/?s=tt", alt: "秘塔搜索创作服务" },
-    { imageUrl: "/banners/3ddirectortl-anim-480.webp", imageSrcSet: "/banners/3ddirectortl-anim-480.webp 480w", videoUrl: "", linkUrl: "", alt: "三维导演工具展示" },
-    { imageUrl: "/banners/agent-anim-480.webp", imageSrcSet: "/banners/agent-anim-480.webp 480w", videoUrl: "/banners/agent-vp9.webm", videoMp4Url: "/banners/agent.mp4", linkUrl: "", alt: "Agent 工作流演示" },
-    { imageUrl: "/banners/panorama-anim-480.webp", imageSrcSet: "/banners/panorama-anim-480.webp 480w", videoUrl: "", linkUrl: "", alt: "全景创作展示" },
-    { imageUrl: "/banners/3ddirector-anim-480.webp", imageSrcSet: "/banners/3ddirector-anim-480.webp 480w", videoUrl: "", linkUrl: "", alt: "三维导演案例" },
-];
 
 const HOME_STARTERS = [
     { label: "设计一张封面", prompt: "帮我设计一张自媒体封面，先和我确认主题、标题与视觉风格，再整理画面方案。" },
@@ -215,7 +205,6 @@ export default function IndexPage() {
 
     return (
         <main className="relative h-full overflow-x-hidden overflow-y-auto bg-transparent text-foreground">
-            <link rel="preload" as="image" href="/banners/88-anim-480.webp" imageSrcSet="/banners/88-anim-480.webp 480w" imageSizes="(max-width: 639px) calc(100vw - 2rem), 460px" fetchPriority="high" />
             <div className="page-shell relative">
                 <section className="relative isolate flex flex-col items-center justify-center py-10 sm:py-12" style={{ minHeight: "max(620px, calc(100dvh - var(--app-chrome-height)))" }} aria-labelledby="home-title">
                     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden [mask-image:radial-gradient(ellipse_82%_80%_at_50%_50%,#000_32%,transparent_92%)]">
@@ -419,16 +408,6 @@ export default function IndexPage() {
                                 })}
                             </div>
                         </div>
-                    </div>
-                </section>
-
-                <section className="relative mt-16 sm:mt-20" aria-label="精选案例">
-                    <div className="mb-5 flex items-center justify-between gap-4">
-                        <span className="eyebrow">精选案例</span>
-                        <span className="hidden font-mono text-[10px] tracking-[0.18em] text-muted-foreground/60 uppercase sm:block">拖拽切换 / 点击播放</span>
-                    </div>
-                    <div className="relative left-1/2 w-screen -translate-x-1/2">
-                        <HomeBannerCarousel banners={HOME_BANNERS} />
                     </div>
                 </section>
 
