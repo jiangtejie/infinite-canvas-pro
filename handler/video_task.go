@@ -89,6 +89,20 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		failAIChannelSelect(w, err, "AI 接口请求失败")
 		return
 	}
+	idempotencyKey := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	teamoVideo := isTeamorouterVideoProxy(channel, "/videos")
+	if teamoVideo && idempotencyKey != "" {
+		existing, found, lookupErr := service.GetUserVideoTaskByIdempotencyKey(user.ID, idempotencyKey)
+		if lookupErr != nil {
+			log.Printf("AI video idempotency lookup failed: model=%s key=%s err=%v", modelName, idempotencyKey, lookupErr)
+			Fail(w, "AI 接口请求失败")
+			return
+		}
+		if found {
+			OK(w, service.VideoTaskResponse(existing))
+			return
+		}
+	}
 	credits := 0.0
 	if userChannelID == "" {
 		credits, err = service.ModelCost(modelName, readAIRequestResolution(body, contentType))
@@ -146,7 +160,7 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	payload, status, err := doAIRequest(request, channel)
+	payload, status, headers, err := doAIRequest(request, channel)
 	if taskContext.Err() != nil {
 		Fail(w, "任务已停止")
 		return
@@ -156,6 +170,10 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 			refundVideoCredits(user.ID, modelName, credits, upstreamPath)
 		}
 		saveAIProxyLog(logContext, 0, "", err.Error())
+		if teamoVideo {
+			FailWithStatus(w, http.StatusBadGateway, "提交结果未知，请使用同一请求重试")
+			return
+		}
 		Fail(w, "AI 接口请求失败")
 		return
 	}
@@ -165,7 +183,19 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 			refundVideoCredits(user.ID, modelName, credits, upstreamPath)
 		}
 		saveAIProxyLog(logContext, status, string(payload), strings.TrimSpace(string(payload)))
+		if teamoVideo {
+			writeUpstreamResponse(w, status, headers, payload)
+			return
+		}
 		Fail(w, message)
+		return
+	}
+	if teamoVideo && payloadHasNeedsConsent(payload) {
+		if credits > 0 {
+			refundVideoCredits(user.ID, modelName, credits, upstreamPath)
+		}
+		saveAIProxyLog(logContext, status, string(payload), "")
+		writeUpstreamResponse(w, status, headers, payload)
 		return
 	}
 	transformed := transformVideoCreatePayload(payload, request, channel, modelName)
@@ -174,6 +204,10 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 			refundVideoCredits(user.ID, modelName, credits, upstreamPath)
 		}
 		saveAIProxyLog(logContext, status, string(payload), message)
+		if teamoVideo {
+			writeUpstreamResponse(w, status, headers, payload)
+			return
+		}
 		Fail(w, message)
 		return
 	}
@@ -183,6 +217,10 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 			refundVideoCredits(user.ID, modelName, credits, upstreamPath)
 		}
 		saveAIProxyLog(logContext, status, string(transformed), "视频接口没有返回任务 ID")
+		if teamoVideo {
+			writeUpstreamResponse(w, status, headers, payload)
+			return
+		}
 		Fail(w, "视频接口没有返回任务 ID")
 		return
 	}
@@ -196,6 +234,7 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		Source:          readVideoTaskSource(r),
 		SourceID:        readVideoTaskSourceID(r),
 		ClientTaskID:    readClientVideoTaskID(r),
+		IdempotencyKey:  idempotencyKey,
 		UpstreamTaskID:  parsed.UpstreamTaskID,
 		UpstreamVideoID: parsed.UpstreamVideoID,
 		Status:          parsed.Status,
@@ -373,7 +412,7 @@ func pollVideoTaskFromUpstream(ctx context.Context, task model.VideoTask) (servi
 		UserDisplayName: task.UserDisplayName,
 		RequestBody:     fmt.Sprintf(`{"taskId":%q}`, pollID),
 	}
-	payload, status, err := doAIRequest(request, channel)
+	payload, status, _, err := doAIRequest(request, channel)
 	if err != nil {
 		return service.VideoTaskPollUpdate{}, err
 	}
@@ -425,10 +464,10 @@ func normalizeVideoCreateBody(body []byte, contentType string, modelName string,
 	return prepared.body, prepared.contentType, err
 }
 
-func doAIRequest(request *http.Request, channel model.ModelChannel) ([]byte, int, error) {
+func doAIRequest(request *http.Request, channel model.ModelChannel) ([]byte, int, http.Header, error) {
 	response, err := service.HTTPClientForChannel(channel).Do(request)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	defer response.Body.Close()
 	payload, _ := io.ReadAll(io.LimitReader(response.Body, 1024*1024))
@@ -437,7 +476,49 @@ func doAIRequest(request *http.Request, channel model.ModelChannel) ([]byte, int
 			payload, _ = json.Marshal(map[string]any{"error": map[string]any{"message": message}})
 		}
 	}
-	return payload, response.StatusCode, nil
+	return payload, response.StatusCode, response.Header.Clone(), nil
+}
+
+// TeamoRouter 视频/报价代理保留上游状态码与结构化响应，前端才能识别 needs_consent、429 与不确定提交。
+func isTeamorouterVideoProxy(channel model.ModelChannel, endpoint string) bool {
+	return service.IsTeamorouterBaseURL(channel.BaseURL) && strings.HasPrefix(endpoint, "/videos")
+}
+
+func writeUpstreamResponse(w http.ResponseWriter, status int, header http.Header, payload []byte) {
+	if header != nil {
+		if contentType := header.Get("Content-Type"); contentType != "" {
+			w.Header().Set("Content-Type", contentType)
+		}
+		if retryAfter := header.Get("Retry-After"); retryAfter != "" {
+			w.Header().Set("Retry-After", retryAfter)
+		}
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write(payload)
+}
+
+func payloadHasNeedsConsent(payload []byte) bool {
+	var root map[string]any
+	if len(payload) == 0 || json.Unmarshal(payload, &root) != nil {
+		return false
+	}
+	if _, ok := root["needs_consent"]; ok {
+		return true
+	}
+	if data, ok := root["data"].(map[string]any); ok {
+		if _, ok := data["needs_consent"]; ok {
+			return true
+		}
+	}
+	if status, _ := root["status"].(string); strings.EqualFold(strings.TrimSpace(status), "needs_consent") {
+		return true
+	}
+	if errObject, ok := root["error"].(map[string]any); ok {
+		if code, _ := errObject["code"].(string); strings.EqualFold(strings.TrimSpace(code), "needs_consent") {
+			return true
+		}
+	}
+	return false
 }
 
 func transformVideoCreatePayload(payload []byte, request *http.Request, channel model.ModelChannel, modelName string) []byte {

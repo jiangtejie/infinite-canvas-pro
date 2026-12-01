@@ -88,7 +88,7 @@ export default function VideoPage() {
     const [videoReferences, setVideoReferences] = useState<ReferenceVideo[]>([]);
     const [audioReferences, setAudioReferences] = useState<ReferenceAudio[]>([]);
     const [remoteTasksOpen, setRemoteTasksOpen] = useState(false);
-    const [draftLineage, setDraftLineage] = useState<{ conversationId?: string; parentQueueId?: string; label?: string } | null>(null);
+    const [draftLineage, setDraftLineage] = useState<{ conversationId?: string; parentQueueId?: string } | null>(null);
     const [results, setResults] = useState<GenerationResult[]>([]);
     const [logs, setLogs] = useState<GenerationLog[]>([]);
     const refreshLogs = async () => {
@@ -609,6 +609,7 @@ export default function VideoPage() {
         const active = () => !snapshot.workflowRef || useUserStore.getState().token === workflowToken;
         setRunning(true);
         setPreviewLog(null);
+        setDraftLineage(null);
         const pendingLogs = Array.from({ length: snapshot.taskCount }, (): GenerationLog => {
             const clientTaskId = `client_video_task_${nanoid()}`;
             const task: VideoResponse = { id: clientTaskId, task_id: clientTaskId, model: snapshot.model, status: "queued", progress: 0, created_at: Date.now(), size: snapshot.config.size, seconds: snapshot.config.videoSeconds };
@@ -704,7 +705,7 @@ export default function VideoPage() {
         applyVideoGenerationConfig(result.config, result.model, result.task, result.providerWorkflowRef, result.taskCount);
     }, [applyVideoGenerationConfig, confirmDraftOverwrite]);
 
-    const restoreRemoteRequest = useCallback(async (remote: TeamorouterRemoteRequest, lineage?: { conversationId?: string; parentQueueId?: string; label?: string }) => {
+    const restoreRemoteRequest = useCallback(async (remote: TeamorouterRemoteRequest, lineage?: { conversationId?: string; parentQueueId?: string }) => {
         if (!(await confirmDraftOverwrite())) return;
         setPreviewLog(null);
         setPrompt(remote.prompt || "");
@@ -1066,7 +1067,7 @@ export default function VideoPage() {
             />
             <PromptSelectDialog open={promptDialogOpen} onOpenChange={setPromptDialogOpen} onSelect={setPrompt} />
             <AssetPickerModal open={assetPickerOpen} defaultTab="my-assets" onInsert={(payload) => void insertPickedAsset(payload)} onClose={() => setAssetPickerOpen(false)} />
-            {teamoRemoteEnabled ? <TeamorouterRemoteTasksDrawer open={remoteTasksOpen} config={videoConfig} model={videoConfig.videoModel || videoConfig.model} onClose={() => setRemoteTasksOpen(false)} onRestore={restoreRemoteRequest} onNewVersion={(remote, lineage) => restoreRemoteRequest(remote, { ...lineage, label: "新版本" })} /> : null}
+            {teamoRemoteEnabled ? <TeamorouterRemoteTasksDrawer open={remoteTasksOpen} config={videoConfig} model={videoConfig.videoModel || videoConfig.model} onClose={() => setRemoteTasksOpen(false)} onRestore={restoreRemoteRequest} onNewVersion={(remote, lineage) => restoreRemoteRequest(remote, lineage)} /> : null}
             <ConfirmDialog
                 open={deleteConfirmOpen}
                 title="删除生成记录"

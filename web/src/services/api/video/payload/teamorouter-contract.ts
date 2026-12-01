@@ -1,15 +1,16 @@
 import axios from "axios";
 import { nanoid } from "nanoid";
 
-import { boolConfig } from "@/lib/seedance-video";
-import { teamorouterAspectRatioMatch, teamorouterResolutionMatch, teamorouterVideoIssue, type TeamorouterVideoModelSpec } from "@/lib/teamorouter-video";
+import { boolConfig, normalizeSeedanceRatio } from "@/lib/seedance-video";
+import { TEAMOROUTER_REFERENCE_LIMITS, teamorouterAspectRatioMatch, teamorouterResolutionMatch, teamorouterVideoIssue, type TeamorouterVideoModelSpec } from "@/lib/teamorouter-video";
 import type { AiConfig } from "@/stores/use-config-store";
 
 import { aiApiUrl, aiHeaders } from "../../ai-request";
 import { VideoRequestError, VideoSubmissionUncertainError, type VideoReferenceInput } from "../types";
 import { teamorouterDurationSeconds, teamorouterImageUrl, teamorouterMediaUrl } from "./teamorouter-payload";
+import { normalizeVideoResolution } from "./shared";
 
-export type TeamorouterQuote = { quote: number; quoteId: string; estimated: boolean; currency: string; requestedAt: number };
+export type TeamorouterQuote = { quote: number; quoteId?: string; estimated: boolean; currency: string; requestedAt: number };
 export type TeamorouterConsentChallenge = { code: string; message: string; policyText: string; raw: unknown };
 export type TeamorouterRetrySubmission = { idempotencyKey: string; requestBody: Record<string, unknown>; quoteId?: string };
 
@@ -45,7 +46,7 @@ export async function createTeamorouterQuoteBody({ config, model, spec, input }:
     if (input.lastFrame) body.end_image_url = await teamorouterImageUrl(input.lastFrame);
     if (spec.referenceImages && input.references.length) body.reference_image_urls = await Promise.all(input.references.map(teamorouterImageUrl));
     if (input.videoReferences.length) {
-        body.reference_video_urls = await Promise.all(input.videoReferences.map((video) => teamorouterMediaUrl(video, 50 * 1024 * 1024, "参考视频")));
+        body.reference_video_urls = await Promise.all(input.videoReferences.map((video) => teamorouterMediaUrl(video, TEAMOROUTER_REFERENCE_LIMITS.videoMaxBytes, "参考视频")));
         const totalMs = input.videoReferences.reduce((sum, video) => sum + (video.durationMs || 0), 0);
         if (totalMs > 0) body.reference_video_total_duration = totalMs / 1000;
     }
@@ -55,8 +56,25 @@ export async function createTeamorouterQuoteBody({ config, model, spec, input }:
 export async function requestTeamorouterQuote(config: AiConfig, body: Record<string, unknown>, signal?: AbortSignal): Promise<TeamorouterQuote> {
     const response = await axios.post(aiApiUrl(config, "/videos/quote"), body, { headers: aiHeaders(config), signal, timeout: 60_000 });
     const data = record(unwrapEnvelope(response.data));
-    if (typeof data.quote !== "number" || !text(data.quote_id)) throw new VideoRequestError("报价接口没有返回有效金额");
-    return { quote: data.quote, quoteId: text(data.quote_id), estimated: data.estimated === true, currency: text(data.currency) || "USD", requestedAt: Date.now() };
+    if (typeof data.quote !== "number") throw new VideoRequestError("报价接口没有返回有效金额");
+    return { quote: data.quote, quoteId: text(data.quote_id) || undefined, estimated: data.estimated === true, currency: text(data.currency) || "USD", requestedAt: Date.now() };
+}
+
+/** 无目录 spec 时的报价体：只发官方 quote schema 必填与安全基础字段。 */
+export async function createLegacyTeamorouterQuoteBody({ config, model, input }: { config: AiConfig; model: string; input: Required<VideoReferenceInput> }) {
+    const miniMax = model.toLowerCase().includes("minimax-h3");
+    const seconds = String(Math.max(4, Math.min(miniMax ? 15 : 30, Math.round(Number(config.videoSeconds) || 4))));
+    const body: Record<string, unknown> = { model, duration: `${seconds}s` };
+    const ratio = normalizeSeedanceRatio(config.size);
+    if (ratio) body.aspect_ratio = ratio === "adaptive" ? "16:9" : ratio;
+    const normalizedResolution = normalizeVideoResolution(config.vquality);
+    const resolution = miniMax
+        ? (model.toLowerCase().includes("-max") ? "" : normalizedResolution === "2k" || normalizedResolution === "4k" ? "2k" : "")
+        : normalizedResolution;
+    if (resolution) body.resolution = resolution;
+    const first = input.firstFrame || input.references[0];
+    if (first) body.image_url = await teamorouterImageUrl(first);
+    return body;
 }
 
 export function isTeamorouterQuoteUnsupported(error: unknown) {
@@ -66,6 +84,15 @@ export function isTeamorouterQuoteUnsupported(error: unknown) {
     const message = text(errorRecord.message, payload.message, payload.msg);
     const code = text(errorRecord.code, payload.code);
     return /quote/i.test(`${code} ${message}`) && /(not supported|unsupported|unavailable|不支持)/i.test(`${code} ${message}`);
+}
+
+export function isTeamorouterQuoteExpired(error: unknown) {
+    if (!axios.isAxiosError(error) || error.response?.status !== 400) return false;
+    const payload = record(error.response.data);
+    const errorRecord = record(payload.error);
+    const message = text(errorRecord.message, payload.message, payload.msg);
+    const code = text(errorRecord.code, payload.code);
+    return /quote/i.test(`${code} ${message}`) && /(expired|invalid|not found|unknown|不存在|过期)/i.test(`${code} ${message}`);
 }
 
 export function parseTeamorouterConsentChallenge(value: unknown): TeamorouterConsentChallenge | null {

@@ -277,6 +277,10 @@ func copyAIResponse(w http.ResponseWriter, request *http.Request, channel model.
 			onFailure()
 		}
 		saveAIProxyLog(logContext, response.StatusCode, string(payload), strings.TrimSpace(string(payload)))
+		if isTeamorouterVideoProxy(channel, logContext.Endpoint) {
+			writeUpstreamResponse(w, response.StatusCode, response.Header, payload)
+			return
+		}
 		message := readUpstreamAIErrorMessage(payload, response.StatusCode)
 		if service.IsTokenDanceChannel(channel) {
 			message = firstNonEmpty(service.TokenDanceRecoveryMessage(response.Header.Get("TokenDance-Recovery-Action")), message)

@@ -73,7 +73,7 @@ test("480p 16:9 使用 TeamoRouter 的 854x480", async () => {
     assert.equal(body.size, "854x480");
 });
 
-test("MiniMax native 方言发 aspect_ratio 与精确 resolution，不发 size", async () => {
+test("MiniMax native 方言发 duration、aspect_ratio 与精确 resolution，不发 size/seconds", async () => {
     assert.equal(teamorouterVideoDialect("minimax-h3-image-to-video"), "native");
     const body = await createTeamorouterVideoBody({
         config: config({ vquality: "2k", size: "9:16" }),
@@ -82,6 +82,8 @@ test("MiniMax native 方言发 aspect_ratio 与精确 resolution，不发 size",
         spec: spec({ resolutions: ["768P", "2k"], aspectRatios: ["16:9", "9:16"] }) as never,
         input: input(),
     });
+    assert.equal(body.duration, "5s");
+    assert.equal(body.seconds, undefined);
     assert.equal(body.aspect_ratio, "9:16");
     assert.equal(body.resolution, "2k");
     assert.equal(body.size, undefined);

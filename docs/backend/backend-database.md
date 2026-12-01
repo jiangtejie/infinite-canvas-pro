@@ -259,6 +259,7 @@ S3/R2 与 WebDAV 共用的媒体文件索引表，不保存画布、素材列表
 | `channel_name` | string | 模型渠道名称 |
 | `source` | string | 任务来源：`video-workbench`、`canvas`、`workflow` |
 | `source_id` | string | 来源内 ID，画布任务记录画布节点 ID，视频工作台为空 |
+| `idempotency_key` | string | TeamoRouter 创建幂等键；同一用户重试同键时直接复用本地任务，不重复扣积分 |
 | `upstream_task_id` | string | 上游任务 ID |
 | `workflow_ref` | text | 仅新工作流任务使用的渠道/条目精确引用；旧视频任务为空 |
 | `upstream_video_id` | string | 上游视频 ID，例如 Agnes 的 `video_...` |

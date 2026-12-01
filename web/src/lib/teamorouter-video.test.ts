@@ -107,6 +107,18 @@ test("Teamorouter 提交规则拦截不支持项", () => {
     assert.equal(teamorouterVideoIssue({ ...base, spec: issueSpec(), firstFrame: image }), null);
 });
 
+test("参考媒体格式与音频总时长校验", () => {
+    const config = { videoSeconds: "8", vquality: "1080p", size: "16:9", videoGenerateAudio: "false" } as unknown as AiConfig;
+    const image = { id: "i1", name: "i.png", type: "image/png", dataUrl: "data:image/png;base64,AAAA" };
+    const video: ReferenceVideo = { id: "v1", name: "v.mp4", type: "video/mp4", url: "https://cdn/v.mp4", durationMs: 4000 };
+    const audio: ReferenceAudio = { id: "a1", name: "a.mp3", type: "audio/mpeg", url: "https://cdn/a.mp3", durationMs: 4000 };
+    const spec = issueSpec({ image_input: true, video_input: true, audio_input: true, reference_images: true });
+    const base = { config, prompt: "p", references: [image], videoReferences: [] as ReferenceVideo[], audioReferences: [] as ReferenceAudio[], firstFrame: null, lastFrame: null };
+    assert.match(teamorouterVideoIssue({ ...base, spec, videoReferences: [{ ...video, type: "video/webm", name: "v.webm" }] }) || "", /MP4\/MOV/);
+    assert.match(teamorouterVideoIssue({ ...base, spec, audioReferences: [{ ...audio, type: "audio/webm", name: "a.webm" }] }) || "", /MP3\/WAV/);
+    assert.match(teamorouterVideoIssue({ ...base, spec, audioReferences: [{ ...audio, durationMs: 10_000 }, { ...audio, durationMs: 10_000 }] }) || "", /总时长/);
+});
+
 test("智能时长只在目录声明时允许", () => {
     assert.equal(teamorouterSmartDuration(issueSpec()), "");
     assert.equal(teamorouterSmartDuration(issueSpec({ durations: ["-1", "4s"] })), "-1");

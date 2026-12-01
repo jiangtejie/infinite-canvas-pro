@@ -42,8 +42,8 @@ function miniMaxResolution(config: AiConfig, model: string) {
     return normalized === "2k" || normalized === "4k" ? "2k" : "";
 }
 
-function miniMaxSeconds(config: AiConfig) {
-    return String(Math.max(4, Math.min(15, Math.round(Number(config.videoSeconds) || 5))));
+function miniMaxDuration(config: AiConfig) {
+    return `${Math.max(4, Math.min(15, Math.round(Number(config.videoSeconds) || 5)))}s`;
 }
 
 function miniMaxAspectRatio(config: AiConfig) {
@@ -59,7 +59,7 @@ export async function createTeamoVideoRequestBody(config: AiConfig, model: strin
 
 async function createLegacyTeamoVideoRequestBody(config: AiConfig, model: string, prompt: string, input: Required<VideoReferenceInput>) {
     const body: Record<string, unknown> = isMiniMaxModel(model)
-        ? { model, prompt, seconds: miniMaxSeconds(config), aspect_ratio: miniMaxAspectRatio(config) }
+        ? { model, prompt, duration: miniMaxDuration(config), aspect_ratio: miniMaxAspectRatio(config) }
         : { model, prompt, seconds: teamoVideoSeconds(config), size: teamoVideoSize(config) };
     if (isMiniMaxModel(model)) {
         const resolution = miniMaxResolution(config, model);

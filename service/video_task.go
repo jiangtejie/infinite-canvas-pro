@@ -44,6 +44,7 @@ type VideoTaskCreateInput struct {
 	Source                       string
 	SourceID                     string
 	ClientTaskID                 string
+	IdempotencyKey               string
 	UpstreamTaskID               string
 	UpstreamVideoID              string
 	Status                       string
@@ -92,6 +93,7 @@ func CreateVideoTask(input VideoTaskCreateInput) (model.VideoTask, error) {
 		WorkflowRef:                  input.WorkflowRef,
 		Source:                       normalizeVideoTaskSource(input.Source),
 		SourceID:                     strings.TrimSpace(input.SourceID),
+		IdempotencyKey:               strings.TrimSpace(input.IdempotencyKey),
 		UpstreamTaskID:               strings.TrimSpace(input.UpstreamTaskID),
 		UpstreamVideoID:              strings.TrimSpace(input.UpstreamVideoID),
 		Status:                       status,
@@ -133,6 +135,10 @@ func CreateVideoTask(input VideoTaskCreateInput) (model.VideoTask, error) {
 
 func GetUserVideoTask(userID string, id string) (model.VideoTask, bool, error) {
 	return repository.GetUserVideoTask(strings.TrimSpace(userID), strings.TrimSpace(id))
+}
+
+func GetUserVideoTaskByIdempotencyKey(userID string, key string) (model.VideoTask, bool, error) {
+	return repository.GetUserVideoTaskByIdempotencyKey(strings.TrimSpace(userID), strings.TrimSpace(key))
 }
 
 func ListUserVideoTasks(userID string, source string, limit int) ([]map[string]any, error) {

@@ -80,6 +80,14 @@ description: 当前版本已实现但仍需人工验证的变更项
 - 仍未实测：真实 `needs_consent` 挑战、账号代理**创建**付费任务、媒体 7 天真实过期、跨设备媒体。
 - 高级字段（elements/keyframes/camera/增强、`video_url` 编辑）因上游目录无能力标志未发送，保留在 todo。
 
+## TeamoRouter 视频错误语义与批量确认修复
+
+- 账号代理的 TeamoRouter 视频/quote/list/conversations/request/content/delete 保留上游 HTTP 状态与响应体（含 `Retry-After`、`needs_consent`、4xx/5xx）；创建网络中断返回 502，客户端可用同一幂等键重试，后端按幂等键复用本地任务，不重复扣积分。前端远端接口统一解包 envelope 并显示上游错误，远端下载遇到 JSON/文本应答不再当 mp4 保存。
+- 报价确认按签名合并、不同金额排队，取消当前会取消同批等待任务；无 `videoModelSpecs` 的 Teamo 模型也会先走 quote；quote 响应无 `quote_id` 时仍可确认；quote 过期自动重新报价并换新幂等键；MiniMax H3 native 创建改发 `duration`。
+- 参考音频补总时长/格式校验，参考视频补格式校验，图片 data URL 超 30MB 拦截，局域网/私网媒体地址转 data URL；Teamo content 409 有限复查；远端下载经媒体存储缓存并在 Drawer 内预览；会话标题限制 40 字；新版本 lineage 提交后清空。
+- 验证：Go 全量测试通过；前端全量 1120 通过 / 0 失败；改动文件 typecheck 无新增错误（全量仅剩既有漫画测试错误），lint 0 警告。
+- 未实测：代理创建付费任务、真实 `needs_consent`、H3 `duration` 创建方言、7 天媒体过期、跨设备预览、浅深主题/移动端。
+
 ## 移除 Codex CLI 兼容开关
 
 - Codex CLI 对接此前已移除（画布内模式切换、本地连接、RPC/SSE client 等），本轮清掉残留的「Codex CLI 兼容」开关：设置页与工作流编辑器不再显示该开关；`AiConfig.codexCli` 字段、提示词改写保护前缀、quality 参数跳过与强制并发单请求分支一并删除。

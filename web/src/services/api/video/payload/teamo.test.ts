@@ -7,6 +7,7 @@ import { mediaStore } from "@/services/file-storage";
 import { createVideoGenerationTask, pollCreatedVideoGenerationTask } from "../tasks";
 import { useChannelTranslationStore } from "@/stores/use-channel-translation-store";
 import { useUserStore } from "@/stores/use-user-store";
+import { useVideoConfirmationStore } from "@/stores/use-video-confirmation-store";
 import type { AiConfig } from "@/stores/use-config-store";
 import { filterChannelModelsByCapability } from "@/stores/use-config-store";
 import { createTeamoVideoRequestBody, isTeamoVideoConfig, teamoVideoSeconds, teamoVideoSize } from "./teamo";
@@ -63,15 +64,20 @@ test("TeamoRouter Gemini 渠道直连创建保留必填 model", async () => {
     useChannelTranslationStore.setState({ accounts: { [useUserStore.getState().user?.id || "guest"]: {} } });
     let sent: { url?: string; body?: Record<string, unknown> } = {};
     axios.defaults.adapter = async (request) => {
+        if (String(request.url).includes("/videos/quote")) return { data: { quote: 0.1, quote_id: "q1", estimated: true, currency: "USD" }, status: 200, statusText: "OK", headers: {}, config: request };
         sent = { url: request.url, body: JSON.parse(request.data) };
         return { data: { id: "video_1", object: "video", status: "queued" }, status: 200, statusText: "OK", headers: {}, config: request };
     };
+    const unsubscribe = useVideoConfirmationStore.subscribe((state) => {
+        if (state.request?.kind === "quote") state.settle(true);
+    });
     try {
         const local = config({ systemPrompts: { image: "", video: "", text: "", workflow: "", workflowAgent: "" }, systemPrompt: "", localChannels: [{ id: "teamo", protocol: "gemini", name: "teamo", baseUrl: "https://api.teamorouter.ai", apiKey: "unused", models: [config().model] }] });
         await createVideoGenerationTask(local, "p");
         assert.equal(sent.url, "https://api.teamorouter.ai/v1/videos");
         assert.equal(sent.body?.model, local.model);
     } finally {
+        unsubscribe();
         axios.defaults.adapter = originalAdapter;
         useChannelTranslationStore.setState({ accounts: originalAccounts });
     }
@@ -146,17 +152,19 @@ test("TeamoRouter 请求体只含 OpenAI-Videos 标准字段", async () => {
     assert.equal(body.size, "1280x720");
 });
 
-test("TeamoRouter MiniMax 发 aspect_ratio、默认不发 resolution（目录大小写敏感）", async () => {
+test("TeamoRouter MiniMax 发 duration、aspect_ratio，默认不发 resolution（目录大小写敏感）", async () => {
     const max = await createTeamoVideoRequestBody(config({ vquality: "480", size: "864x496", videoSeconds: "5" }), "minimax-h3-max-text-to-video", "p", emptyInput);
     assert.equal(max.size, undefined);
     assert.equal(max.resolution, undefined);
     assert.equal(max.aspect_ratio, "16:9");
-    assert.equal(max.seconds, "5");
+    assert.equal(max.duration, "5s");
+    assert.equal(max.seconds, undefined);
     const h3 = await createTeamoVideoRequestBody(config({ vquality: "2k", size: "9:16", videoSeconds: "30" }), "minimax-h3-text-to-video", "p", emptyInput);
     assert.equal(h3.size, undefined);
     assert.equal(h3.resolution, "2k");
     assert.equal(h3.aspect_ratio, "9:16");
-    assert.equal(h3.seconds, "15");
+    assert.equal(h3.duration, "15s");
+    assert.equal(h3.seconds, undefined);
     const h3Low = await createTeamoVideoRequestBody(config({ vquality: "480", size: "16:9" }), "minimax-h3-image-to-video", "p", emptyInput);
     assert.equal(h3Low.resolution, undefined);
     assert.equal(h3Low.aspect_ratio, "16:9");

@@ -1,5 +1,6 @@
 import axios from "axios";
 
+import { uploadMediaFile } from "@/services/file-storage";
 import type { AiConfig } from "@/stores/use-config-store";
 import type { ReferenceImage } from "@/types/image";
 import type { ReferenceAudio, ReferenceVideo } from "@/types/media";
@@ -36,6 +37,35 @@ function text(...values: unknown[]) {
 
 function urls(...values: unknown[]) {
     return values.flatMap((value) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim())) : []);
+}
+
+function upstreamErrorText(payload: unknown) {
+    const root = record(payload);
+    const error = root.error;
+    return text(record(error).message, typeof error === "string" ? error : "", root.msg, root.message);
+}
+
+function unwrapTeamorouterEnvelope<T>(payload: T): T {
+    const root = record(payload);
+    if (typeof root.code === "number") {
+        if (root.code !== 0) throw new VideoRequestError(upstreamErrorText(payload) || "远端请求失败", payload);
+        return (root.data ?? payload) as T;
+    }
+    return payload;
+}
+
+async function teamorouterRequest<T>(request: () => Promise<{ data: T }>, fallback: string): Promise<T> {
+    try {
+        return unwrapTeamorouterEnvelope((await request()).data);
+    } catch (error) {
+        if (error instanceof VideoRequestError) throw error;
+        if (axios.isAxiosError(error)) throw new VideoRequestError(upstreamErrorText(error.response?.data) || error.message || fallback, error.response?.data);
+        throw new VideoRequestError(error instanceof Error ? error.message : fallback, error);
+    }
+}
+
+function delay(ms: number) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function image(url: string, name: string): ReferenceImage {
@@ -84,30 +114,30 @@ function conversation(value: unknown): TeamorouterConversation {
 export function parseTeamorouterConversations(payload: unknown): TeamorouterConversationPage {
     const outer = record(payload);
     const root = Array.isArray(outer.data) ? outer : record(outer.data ?? payload);
-    const list = Array.isArray(root.data) ? root.data : Array.isArray(root.conversations) ? root.conversations : [];
+    const list = Array.isArray(payload) ? payload : Array.isArray(root.data) ? root.data : Array.isArray(root.conversations) ? root.conversations : [];
     return { items: list.map(conversation).filter((item) => item.id), nextCursor: text(root.last_id, root.next_cursor), hasMore: root.has_more === true };
 }
 
 export async function listTeamorouterConversations(config: AiConfig, model: string, cursor = "") {
     const params = new URLSearchParams({ model, limit: "50" });
     if (cursor) params.set("cursor", cursor);
-    const response = await axios.get(aiApiUrl(config, `/videos/conversations?${params.toString()}`), { headers: aiHeaders(config) });
-    return parseTeamorouterConversations(response.data);
+    const payload = await teamorouterRequest(() => axios.get(aiApiUrl(config, `/videos/conversations?${params.toString()}`), { headers: aiHeaders(config) }), "读取会话失败");
+    return parseTeamorouterConversations(payload);
 }
 
 export async function createTeamorouterConversation(config: AiConfig, model: string, input: { id: string; title: string; queueIds?: string[] }) {
-    const response = await axios.post(aiApiUrl(config, `/videos/conversations?model=${encodeURIComponent(model)}`), { id: input.id, title: input.title, queue_ids: input.queueIds || [] }, { headers: aiHeaders(config) });
-    const payload = record(response.data);
-    const created = record(payload.conversation ?? payload.data ?? payload);
+    const payload = await teamorouterRequest(() => axios.post(aiApiUrl(config, `/videos/conversations?model=${encodeURIComponent(model)}`), { id: input.id, title: input.title, queue_ids: input.queueIds || [] }, { headers: aiHeaders(config) }), "创建会话失败");
+    const root = record(payload);
+    const created = record(root.conversation ?? root.data ?? root);
     return conversation(created.id ? created : { id: input.id, title: input.title, queue_ids: input.queueIds || [] });
 }
 
 export async function renameTeamorouterConversation(config: AiConfig, model: string, id: string, title: string) {
-    await axios.patch(aiApiUrl(config, `/videos/conversations/${encodeURIComponent(id)}?model=${encodeURIComponent(model)}`), { title }, { headers: aiHeaders(config) });
+    await teamorouterRequest(() => axios.patch(aiApiUrl(config, `/videos/conversations/${encodeURIComponent(id)}?model=${encodeURIComponent(model)}`), { title }, { headers: aiHeaders(config) }), "重命名会话失败");
 }
 
 export async function archiveTeamorouterConversation(config: AiConfig, model: string, id: string) {
-    await axios.delete(aiApiUrl(config, `/videos/conversations/${encodeURIComponent(id)}?model=${encodeURIComponent(model)}`), { headers: aiHeaders(config) });
+    await teamorouterRequest(() => axios.delete(aiApiUrl(config, `/videos/conversations/${encodeURIComponent(id)}?model=${encodeURIComponent(model)}`), { headers: aiHeaders(config) }), "归档会话失败");
 }
 
 export function teamorouterRemoteContentUrl(config: AiConfig, model: string, id: string) {
@@ -117,34 +147,54 @@ export function teamorouterRemoteContentUrl(config: AiConfig, model: string, id:
 export async function listTeamorouterRemoteTasks(config: AiConfig, model: string, after = ""): Promise<TeamorouterRemotePage> {
     const params = new URLSearchParams({ model, limit: "20", order: "desc" });
     if (after) params.set("after", after);
-    const response = await axios.get(aiApiUrl(config, `/videos?${params.toString()}`), { headers: aiHeaders(config) });
-    const outer = record(response.data);
-    const root = Array.isArray(outer.data) ? outer : record(outer.data ?? response.data);
+    const payload = await teamorouterRequest(() => axios.get(aiApiUrl(config, `/videos?${params.toString()}`), { headers: aiHeaders(config) }), "读取远端任务失败");
+    const outer = record(payload);
+    const root = Array.isArray(outer.data) ? outer : record(outer.data ?? payload);
     const tasks = (Array.isArray(root.data) ? root.data : []).map((item) => normalizeVideoResponse(item) as TeamorouterRemoteTask);
     return { tasks, nextCursor: text(root.last_id), hasMore: root.has_more === true };
 }
 
 export async function getTeamorouterRemoteRequest(config: AiConfig, model: string, id: string) {
-    const response = await axios.get(aiApiUrl(config, `/videos/${encodeURIComponent(id)}/request?model=${encodeURIComponent(model)}`), { headers: aiHeaders(config) });
-    return response.data;
+    return teamorouterRequest(() => axios.get(aiApiUrl(config, `/videos/${encodeURIComponent(id)}/request?model=${encodeURIComponent(model)}`), { headers: aiHeaders(config) }), "读取远端参数失败");
 }
 
 export async function deleteTeamorouterRemoteTask(config: AiConfig, model: string, id: string) {
-    const response = await axios.delete(aiApiUrl(config, `/videos/${encodeURIComponent(id)}?model=${encodeURIComponent(model)}`), { headers: aiHeaders(config) });
-    const payload = record(response.data);
-    if (typeof payload.code === "number" && payload.code !== 0) throw new VideoRequestError(text(payload.msg, payload.message) || "删除远端任务失败");
+    await teamorouterRequest(() => axios.delete(aiApiUrl(config, `/videos/${encodeURIComponent(id)}?model=${encodeURIComponent(model)}`), { headers: aiHeaders(config) }), "删除远端任务失败");
+}
+
+async function fetchTeamorouterRemoteContent(config: AiConfig, model: string, id: string) {
+    const url = teamorouterRemoteContentUrl(config, model, id);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        const response = await fetch(url, { headers: aiHeaders(config) });
+        if (response.status === 409 && attempt < 2) {
+            await delay(1500 * (attempt + 1));
+            continue;
+        }
+        if (response.status === 409) throw new VideoRequestError("视频仍未完成，请稍后刷新");
+        if (response.status === 404) throw new VideoRequestError("视频已过期、删除或不可访问");
+        if (!response.ok) throw new VideoRequestError(`视频下载失败：${response.status}`);
+        const blob = await response.blob();
+        if (blob.type.includes("json")) {
+            const payload: unknown = await blob.text().then((text) => JSON.parse(text)).catch(() => null);
+            throw new VideoRequestError(upstreamErrorText(payload) || "视频下载失败", payload);
+        }
+        if (!blob.size || blob.type.startsWith("text/")) throw new VideoRequestError("视频下载失败");
+        return blob;
+    }
+    throw new VideoRequestError("视频仍未完成，请稍后刷新");
 }
 
 export async function downloadTeamorouterRemoteVideo(config: AiConfig, model: string, id: string) {
-    const response = await fetch(teamorouterRemoteContentUrl(config, model, id), { headers: aiHeaders(config) });
-    if (response.status === 409) throw new VideoRequestError("视频仍未完成，请稍后刷新");
-    if (response.status === 404) throw new VideoRequestError("视频已过期、删除或不可访问");
-    if (!response.ok) throw new VideoRequestError(`视频下载失败：${response.status}`);
-    const blob = await response.blob();
+    const blob = await fetchTeamorouterRemoteContent(config, model, id);
     const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = objectUrl;
     anchor.download = `teamo-${id}.mp4`;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    try {
+        return await uploadMediaFile(blob, "generated-video", `teamorouter-remote:${model}:${id}`);
+    } catch {
+        return null;
+    }
 }

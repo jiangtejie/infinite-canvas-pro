@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -92,5 +93,60 @@ func TestVideoProxyRequestHeadersForwardIdempotencyKey(t *testing.T) {
 	}
 	if got := target.Header.Get("Content-Type"); got != "application/json" {
 		t.Fatalf("Content-Type = %q", got)
+	}
+}
+
+func TestTeamorouterVideoProxyPreservesUpstreamErrors(t *testing.T) {
+	for _, channel := range teamorouterChannels() {
+		for _, endpoint := range []string{"/videos", "/videos/quote", "/videos/v1/request", "/videos/v1/content?variant=video", "/videos/conversations"} {
+			if !isTeamorouterVideoProxy(channel, endpoint) {
+				t.Fatalf("%s endpoint %q should preserve upstream status", channel.BaseURL, endpoint)
+			}
+		}
+		if isTeamorouterVideoProxy(channel, "/images/generations") {
+			t.Fatalf("%s image endpoint should not preserve video status", channel.BaseURL)
+		}
+	}
+	google := model.ModelChannel{Protocol: service.ModelChannelProtocolGemini, BaseURL: "https://generativelanguage.googleapis.com", APIKey: "k"}
+	if isTeamorouterVideoProxy(google, "/videos") {
+		t.Fatal("google channel should not use teamorouter status passthrough")
+	}
+}
+
+func TestPayloadHasNeedsConsent(t *testing.T) {
+	for _, payload := range []string{
+		`{"needs_consent":{}}`,
+		`{"data":{"needs_consent":{}}}`,
+		`{"status":"needs_consent"}`,
+		`{"error":{"code":"needs_consent","message":"confirm"}}`,
+	} {
+		if !payloadHasNeedsConsent([]byte(payload)) {
+			t.Fatalf("payload %s should be treated as needs_consent", payload)
+		}
+	}
+	for _, payload := range []string{`{"error":{"code":"invalid_request"}}`, `{"status":"queued"}`, ``} {
+		if payloadHasNeedsConsent([]byte(payload)) {
+			t.Fatalf("payload %s should not be treated as needs_consent", payload)
+		}
+	}
+}
+
+func TestWriteUpstreamResponseForwardsStatusAndRetryAfter(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	header := http.Header{}
+	header.Set("Content-Type", "application/json")
+	header.Set("Retry-After", "5")
+	writeUpstreamResponse(recorder, http.StatusTooManyRequests, header, []byte(`{"error":{"code":"rate_limited"}}`))
+	if recorder.Code != http.StatusTooManyRequests {
+		t.Fatalf("status = %d, want 429", recorder.Code)
+	}
+	if got := recorder.Header().Get("Retry-After"); got != "5" {
+		t.Fatalf("Retry-After = %q, want 5", got)
+	}
+	if got := recorder.Header().Get("Content-Type"); got != "application/json" {
+		t.Fatalf("Content-Type = %q", got)
+	}
+	if !strings.Contains(recorder.Body.String(), "rate_limited") {
+		t.Fatalf("body = %s", recorder.Body.String())
 	}
 }

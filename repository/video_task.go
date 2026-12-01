@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"errors"
+
 	"github.com/jiangtejie/infinite-canvas-pro/model"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -78,6 +80,22 @@ func GetUserVideoTask(userID string, id string) (model.VideoTask, bool, error) {
 	err = db.First(&task, "user_id = ? AND (id = ? OR upstream_task_id = ? OR upstream_video_id = ?)", userID, id, id, id).Error
 	if err != nil {
 		return model.VideoTask{}, false, nil
+	}
+	return task, true, nil
+}
+
+func GetUserVideoTaskByIdempotencyKey(userID string, key string) (model.VideoTask, bool, error) {
+	db, err := DB()
+	if err != nil {
+		return model.VideoTask{}, false, err
+	}
+	var task model.VideoTask
+	err = db.First(&task, "user_id = ? AND idempotency_key = ?", userID, key).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.VideoTask{}, false, nil
+	}
+	if err != nil {
+		return model.VideoTask{}, false, err
 	}
 	return task, true, nil
 }

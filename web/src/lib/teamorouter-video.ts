@@ -119,6 +119,11 @@ export function teamorouterSmartDuration(spec: TeamorouterVideoModelSpec) {
     return spec.durations.map((value) => value.trim()).find((value) => value === "-1" || value.toLowerCase() === "auto") || "";
 }
 
+function mediaFormatIssue(type: string | undefined, name: string | undefined, allowed: RegExp) {
+    const hint = `${type || ""} ${name || ""}`.toLowerCase().trim();
+    return Boolean(hint) && !hint.includes("*") && !allowed.test(hint);
+}
+
 export function teamorouterVideoIssue({ config, spec, prompt, references, videoReferences, audioReferences, firstFrame, lastFrame }: {
     config: AiConfig;
     spec: TeamorouterVideoModelSpec;
@@ -151,6 +156,7 @@ export function teamorouterVideoIssue({ config, spec, prompt, references, videoR
     if (videoReferences.length > TEAMOROUTER_REFERENCE_LIMITS.videos) return `参考视频最多 ${TEAMOROUTER_REFERENCE_LIMITS.videos} 个`;
     let totalVideoMs = 0;
     for (const video of videoReferences) {
+        if (mediaFormatIssue(video.type, video.name, /mp4|quicktime|mov/)) return "参考视频仅支持 MP4/MOV";
         if (video.bytes && video.bytes > TEAMOROUTER_REFERENCE_LIMITS.videoMaxBytes) return "参考视频超过 50MB";
         if (video.durationMs) {
             if (video.durationMs < 2000 || video.durationMs > TEAMOROUTER_REFERENCE_LIMITS.maxDurationMs) return "参考视频时长需要在 2-15 秒之间";
@@ -161,8 +167,14 @@ export function teamorouterVideoIssue({ config, spec, prompt, references, videoR
     if (audioReferences.length && !spec.audioInput) return "当前模型不支持参考音频";
     if (audioReferences.length && !references.length && !videoReferences.length && !firstFrame && !lastFrame) return "参考音频需要同时提供参考图片或参考视频";
     if (audioReferences.length > TEAMOROUTER_REFERENCE_LIMITS.audios) return `参考音频最多 ${TEAMOROUTER_REFERENCE_LIMITS.audios} 个`;
+    let totalAudioMs = 0;
     for (const audio of audioReferences) {
-        if (audio.durationMs && (audio.durationMs < 2000 || audio.durationMs > TEAMOROUTER_REFERENCE_LIMITS.maxDurationMs)) return "参考音频时长需要在 2-15 秒之间";
+        if (mediaFormatIssue(audio.type, audio.name, /mpeg|mp3|wav/)) return "参考音频仅支持 MP3/WAV";
+        if (audio.durationMs) {
+            if (audio.durationMs < 2000 || audio.durationMs > TEAMOROUTER_REFERENCE_LIMITS.maxDurationMs) return "参考音频时长需要在 2-15 秒之间";
+            totalAudioMs += audio.durationMs;
+        }
     }
+    if (totalAudioMs > TEAMOROUTER_REFERENCE_LIMITS.totalDurationMs) return "参考音频总时长不能超过 15 秒";
     return null;
 }

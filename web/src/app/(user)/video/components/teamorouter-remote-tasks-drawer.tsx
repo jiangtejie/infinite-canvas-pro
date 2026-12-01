@@ -35,6 +35,8 @@ export function TeamorouterRemoteTasksDrawer({ open, config, model, onClose, onR
     const [conversationHasMore, setConversationHasMore] = useState(false);
     const [conversationLoading, setConversationLoading] = useState(false);
     const [selectedConversationId, setSelectedConversationId] = useState("");
+    const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+    const [now, setNow] = useState(0);
 
     const load = useCallback(async (after = "") => {
         setLoading(true);
@@ -44,6 +46,7 @@ export function TeamorouterRemoteTasksDrawer({ open, config, model, onClose, onR
             setTasks((value) => after ? [...value, ...page.tasks] : page.tasks);
             setCursor(page.nextCursor);
             setHasMore(page.hasMore);
+            setNow(Date.now());
         } catch (reason) {
             setError(reason instanceof Error ? reason.message : "读取远端任务失败");
         } finally {
@@ -79,6 +82,10 @@ export function TeamorouterRemoteTasksDrawer({ open, config, model, onClose, onR
     const createConversation = async (queueIds: string[] = []) => {
         const title = (await ask({ title: "新建会话", description: "用于组织同一创作线的远端任务。", placeholder: "会话名称" }))?.trim();
         if (!title) return "";
+        if (title.length > 40) {
+            message.error("会话名称最多 40 个字符");
+            return "";
+        }
         try {
             const created = await createTeamorouterConversation(config, model, { id: `conv_${nanoid()}`, title, queueIds });
             setConversations((value) => [created, ...value]);
@@ -95,6 +102,10 @@ export function TeamorouterRemoteTasksDrawer({ open, config, model, onClose, onR
     const renameConversation = async (item: TeamorouterConversation) => {
         const title = (await ask({ title: "重命名会话", defaultValue: item.title, placeholder: "会话名称" }))?.trim();
         if (!title || title === item.title) return;
+        if (title.length > 40) {
+            message.error("会话名称最多 40 个字符");
+            return;
+        }
         try {
             await renameTeamorouterConversation(config, model, item.id, title);
             setConversations((value) => value.map((current) => current.id === item.id ? { ...current, title } : current));
@@ -119,7 +130,10 @@ export function TeamorouterRemoteTasksDrawer({ open, config, model, onClose, onR
         if (!task.id) return;
         setActingId(task.id);
         try {
-            if (kind === "download") await downloadTeamorouterRemoteVideo(config, model, task.id);
+            if (kind === "download") {
+                const media = await downloadTeamorouterRemoteVideo(config, model, task.id);
+                if (media) setMediaUrls((value) => ({ ...value, [task.id]: media.url }));
+            }
             if (kind === "restore") {
                 const payload = await getTeamorouterRemoteRequest(config, model, task.id);
                 await onRestore(parseTeamorouterRemoteRequest(payload, task));
@@ -129,6 +143,11 @@ export function TeamorouterRemoteTasksDrawer({ open, config, model, onClose, onR
                 if (!ok) return;
                 await deleteTeamorouterRemoteTask(config, model, task.id);
                 setTasks((value) => value.filter((item) => item.id !== task.id));
+                setMediaUrls((value) => {
+                    const next = { ...value };
+                    delete next[task.id];
+                    return next;
+                });
                 message.success("远端任务已删除");
             }
         } catch (reason) {
@@ -182,6 +201,7 @@ export function TeamorouterRemoteTasksDrawer({ open, config, model, onClose, onR
                             const deletable = COMPLETED.includes(status) || FAILED.includes(status);
                             const downloadable = COMPLETED.includes(status);
                             const expiry = task.expires_at ? new Date(task.expires_at * 1000).toLocaleString() : "";
+                            const expired = Boolean(task.expires_at && now > 0 && task.expires_at * 1000 <= now);
                             return (
                                 <div key={task.id} className="rounded-xl border border-border/60 p-3">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -189,6 +209,7 @@ export function TeamorouterRemoteTasksDrawer({ open, config, model, onClose, onR
                                             <div className="truncate text-sm font-medium">{task.prompt || task.id}</div>
                                             <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                                                 <Tag>{task.status || "unknown"}</Tag>
+                                                {expired ? <Tag color="red">已过期</Tag> : null}
                                                 <span>{task.model || model}</span>
                                                 {task.seconds ? <span>{task.seconds}s</span> : null}
                                                 {task.size ? <span>{task.size}</span> : null}
@@ -203,6 +224,7 @@ export function TeamorouterRemoteTasksDrawer({ open, config, model, onClose, onR
                                         </div>
                                     </div>
                                     {task.error?.message ? <div className="mt-2 text-xs text-red-500">{task.error.message}</div> : null}
+                                    {mediaUrls[task.id] ? <video src={mediaUrls[task.id]} controls className="mt-2 max-h-56 w-full rounded-lg bg-black" /> : null}
                                 </div>
                             );
                         })}

@@ -42,7 +42,20 @@ export async function cacheProtectedVideo(config: AiConfig, model: string, task:
     if (!isCompletedVideoStatus(task.status) || task.storageKey || (!needsTaskContent && !needsContentURL)) return task;
     const taskId = task.task_id || task.id || task.video_id || "";
     const variant = isTeamoVideoConfig(requestConfig) ? "&variant=video" : "";
-    const response: Response = contentResponse ?? await withRequestTimeout(VIDEO_CONTENT_TIMEOUT_MS, contentRequest?.signal ?? undefined, (signal) => fetch(contentRequest ? url : `${aiApiUrl(requestConfig, `/videos/${encodeURIComponent(taskId)}/content`)}?model=${encodeURIComponent(model)}${variant}`, { ...(contentRequest || { headers: aiHeaders(requestConfig) }), signal }));
+    const response: Response = contentResponse ?? await withRequestTimeout(VIDEO_CONTENT_TIMEOUT_MS, contentRequest?.signal ?? undefined, async (signal) => {
+        const contentUrl = contentRequest ? url : `${aiApiUrl(requestConfig, `/videos/${encodeURIComponent(taskId)}/content`)}?model=${encodeURIComponent(model)}${variant}`;
+        let fetched: Response | null = null;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+            fetched = await fetch(contentUrl, { ...(contentRequest || { headers: aiHeaders(requestConfig) }), signal });
+            if (fetched.status === 409 && isTeamoVideoConfig(requestConfig) && attempt < 2) {
+                await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+                continue;
+            }
+            break;
+        }
+        if (!fetched) throw new VideoRequestError("视频内容下载失败：409", task);
+        return fetched;
+    });
     if (!response.ok) throw new VideoRequestError(`视频内容下载失败：${response.status}`, task);
     const blob = await response.blob();
     const translatedContent = task.parameter_translation && !url;

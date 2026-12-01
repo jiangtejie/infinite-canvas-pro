@@ -11,6 +11,7 @@ type VideoTask struct {
 	WorkflowRef                  string  `json:"workflowRef,omitempty"`
 	Source                       string  `json:"source" gorm:"index"`
 	SourceID                     string  `json:"source_id" gorm:"index"`
+	IdempotencyKey               string  `json:"idempotencyKey,omitempty" gorm:"index"`
 	UpstreamTaskID               string  `json:"upstreamTaskId" gorm:"index"`
 	UpstreamVideoID              string  `json:"upstreamVideoId" gorm:"index"`
 	Status                       string  `json:"status" gorm:"index:idx_video_tasks_status_created_at,priority:1"`

@@ -70,7 +70,7 @@ test("TeamoRouter 远端全链路 mock", async () => {
         await archiveTeamorouterConversation(config, "m", "c1");
         await deleteTeamorouterRemoteTask(config, "m", "v1");
 
-        const created = await createTeamorouterVideoTaskFlow({ config, model: "m", body: { model: "m", prompt: "p", seconds: "8", size: "1280x720" }, input: { references: [], videoReferences: [], audioReferences: [], firstFrame: null, lastFrame: null }, options: { clientTaskId: "client-e2e", conversationId: "c1", parentQueueId: "v0" }, startedAt: Date.now() });
+        const created = await createTeamorouterVideoTaskFlow({ config, model: "m", body: { model: "m", prompt: "p", seconds: "8", size: "1280x720" }, input: { references: [], videoReferences: [], audioReferences: [], firstFrame: null, lastFrame: null }, options: { clientTaskId: "client-e2e", conversationId: "c1", parentQueueId: "v0" } });
         assert.equal(created.task.id, "v1");
         assert.ok(calls.some((call) => call.url.includes("/videos/quote")));
         assert.ok(calls.some((call) => call.method === "POST" && call.url.endsWith("/videos") && call.key === "teamorouter-client-e2e"));
