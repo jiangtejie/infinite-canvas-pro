@@ -879,7 +879,7 @@ function VideoWorkbench() {
         pollPendingLogsOnceRef.current = pollPendingLogsOnce;
     });
 
-    const previewGenerationLog = useCallback(async (item: GenerationLog | Awaited<ReturnType<typeof listCanvasHistory>>[number], active = () => true) => {
+    const previewGenerationLog = useCallback(async (item: GenerationLog | Awaited<ReturnType<typeof listCanvasHistory>>[number], active: () => boolean = () => true) => {
         const log = "config" in item ? item : null;
         if (!(await confirmDraftOverwrite(log?.id)) || !active()) return;
         setPreviewLog(log);

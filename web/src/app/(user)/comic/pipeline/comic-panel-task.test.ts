@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { CanvasImageTask } from "@/services/api/image/types";
-import type { ComicPanelTask } from "../types";
+import type { ComicPanelTask, ComicProject } from "../types";
 import { createComicProject } from "../utils/comic-project";
 import { runComicPanelGeneration, runComicPromptImage, type ComicImageTaskPort } from "./comic-panel-task";
 
@@ -10,7 +10,7 @@ function projectWithPage() {
     return createComicProject({ title: "任务", format: "page", direction: "rtl" });
 }
 
-function projectWithPanelTask(task: ComicPanelTask) {
+function projectWithPanelTask(task: ComicPanelTask): ComicProject {
     const project = projectWithPage();
     return {
         ...project,

@@ -46,7 +46,7 @@ function HistoryDetail({ item, close }: { item: HistoryItem; close: () => void }
             if (!input) throw new Error("媒体不可用");
             const stored = media.storageKey ? { ...media, url: media.url || "" } : item.kind === "image" ? await uploadImage(input) : await uploadMediaFile(input, "video");
             if (currentAccountId() !== owner) return;
-            const { storageKey, url, width, height, bytes, mimeType } = stored;
+            const { storageKey, url, width = 0, height = 0, bytes = 0, mimeType = "" } = stored;
             useAssetStore.getState().addAsset({ kind: item.kind, title: item.prompt.slice(0, 16) || "生成结果", tags: [], source: item.source,
                 coverUrl: item.kind === "image" ? url : "", metadata: { prompt: item.prompt, source: "history" },
                 data: { storageKey, width, height, bytes, mimeType, ...(item.kind === "image" ? { dataUrl: url } : { url }) } });

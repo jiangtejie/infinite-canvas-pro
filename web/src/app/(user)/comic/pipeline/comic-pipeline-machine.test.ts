@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createComicPanel, createComicProject, updateComicPage, updateComicPanel } from "../utils/comic-project";
+import { createComicProject, updateComicPage, updateComicPanel } from "../utils/comic-project";
 import { comicPipelineOutcome, comicPipelinePageApprovable, comicPipelinePageIssues, comicPipelinePageStatus, comicPipelineProgress } from "./comic-pipeline-machine";
 
 function onePageProject() {

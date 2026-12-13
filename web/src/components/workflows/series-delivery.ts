@@ -32,7 +32,7 @@ export const seriesDeliveryGapLabels: Record<SeriesDeliveryGapReason, string> = 
  * `hasMedia` 由工作台结合会话结果、采用媒体和图片历史判断；省略时按采用图存在判断。
  */
 export function seriesDeliveryGaps(items: SeriesPromptDraft[], hasMedia?: (item: SeriesPromptDraft) => boolean): SeriesDeliveryGap[] {
-    return items.flatMap((item, index) => {
+    return items.flatMap((item, index): SeriesDeliveryGap[] => {
         const base = { id: item.id, number: index + 1, title: item.title || `第 ${index + 1} 张` };
         if (item.status === "draft" || item.status === "running") return [{ ...base, reason: "pending" as const }];
         if (item.status === "failed") return [{ ...base, reason: "failed" as const }];

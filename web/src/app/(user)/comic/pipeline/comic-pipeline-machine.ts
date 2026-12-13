@@ -1,4 +1,4 @@
-import type { ComicPage, ComicPipelineState, ComicProject } from "../types";
+import type { ComicPage, ComicProject } from "../types";
 import { comicPageIssues } from "../utils/comic-project";
 
 export type ComicPagePipelineStatus = "queued" | "generating" | "composing" | "ready" | "approved" | "changes" | "failed";

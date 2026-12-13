@@ -15,7 +15,7 @@ const load = new Function("exports", "require", ts.transpileModule(source, {
 const id = "client_workflow_image_task_parent_0";
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 function setup(seriesDraftId?: string) {
-    let log = { id: "log", workflowId: "wf", createdAt: 1, status: "生成中", images: [], references: [], task: { id, seriesDraftId, seriesWorkflowId: "wf" } } as ImageHistoryLog;
+    let log = { id: "log", workflowId: "wf", createdAt: 1, status: "生成中", images: [], references: [], task: { id, seriesDraftId, seriesWorkflowId: "wf" } } as unknown as ImageHistoryLog;
     let tasks: WorkflowTask[] = [];
     const events: unknown[] = [];
     const api = { poll: async (): Promise<unknown[]> => [], stopped: false };
