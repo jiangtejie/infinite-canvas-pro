@@ -4,11 +4,15 @@ import { WandSparkles } from "lucide-react";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { selectRemixImageReturn } from "@/lib/remix-image-handoff";
+import { selectSeriesImageReturn } from "@/lib/series-image-handoff";
+import { readWork } from "@/lib/remix-works";
+import { readFileAsDataUrl } from "@/lib/image-utils";
+import { workReferenceImage } from "../works/works-delivery";
 import { listCanvasHistory } from "../canvas/utils/generation-history";
 import dynamic from "next/dynamic";
 import { App, Drawer } from "antd";
 import { currentAccountId } from "@/lib/account-storage";
-import { adoptImageCandidate, findWorkspaceImage, getSelectedImageResult, imageRevisionInput, loadImageWorkspaceSource, readImageWorkspaceSource, sameImageWorkspaceSource, type ImageSelection, type ImageWorkspaceSource } from "./workspace";
+import { adoptImageCandidate, findWorkspaceImage, getSelectedImageResult, imageRevisionInput, parseImageWorkspaceHandoffKey, readImageWorkspaceSource, sameImageWorkspaceSource, type ImageSelection, type ImageWorkspaceSource } from "./workspace";
 import { ImageRevisionPanel } from "./components/image-revision-panel";
 
 import type { WorkbenchLayout } from "@/components/workbench-header";
@@ -58,12 +62,20 @@ export default function ImagePage() {
 }
 
 function ImageWorkbenchRoute({ owner }: { owner: string }) {
-    const sourceKey = useSearchParams().get("remixHandoff") || undefined;
-    return <ImageWorkbench key={`${owner}:${sourceKey || ""}`} sourceKey={sourceKey} />;
+    const params = useSearchParams();
+    const remixId = params.get("remixHandoff");
+    const seriesId = remixId ? undefined : params.get("seriesHandoff");
+    const workId = remixId || seriesId ? undefined : params.get("work") || undefined;
+    const sourceKey = remixId ? `remix:${remixId}` : seriesId ? `series:${seriesId}` : undefined;
+    return <ImageWorkbench key={`${owner}:${sourceKey || (workId ? `work:${workId}` : "")}`} sourceKey={sourceKey} workId={workId} />;
 }
 
-function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
+function ImageWorkbench({ sourceKey, workId }: { sourceKey?: string; workId?: string }) {
+    const router = useRouter();
+    const [returned, setReturned] = useState(false);
+    const [returning, setReturning] = useState(false);
     const params = useSearchParams();
+    const handoff = parseImageWorkspaceHandoffKey(sourceKey);
     const reuse = params.get("reuse");
     const canvasHistory = params.get("canvasHistory");
     const historySyncRef = useRef<Promise<GenerationLog[]>>(Promise.resolve([]));
@@ -121,6 +133,7 @@ function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
     const [previewLog, setPreviewLog] = useState<GenerationLog | null>(null);
     const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
     const [draftReady, setDraftReady] = useState(false);
+    const workReferenceLoaded = useRef("");
     const [now, setNow] = useState(() => Date.now());
     const [workflowButtonPosition, setWorkflowButtonPosition] = useState({ x: 0, y: 0 });
     const workflowButtonRef = useRef<HTMLButtonElement>(null);
@@ -191,15 +204,15 @@ function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
         void (async () => {
             const incoming = sourceKey ? await readImageWorkspaceSource(sourceKey) : null;
             if (!active()) return;
-            const initialImage = incoming ? await loadImageWorkspaceSource(incoming) : null;
-            if (!active()) return;
-            if (sourceKey && (!incoming || !initialImage)) {
+            const initialImage = incoming?.image;
+            if (sourceKey && !incoming) {
                 message.warning("当前账号下无法打开来源图片");
                 return;
             }
             const [draft, selected] = await Promise.all([readWorkbenchDraft(sourceKey), readImageSelection(sourceKey)]);
             if (!active()) return;
-            setSource(incoming ?? undefined);
+            setSource(incoming?.source);
+            setReturned(Boolean(incoming?.returned));
             setSourceImage(initialImage ?? undefined);
             setParentImageId(draft?.parentImageId || initialImage?.id);
             setSelection(selected);
@@ -208,6 +221,25 @@ function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
                 setReferences(draft.references);
             }
             setDraftReady(true);
+            // 从我的作品继续：首图追加为参考图，保留草稿已有参考，只加一次且不自动生成。
+            if (workId && workReferenceLoaded.current !== workId) {
+                workReferenceLoaded.current = workId;
+                try {
+                    const work = await readWork(currentAccountId(), workId);
+                    if (!active()) return;
+                    const blob = work?.images[0];
+                    if (!work || !blob) {
+                        message.warning("当前账号下无法打开作品");
+                        return;
+                    }
+                    const dataUrl = await readFileAsDataUrl(new File([blob], "work", { type: blob.type }));
+                    if (!active()) return;
+                    const reference = workReferenceImage(work, dataUrl);
+                    setReferences(value => value.some(item => item.id === reference.id) ? value : [...value, reference]);
+                } catch {
+                    if (active()) message.warning("当前账号下无法打开作品");
+                }
+            }
         })().catch(() => {
             if (!active()) return;
             if (sourceKey) message.error("来源图片读取失败");
@@ -216,7 +248,7 @@ function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
         return () => {
             cancelled = true;
         };
-    }, [isUserReady, token, userId, sourceKey]);
+    }, [isUserReady, token, userId, sourceKey, workId]);
 
     useEffect(() => {
         if (!isUserReady || !draftReady) return;
@@ -472,6 +504,24 @@ function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
         void saveImageSelection(next, sourceKey).catch(() => { if (accountIsActive()) message.error("采用结果保存失败"); });
     };
 
+    const returnAdoptedImage = async () => {
+        if (!handoff || !source || !adopted || returned || returning || !accountIsActive()) return;
+        setReturning(true);
+        try {
+            const { dataUrl: content, storageKey, width, height, bytes, mimeType } = adopted.image;
+            const media = { content, storageKey, width, height, bytes, mimeType };
+            // 系列回写按图片历史 id 采用，不重新生成；画布回写沿用原媒体身份。
+            const href = handoff.kind === "series" ? await selectSeriesImageReturn(handoff.id, { ...media, resultId: adopted.image.id }) : await selectRemixImageReturn(handoff.id, media);
+            if (!accountIsActive()) return;
+            setReturned(true);
+            router.push(href);
+        } catch (error) {
+            if (accountIsActive()) message.error(toErrorMessage(error, handoff.kind === "series" ? "无法返回系列，候选仍保留在图片历史" : "无法返回画布，候选仍保留在图片历史"));
+        } finally {
+            setReturning(false);
+        }
+    };
+
     const openMaskEdit = (log: Pick<GenerationLog, "config" | "model" | "task" | "revision">, image: GeneratedImage) => {
         if (!draftReady || !accountIsActive() || (source && !sameImageWorkspaceSource(log.revision?.source, source))) return;
         const nextModel = log.config.imageModel || log.model || model;
@@ -658,6 +708,7 @@ function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
         downloadImage,
         addResultToReferences,
         saveResultToAssets,
+        saveResultAsWork,
         syncResultImage,
         syncLogImage,
         deleteSelectedLogs,
@@ -904,6 +955,7 @@ function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
             onMaskEdit={openMaskEdit}
             onDownload={downloadImage}
             onSaveAsset={saveResultToAssets}
+            onSaveWork={saveResultAsWork}
             syncingImageIds={syncingImageIds}
             onSyncResult={syncResultImage}
             onSyncLog={syncLogImage}
@@ -947,7 +999,10 @@ function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
                 <ImageRevisionPanel parent={parent?.image} original={original} adopted={adopted?.image}
                     onClear={parentImageId && !source ? () => setParentImageId(undefined) : undefined}
                     onMaskEdit={parent ? () => openMaskEdit({ config: effectiveConfig, model, revision: parent.revision || (source ? { parentImageId: parent.image.id, rootImageId: parent.image.id, instruction: "", source } : undefined) }, parent.image) : undefined}
-                    onContinue={continueImage} />
+                    onContinue={continueImage}
+                    onReturn={handoff && source && !returned ? () => void returnAdoptedImage() : undefined}
+                    returnLabel={handoff?.kind === "series" ? "将采用的图片返回系列" : undefined}
+                    returning={returning} />
                 {resultsPanel}
             </div>} />
             {workbenchLayout === "side" ? (

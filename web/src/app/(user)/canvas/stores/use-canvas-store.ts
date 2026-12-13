@@ -7,7 +7,8 @@ import { buildFilmCanvasProject } from "../utils/film-canvas-project";
 import { buildComicCanvasProject } from "../utils/comic-canvas-project";
 import { buildImportedCanvasProject } from "../utils/canvas-project-import";
 import { CANVAS_STORE_KEY } from "@/lib/storage-keys";
-import { loadCanvasProjectState, removeCanvasProjectStorage, seedCanvasProjectRefs, writeCanvasProjects } from "../utils/canvas-project-storage";
+import { loadCanvasProjectState, readStoredCanvasProject, removeCanvasProjectStorage, seedCanvasProjectRefs, writeCanvasProjects } from "../utils/canvas-project-storage";
+import { currentAccountId } from "@/lib/account-storage";
 import { deleteImagePreviews } from "@/services/image-storage";
 import { deleteCanvasPrefs } from "../utils/canvas-prefs";
 import { getCanvasProject, listCanvasProjects, saveCanvasProject, syncCanvasProjects, type CanvasProjectSummary } from "@/services/api/canvas-tasks";
@@ -62,9 +63,10 @@ type CanvasStore = {
     createProject: (title?: string, options?: { agentConfig?: CanvasAgentConfig; pendingAgentRequest?: CanvasPendingAgentRequest }) => string;
     createFilmProject: (title?: string, options?: { id?: string; scriptPublicationId?: string }) => string;
     saveProjectNow: (id: string) => Promise<void>;
+    readImageReturnProjects: (id: string, ownerId: string) => Promise<CanvasProject[]>;
     createComicProject: (title?: string, pipeline?: ComicPipelineState) => string;
     importProject: (project: Partial<CanvasProject>) => string;
-    loadProject: (id: string) => Promise<CanvasProject | null>;
+    loadProject: (id: string, options?: { deferLocalSave?: boolean }) => Promise<CanvasProject | null>;
     renameProject: (id: string, title: string) => Promise<void>;
     deleteProjects: (ids: string[]) => void;
     updateProject: (id: string, patch: Partial<Pick<CanvasProject, "nodes" | "connections" | "chatSessions" | "activeChatId" | "agentConfig" | "autoTitlePending" | "backgroundMode" | "showImageInfo" | "showConnections" | "viewport" | "sidePanel" | "agentPanel" | "pendingAgentRequest" | "projectBrand" | "domain" | "film" | "comic">>) => void;
@@ -80,7 +82,7 @@ let saveSequence = 0;
 let queuedPersistState: PersistedCanvasState | null = null;
 let accountCanvasSyncEnabled = false;
 const projectSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const pendingProjectSaves = new Map<string, { token: string; project: CanvasProject }>();
+const pendingProjectSaves = new Map<string, { ownerId: string; token: string; project: CanvasProject }>();
 const savingProjects = new Set<string>();
 const projectSavePromises = new Map<string, Promise<void>>();
 const cloudSaveFailures = new Set<string>();
@@ -161,7 +163,7 @@ async function flushProjectSave(id: string) {
     if (savingProjects.has(id) || projectSaveTimers.has(id)) return;
     const pending = pendingProjectSaves.get(id);
     pendingProjectSaves.delete(id);
-    if (!pending || !accountCanvasSyncEnabled || useUserStore.getState().token !== pending.token) return;
+    if (!pending || !accountCanvasSyncEnabled || currentAccountId() !== pending.ownerId || useUserStore.getState().token !== pending.token) return;
 
     savingProjects.add(id);
     cloudSaveInFlight += 1;
@@ -200,7 +202,7 @@ function queueProjectSave(project: CanvasProject) {
         applySaveStatus();
         return;
     }
-    pendingProjectSaves.set(project.id, { token, project });
+    pendingProjectSaves.set(project.id, { ownerId: currentAccountId(), token, project });
     projectSaveTimers.set(
         project.id,
         setTimeout(() => {
@@ -294,12 +296,15 @@ const canvasStorage: PersistStorage<CanvasStore> = {
         queuedPersistState = nextState;
         const projects = nextState.projects;
         const sequence = ++saveSequence;
+        const ownerId = currentAccountId();
+        const token = useUserStore.getState().token;
         if (saveTimer) clearTimeout(saveTimer);
         localSaveStatus = "saving";
         applySaveStatus();
         saveTimer = setTimeout(() => {
             saveTimer = null;
-            void writeCanvasProjects(projects)
+            if (currentAccountId() !== ownerId || useUserStore.getState().token !== token) return;
+            void writeCanvasProjects(projects, ownerId)
                 .then(() => {
                     if (sequence !== saveSequence) return;
                     localSaveStatus = "saved";
@@ -362,7 +367,28 @@ export const useCanvasStore = create<CanvasStore>()(
                 queueProjectSave(project);
                 return project.id;
             },
+            readImageReturnProjects: async (id, ownerId) => {
+                const token = useUserStore.getState().token;
+                if (currentAccountId() !== ownerId) throw new Error("账号已切换");
+                const readCloud = async () => {
+                    if (!token) return null;
+                    const enabled = accountCanvasSyncEnabled || (await fetchUserConfig(token)).syncCapabilities?.userData === true;
+                    if (currentAccountId() !== ownerId || useUserStore.getState().token !== token) throw new Error("登录状态已变化");
+                    return enabled ? getCanvasProject(token, id) : null;
+                };
+                const [local, cloud] = await Promise.all([readStoredCanvasProject(ownerId, id), readCloud()]);
+                if (currentAccountId() !== ownerId || useUserStore.getState().token !== token) throw new Error("登录状态已变化");
+                // 同步开启时以云端完整数据为准；本地摘要不是可编辑快照。
+                const snapshots = [local, cloud].filter((project): project is CanvasProject => project != null && isLoadedProject(project));
+                if (!snapshots.length) throw new Error("原画布项目已不可用");
+                return snapshots;
+            },
             saveProjectNow: async (id) => {
+                const ownerId = currentAccountId();
+                const token = useUserStore.getState().token;
+                const checkSession = () => {
+                    if (currentAccountId() !== ownerId || useUserStore.getState().token !== token) throw new Error("登录状态已变化");
+                };
                 const project = get().projects.find((item) => item.id === id);
                 if (!project || !isLoadedProject(project)) throw new Error("画布项目尚未加载");
                 const timer = projectSaveTimers.get(id);
@@ -370,15 +396,18 @@ export const useCanvasStore = create<CanvasStore>()(
                 projectSaveTimers.delete(id);
                 pendingProjectSaves.delete(id);
                 await projectSavePromises.get(id);
+                checkSession();
                 if (saveTimer) clearTimeout(saveTimer);
                 saveTimer = null;
                 const state: PersistedCanvasState = { projects: get().projects };
-                queuedPersistState = null;
+                const latest = state.projects.find(item => item.id === id);
+                if (!latest || !isLoadedProject(latest)) throw new Error("画布项目尚未加载");
+                queuedPersistState = state;
                 const sequence = ++saveSequence;
                 localSaveStatus = "saving";
                 applySaveStatus();
                 try {
-                    await writeCanvasProjects(state.projects);
+                    await writeCanvasProjects(state.projects, ownerId);
                     if (sequence === saveSequence) localSaveStatus = "saved";
                 } catch (error) {
                     if (sequence === saveSequence) localSaveStatus = "error";
@@ -386,12 +415,13 @@ export const useCanvasStore = create<CanvasStore>()(
                 } finally {
                     applySaveStatus();
                 }
-                const token = useUserStore.getState().token;
+                checkSession();
                 if (token && accountCanvasSyncEnabled) {
                     cloudSaveInFlight += 1;
                     applySaveStatus();
                     try {
-                        await saveCanvasProject(token, get().projects.find((item) => item.id === id)!);
+                        await saveCanvasProject(token, latest);
+                        checkSession();
                         cloudSaveFailures.delete(id);
                     } catch (error) {
                         cloudSaveFailures.add(id);
@@ -428,20 +458,24 @@ export const useCanvasStore = create<CanvasStore>()(
                 queueProjectSave(project);
                 return project.id;
             },
-            loadProject: async (id) => {
+            loadProject: async (id, options) => {
                 const existing = get().projects.find((item) => item.id === id) || null;
                 if (existing && isLoadedProject(existing)) return existing;
                 const token = useUserStore.getState().token;
+                const ownerId = currentAccountId();
                 if (!token || failedProjectLoads.has(id)) return existing;
                 try {
                     const project = await getCanvasProject(token, id);
+                    if (currentAccountId() !== ownerId || useUserStore.getState().token !== token) return null;
                     failedProjectLoads.delete(id);
                     const merged: CanvasProject = { ...project, summary: existing?.summary, loaded: true };
-                    set((state) => ({
-                        projects: state.projects.some((item) => item.id === id)
+                    set((state) => {
+                        const projects = state.projects.some((item) => item.id === id)
                             ? state.projects.map((item) => (item.id === id ? merged : item))
-                            : [merged, ...state.projects],
-                    }));
+                            : [merged, ...state.projects];
+                        if (options?.deferLocalSave) queuedPersistState = { projects };
+                        return { projects };
+                    });
                     return merged;
                 } catch {
                     failedProjectLoads.add(id);
@@ -497,6 +531,9 @@ export const useCanvasStore = create<CanvasStore>()(
                 queueProjectSave(nextProject);
             },
             syncWithRemote: async (token, syncEnabled) => {
+                const ownerId = currentAccountId();
+                const sameSession = () => currentAccountId() === ownerId && useUserStore.getState().token === token;
+                if (!sameSession()) return;
                 accountCanvasSyncEnabled = syncEnabled;
                 if (!syncEnabled) {
                     syncFailed = false;
@@ -507,6 +544,7 @@ export const useCanvasStore = create<CanvasStore>()(
                 const remoteSummaries = await listCanvasProjects(token).catch(
                     () => null,
                 );
+                if (!sameSession()) return;
                 if (!remoteSummaries) {
                     syncFailed = true;
                     applySaveStatus();
@@ -520,6 +558,7 @@ export const useCanvasStore = create<CanvasStore>()(
                 );
                 if (localOnly.length) {
                     await syncCanvasProjects(token, localOnly).catch(() => undefined);
+                    if (!sameSession()) return;
                 }
                 const projects = remoteSummaries.length
                     ? mergeCanvasProjectSummaries(remoteSummaries, localProjects)
@@ -578,7 +617,7 @@ export const useCanvasStore = create<CanvasStore>()(
                         cloudSaveFailures.delete(id);
                         return;
                     }
-                    pendingProjectSaves.set(id, { token, project });
+                    pendingProjectSaves.set(id, { ownerId: currentAccountId(), token, project });
                     void flushProjectSave(id);
                 });
                 applySaveStatus();

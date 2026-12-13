@@ -1,7 +1,7 @@
 "use client";
 
 import { Dropdown, Image, Tag } from "antd";
-import { CloudUpload, Download, FolderPlus, ImagePlus, MoreHorizontal, SlidersHorizontal } from "lucide-react";
+import { BookmarkPlus, CloudUpload, Download, FolderPlus, ImagePlus, MoreHorizontal, SlidersHorizontal } from "lucide-react";
 
 import { FailedResultCard, MediaResultCard, PendingMediaCard, TaskActionButton, TaskIconButton, TaskProgressState, TaskPromptBlock, TaskStatusTag, formatTaskTime } from "@/components/workbench/task-result";
 import { formatBytes, formatDuration } from "@/lib/image-utils";
@@ -51,6 +51,7 @@ export function ResultImageCard({
     onMaskEdit,
     onDownload,
     onSaveAsset,
+    onSaveWork,
     syncing,
     onSync,
 }: {
@@ -65,6 +66,7 @@ export function ResultImageCard({
     onMaskEdit: () => void;
     onDownload: (image: GeneratedImage, index: number) => void;
     onSaveAsset: (image: GeneratedImage, index: number, prompt: string) => void;
+    onSaveWork: (image: GeneratedImage, index: number, prompt: string) => void;
     syncing: boolean;
     onSync: (image: GeneratedImage) => void;
 }) {
@@ -76,6 +78,7 @@ export function ResultImageCard({
         { key: "reuse", icon: <SlidersHorizontal className="size-3.5" />, label: "复用配置" },
         ...(image.storageKey?.startsWith("server:") ? [] : [{ key: "sync", icon: <CloudUpload className="size-3.5" />, label: "同步到云端", disabled: syncing }]),
         { key: "asset", icon: <FolderPlus className="size-3.5" />, label: "保存到我的素材" },
+        { key: "work", icon: <BookmarkPlus className="size-3.5" />, label: "保存为作品" },
         { key: "download", icon: <Download className="size-3.5" />, label: "下载图片" },
     ];
 
@@ -108,6 +111,7 @@ export function ResultImageCard({
                                 else if (key === "reuse") onReuseConfig(result);
                                 else if (key === "sync") onSync(image);
                                 else if (key === "asset") void onSaveAsset(image, index, result.prompt);
+                                else if (key === "work") void onSaveWork(image, index, result.prompt);
                                 else if (key === "download") onDownload(image, index);
                             },
                         }}

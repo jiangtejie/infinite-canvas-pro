@@ -6,7 +6,8 @@ import { CANVAS_STORE_KEY } from "@/lib/storage-keys";
 import type { CanvasProject } from "../stores/use-canvas-store";
 
 // 每个画布单独一个 IndexedDB 键，任一改动只写变化的那份，不再序列化整个画布库。
-const store = localforage.createInstance({ name: "infinite-canvas", storeName: "canvas_projects" });
+export const canvasProjectStorage = localforage.createInstance({ name: "infinite-canvas", storeName: "canvas_projects" });
+const store = canvasProjectStorage;
 const persistedProjects = new Map<string, CanvasProject>();
 let persistedOwner = "";
 
@@ -132,12 +133,13 @@ export async function loadCanvasProjectState(): Promise<CanvasProject[] | null> 
 
 let writeQueue: Promise<void> = Promise.resolve();
 
-/** 只写引用发生变化的画布，并删除已经从列表移除的项目。 */
-export function writeCanvasProjects(projects: CanvasProject[]) {
-    const task = writeQueue.then(async () => {
-        await waitForUserStoreHydration();
-        await writeCanvasProjectsNow(currentAccountId(), projects);
-    });
+export function readStoredCanvasProject(accountId: string, projectId: string) {
+    return store.getItem<CanvasProject>(accountPrefix(accountId) + projectId);
+}
+
+/** 只写引用发生变化的画布；入队时绑定分区，不在队列中重新读取账号。 */
+export function writeCanvasProjects(projects: CanvasProject[], accountId = currentAccountId()) {
+    const task = writeQueue.then(() => writeCanvasProjectsNow(accountId, projects));
     writeQueue = task.catch(() => undefined);
     return task;
 }

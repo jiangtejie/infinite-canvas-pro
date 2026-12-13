@@ -53,6 +53,7 @@ export function ResultsPanel({
     onMaskEdit,
     onDownload,
     onSaveAsset,
+    onSaveWork,
     syncingImageIds,
     onSyncResult,
     onSyncLog,
@@ -92,6 +93,7 @@ export function ResultsPanel({
     onMaskEdit: (log: Pick<GenerationLog, "config" | "model" | "task" | "revision">, image: GeneratedImage) => void;
     onDownload: (image: GeneratedImage, index: number) => void;
     onSaveAsset: (image: GeneratedImage, index: number, prompt: string) => void;
+    onSaveWork: (image: GeneratedImage, index: number, prompt: string) => void;
     syncingImageIds: string[];
     onSyncResult: (resultId: string, image: GeneratedImage, index: number) => void;
     onSyncLog: (log: GenerationLog, image: GeneratedImage, index: number) => void;
@@ -151,6 +153,7 @@ export function ResultsPanel({
                     onMaskEdit={() => result.image && onMaskEdit(result, result.image)}
                     onDownload={onDownload}
                     onSaveAsset={onSaveAsset}
+                    onSaveWork={onSaveWork}
                     syncing={syncingImageIds.includes(result.image.id)}
                     onSync={(image) => onSyncResult(result.id, image, index)}
                 />

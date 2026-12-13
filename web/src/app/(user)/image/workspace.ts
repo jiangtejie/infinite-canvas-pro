@@ -1,5 +1,6 @@
 import { currentAccountId } from "@/lib/account-storage";
 import { readRemixImageHandoff, resolveRemixImageMedia } from "@/lib/remix-image-handoff";
+import { readSeriesImageHandoff, type SeriesImageHandoff } from "@/lib/series-image-handoff";
 import { resolveImageUrl } from "@/services/image-storage";
 import type { ReferenceImage } from "@/types/image";
 import type { GeneratedImage, GenerationLog, GenerationResult } from "./history";
@@ -15,20 +16,44 @@ export type ImageWorkspaceSource = {
 
 export type ImageRevision = { parentImageId: string; rootImageId: string; instruction: string; source?: ImageWorkspaceSource };
 export type ImageSelection = { imageId: string; rootImageId: string };
+export type ImageWorkspaceHandoff = { kind: "remix" | "series"; id: string };
+
+export function parseImageWorkspaceHandoffKey(key?: string): ImageWorkspaceHandoff | null {
+    const separator = key?.indexOf(":") ?? -1;
+    if (!key || separator < 1) return null;
+    const kind = key.slice(0, separator);
+    return kind === "remix" || kind === "series" ? { kind, id: key.slice(separator + 1) } : null;
+}
 
 export function sameImageWorkspaceSource(left?: ImageWorkspaceSource, right?: ImageWorkspaceSource) {
     if (!left || !right) return left === right;
     return left.accountId === right.accountId && left.scene === right.scene && left.projectId === right.projectId && left.planVersion === right.planVersion && left.itemId === right.itemId && left.image.id === right.image.id;
 }
 
+/** Series runs are versioned by their creation time, so a stale run cannot round-trip into a newer plan. */
+export function seriesImageWorkspaceSource({ id, target, media }: Pick<SeriesImageHandoff, "id" | "target" | "media">): ImageWorkspaceSource {
+    return { accountId: target.ownerId, scene: "series", projectId: target.workflowId, planVersion: String(target.runCreatedAt), itemId: target.draftId, image: { id, storageKey: media.storageKey, mimeType: media.mimeType } };
+}
+
+const workspaceImage = (image: ImageWorkspaceSource["image"], resolved: { content: string; width?: number; height?: number; bytes?: number }): GeneratedImage =>
+    ({ ...image, dataUrl: resolved.content, width: resolved.width || 0, height: resolved.height || 0, bytes: resolved.bytes || 0, durationMs: 0 });
+
 export async function readImageWorkspaceSource(key: string) {
-    const handoff = await readRemixImageHandoff(key);
+    const handoff = parseImageWorkspaceHandoffKey(key);
     if (!handoff) return null;
-    const { target, media } = handoff;
+    if (handoff.kind === "series") {
+        const record = await readSeriesImageHandoff(handoff.id);
+        if (!record) return null;
+        const source = seriesImageWorkspaceSource(record);
+        const resolved = await resolveRemixImageMedia(record.media, record.target.ownerId);
+        return { source, image: workspaceImage(source.image, resolved), returned: Boolean(record.selected) };
+    }
+    const record = await readRemixImageHandoff(handoff.id);
+    if (!record) return null;
+    const { target, media } = record;
+    const source: ImageWorkspaceSource = { accountId: target.ownerId, scene: target.sourceId ? "remix" : "marketing", projectId: target.projectId, planVersion: target.runId, itemId: target.nodeId, image: { id: handoff.id, storageKey: media.storageKey, mimeType: media.mimeType } };
     const resolved = await resolveRemixImageMedia(media, target.ownerId);
-    const image = { id: key, storageKey: media.storageKey, mimeType: media.mimeType };
-    const source: ImageWorkspaceSource = { accountId: target.ownerId, scene: target.sourceId ? "remix" : "marketing", projectId: target.projectId, planVersion: target.runId, itemId: target.nodeId, image };
-    return { source, image: { ...image, dataUrl: resolved.content, width: media.width || 0, height: media.height || 0, bytes: media.bytes || 0, durationMs: 0 }, returned: Boolean(handoff.selected) };
+    return { source, image: workspaceImage(source.image, resolved), returned: Boolean(record.selected) };
 }
 
 export async function loadImageWorkspaceSource(source: ImageWorkspaceSource, account = currentAccountId, resolve = resolveImageUrl): Promise<GeneratedImage | null> {
@@ -59,12 +84,12 @@ export function adoptImageCandidate(imageId: string, logs: GenerationLog[], resu
 }
 
 /** Never falls back to the newest result. The caller must revalidate the target before writeback. */
-export function getSelectedImageResult(selection: ImageSelection | undefined, logs: GenerationLog[], results?: GenerationResult[], source?: ImageWorkspaceSource) {
-    if (!selection || (source && source.accountId !== currentAccountId())) return null;
+export function getSelectedImageResult(selection: ImageSelection | undefined, logs: GenerationLog[], results?: GenerationResult[], source?: ImageWorkspaceSource, accountId = currentAccountId()) {
+    if (!selection || (source && source.accountId !== accountId)) return null;
     const candidate = findWorkspaceImage(selection.imageId, logs, results);
     if (!candidate || (candidate.revision?.rootImageId || candidate.image.id) !== selection.rootImageId || (source && !sameImageWorkspaceSource(candidate.revision?.source, source))) return null;
     const candidateSource = candidate.revision?.source;
-    if (candidateSource && candidateSource.accountId !== currentAccountId()) return null;
+    if (candidateSource && candidateSource.accountId !== accountId) return null;
     return { ...candidate, source: candidateSource };
 }
 

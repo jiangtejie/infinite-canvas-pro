@@ -25,7 +25,7 @@ export function captureRemixImageTarget({ nodes, connections, ownerId, projectId
     if (images.some(node => ["loading", "stopping"].includes(node.metadata?.status || "") || node.metadata?.imageTaskUnknown)) throw stale();
     const node = images.find(image => image.id === nodeId);
     const media = node?.metadata;
-    const mediaIdentity = remixAdoptedMediaIdentity(node);
+    const mediaIdentity = media?.storageKey?.trim() || remixAdoptedMediaIdentity(node);
     if (!mediaIdentity || mediaIdentity.startsWith("blob:") || media?.status !== "success") throw stale();
     return {
         ownerId, projectId, sourceId: run.input.sourceNodeId, sourceSignature: run.input.sourceSignature,
@@ -39,6 +39,17 @@ export function validateRemixImageTarget(scope: Scope, target: RemixImageTarget)
     if (scope.ownerId !== target.ownerId || scope.projectId !== target.projectId) throw stale();
     const current = captureRemixImageTarget({ ...scope, runId: target.runId, nodeId: target.nodeId });
     if ((Object.keys(current) as (keyof RemixImageTarget)[]).some(key => current[key] !== target[key])) throw stale();
+}
+
+export function validateRemixImageReturnSnapshots(
+    projects: Array<Pick<Scope, "nodes" | "connections"> & { id: string; updatedAt: string }>,
+    target: RemixImageTarget, loadedAt: string,
+) {
+    if (!projects.length) throw stale();
+    for (const project of projects) {
+        validateRemixImageTarget({ ...project, projectId: project.id, ownerId: target.ownerId }, target);
+        if (Date.parse(project.updatedAt) > Date.parse(loadedAt)) throw new Error("原画布已在其他页面更新，请重新打开项目");
+    }
 }
 
 export function forkRemixImageReturn({ target, selected, newRunId, ...scope }: Scope & {

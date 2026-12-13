@@ -6,7 +6,9 @@ import { REMIX_CORE_VERSION } from "../../remix-policy";
 import type { RemixRun, SourceRemixPlan } from "../../remix-types";
 import { applySourceRemixPlan, assertRemixRunStructure, collectRemixImageNodeIds, findRemixRunNode, findSourceRemixTextNode, planSourceRemix, remixApprovalKey, remixFinalKey } from "./canvas-source-remix";
 import { forkRemixRevision, previewRemixRevision } from "./canvas-remix-revision";
-import { captureRemixImageTarget, forkRemixImageReturn } from "./canvas-remix-image-handoff";
+import { captureRemixImageTarget, forkRemixImageReturn, validateRemixImageReturnSnapshots } from "./canvas-remix-image-handoff";
+import { adoptImageCandidate, getSelectedImageResult, imageRevisionInput, type ImageWorkspaceSource } from "../../../image/workspace";
+import type { GenerationResult } from "../../../image/history";
 import { remixBatchGenerationNodeIds } from "./canvas-remix-batch";
 import { getRemixRunAction } from "./canvas-remix-actions";
 import { applyCanvasImageTaskUpdate } from "./canvas-task-updates";
@@ -189,11 +191,34 @@ test("return forks one selected slot without changing the old final or copying t
     assert.throws(() => forkRemixImageReturn({ ...next, ...scope, target, selected, newRunId: "replay" }), /版本/);
 });
 
+test("E12: selecting the second of three edits only replaces the source slot", () => {
+    const { base, scope, target, selected } = handoffFixture();
+    const source: ImageWorkspaceSource = { accountId: scope.ownerId, scene: "marketing", projectId: scope.projectId, planVersion: target.runId, itemId: target.nodeId, image: { id: "source" } };
+    const outputs = ["source", "first", "second", "third"].map(id => ({ id, dataUrl: `https://example.test/${id}.png`, width: 800, height: 600, bytes: 0, durationMs: 0 }));
+    const results = outputs.slice(1).map((image, index) => ({ id: image.id, status: "success", image, revision: imageRevisionInput(outputs[index], "source", `第 ${index + 1} 次修改`, [], source).revision }) as GenerationResult);
+    const choice = adoptImageCandidate("second", [], results.slice(0, 2), source);
+    const candidate = getSelectedImageResult(choice, [], results, source, scope.ownerId);
+    assert.equal(candidate?.image.id, "second");
+    const next = forkRemixImageReturn({ ...base, ...scope, target, selected: { ...selected, content: candidate!.image.dataUrl }, newRunId: "return-second" });
+    assert.deepEqual(getImages(next.nodes, next.runId).map(node => node.metadata?.content), ["blob:old-1", "blob:old-2", outputs[2].dataUrl, "blob:old-4", "blob:old-5", "blob:old-6"]);
+    assert.deepEqual(remixBatchGenerationNodeIds(assertRemixRunStructure(next.nodes, next.connections, next.runId), next.nodes), []);
+});
+
 test("rejects return when a newer active original version exists even though the old version remains intact", () => {
     const { base, scope, target, selected } = handoffFixture();
     const newer = fork(base, { copy: base.plan.copy, images: base.plan.visual.images });
     assert.throws(() => forkRemixImageReturn({ ...newer, ...scope, target, selected, newRunId: "return" }), /版本/);
     assert.equal(remixFinalKey(base.run, newer.nodes), base.run.finalKey);
+});
+
+test("authoritative snapshots veto a stale return even when the editor still matches", () => {
+    const { base, scope, target } = handoffFixture();
+    const timestamp = "2026-12-13T00:00:00.000Z";
+    const original = { ...base, id: scope.projectId, updatedAt: timestamp };
+    const newer = fork(base, { copy: base.plan.copy, images: base.plan.visual.images });
+    assert.doesNotThrow(() => validateRemixImageReturnSnapshots([original], target, timestamp));
+    assert.throws(() => validateRemixImageReturnSnapshots([original, { ...original, ...newer }], target, timestamp), /版本/);
+    assert.throws(() => validateRemixImageReturnSnapshots([{ ...original, updatedAt: "2026-12-13T00:00:01.000Z" }], target, timestamp), /其他页面更新/);
 });
 
 test("rejects return after the account, project or source image task identity changes", () => {

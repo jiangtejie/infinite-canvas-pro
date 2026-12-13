@@ -4,13 +4,16 @@ import { useState } from "react";
 import { Button, Image } from "antd";
 import type { GeneratedImage } from "../history";
 
-export function ImageRevisionPanel({ parent, original, adopted, onClear, onMaskEdit, onContinue }: {
+export function ImageRevisionPanel({ parent, original, adopted, onClear, onMaskEdit, onContinue, onReturn, returnLabel = "将采用的图片返回画布", returning }: {
     parent?: GeneratedImage;
     original?: GeneratedImage;
     adopted?: GeneratedImage;
     onClear?: () => void;
     onMaskEdit?: () => void;
     onContinue: (image: GeneratedImage) => void;
+    onReturn?: () => void;
+    returnLabel?: string;
+    returning?: boolean;
 }) {
     const [comparing, setComparing] = useState(false);
     const candidate = parent && parent.id !== original?.id ? parent : adopted || parent;
@@ -22,6 +25,7 @@ export function ImageRevisionPanel({ parent, original, adopted, onClear, onMaskE
                 {parent && <span>待修改：{parent.id === original?.id ? "原图" : "候选图"}</span>}
                 {adopted && <span className="font-medium text-brand-ink">已有采用结果</span>}
                 {canCompare && <Button size="small" aria-pressed={comparing} onClick={() => setComparing(!comparing)}>对比原图</Button>}
+                {adopted && onReturn && <Button size="small" type="primary" loading={returning} onClick={onReturn}>{returnLabel}</Button>}
                 {onMaskEdit && <Button size="small" onClick={onMaskEdit}>局部重绘</Button>}
                 {onClear && <Button size="small" type="text" onClick={onClear}>退出继续修改</Button>}
             </div>

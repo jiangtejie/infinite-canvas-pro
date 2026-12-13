@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { CanvasProject } from "../stores/use-canvas-store";
-import { diffCanvasProjectWrites } from "./canvas-project-storage";
+import { canvasProjectStorage, diffCanvasProjectWrites, writeCanvasProjects } from "./canvas-project-storage";
+import { useUserStore } from "@/stores/use-user-store";
 
 const project = (id: string): CanvasProject => ({
     id,
@@ -38,6 +39,25 @@ test("removes projects that disappeared from the list", () => {
     const diff = diffCanvasProjectWrites(new Map([["first", first], ["second", second]]), [first]);
     assert.deepEqual(diff.changed, []);
     assert.deepEqual(diff.removed, ["second"]);
+});
+
+test("queued local writes stay in the account captured before execution", async () => {
+    const { user, token } = useUserStore.getState();
+    const { setItem } = canvasProjectStorage;
+    const writes = new Map<string, unknown>();
+    canvasProjectStorage.setItem = async <T>(key: string, value: T) => { writes.set(key, value); return value; };
+    try {
+        const first = project("handoff-A");
+        const second = project("handoff-B");
+        useUserStore.setState({ user: { ...user, id: "queue-A" } as NonNullable<typeof user>, token: "token-A" });
+        const pending = writeCanvasProjects([first]);
+        useUserStore.setState({ user: { ...user, id: "queue-B" } as NonNullable<typeof user>, token: "token-B" });
+        await Promise.all([pending, writeCanvasProjects([second])]);
+        assert.deepEqual([...writes], [["queue-A:handoff-A", first], ["queue-B:handoff-B", second]]);
+    } finally {
+        canvasProjectStorage.setItem = setItem;
+        useUserStore.setState({ user, token });
+    }
 });
 
 test("returns no work when nothing changed", () => {

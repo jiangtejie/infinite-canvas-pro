@@ -51,7 +51,7 @@ export async function resolveRemixImageMedia(media: RemixImageMedia, ownerId: st
     return { ...media, content };
 }
 
-async function persistMedia(media: RemixImageMedia, ownerId: string): Promise<RemixImageMedia> {
+export async function persistMedia(media: RemixImageMedia, ownerId: string): Promise<RemixImageMedia> {
     requireOwner(ownerId);
     const { content, storageKey, width, height, bytes, mimeType } = media;
     const ref = { storageKey, width, height, bytes, mimeType };
@@ -64,7 +64,7 @@ async function persistMedia(media: RemixImageMedia, ownerId: string): Promise<Re
         if (restored) return { ...ref, content: !inline && durableUrl(content) ? content : undefined };
     }
     if (!inline && durableUrl(content)) return { width, height, bytes, mimeType, content };
-    if (inline) {
+    if (content && inline) {
         const response = await fetch(content);
         if (response.ok) {
             const blob = await response.blob();
@@ -102,25 +102,69 @@ export async function createRemixImageHandoff({ target, media }: Pick<RemixImage
 export async function readRemixImageHandoff(id: string): Promise<RemixImageHandoff | null> {
     if (!validId(id)) return null;
     await waitForUserStoreHydration();
-    const ownerId = currentAccountId();
-    const raw = await localForageStorage.getItem(keyFor(ownerId, id));
-    if (!raw || currentAccountId() !== ownerId) return null;
-    const handoff = JSON.parse(raw) as RemixImageHandoff;
-    return handoff.id === id && handoff.target?.ownerId === ownerId ? handoff : null;
+    return readOwnedHandoff(currentAccountId(), id);
 }
 
-const selecting = new Set<string>();
+async function readOwnedHandoff(ownerId: string, id: string) {
+    const raw = await localForageStorage.getItem(keyFor(ownerId, id));
+    if (!raw || currentAccountId() !== ownerId) return null;
+    try {
+        const handoff = JSON.parse(raw) as RemixImageHandoff | null;
+        return handoff?.id === id && handoff.target?.ownerId === ownerId ? handoff : null;
+    } catch {
+        return null;
+    }
+}
+
+const pending = new Map<string, Promise<unknown>>();
+async function mutateHandoff<T>(id: string, mutate: (ownerId: string, checkSession: () => void) => Promise<T>): Promise<T> {
+    await waitForUserStoreHydration();
+    const ownerId = currentAccountId();
+    const token = useUserStore.getState().token;
+    const key = keyFor(ownerId, id);
+    const checkSession = () => {
+        requireOwner(ownerId);
+        if (useUserStore.getState().token !== token) throw new Error("登录状态已变化，请重新打开图片工作台");
+    };
+    const run = () => {
+        checkSession();
+        return mutate(ownerId, checkSession);
+    };
+    if (globalThis.navigator?.locks) return navigator.locks.request(key, run);
+    // 不支持 Web Locks 时，仅在当前页面串行。
+    const task = (pending.get(key) || Promise.resolve()).catch(() => undefined).then(run);
+    pending.set(key, task);
+    try {
+        return await task;
+    } finally {
+        if (pending.get(key) === task) pending.delete(key);
+    }
+}
+
 /** Call only for an explicitly picked existing candidate. Returns a canvas href; never generates. */
 export async function selectRemixImageReturn(id: string, selected: RemixImageMedia): Promise<string> {
-    if (selecting.has(id)) throw new Error("正在保存回传结果");
-    selecting.add(id);
-    try {
-        const handoff = await readRemixImageHandoff(id);
+    if (!validId(id)) throw new Error("回传请求无效");
+    return mutateHandoff(id, async (ownerId, checkSession) => {
+        const handoff = await readOwnedHandoff(ownerId, id);
         if (!handoff || handoff.selected) throw new Error("回传请求不存在或已经选择，图片仍保留在图片历史");
-        const media = await persistMedia(selected, handoff.target.ownerId);
+        checkSession();
+        const media = await persistMedia(selected, ownerId);
+        checkSession();
         await save({ ...handoff, selected: media });
+        checkSession();
         return `/canvas/${encodeURIComponent(handoff.target.projectId)}?imageReturn=${id}`;
-    } finally {
-        selecting.delete(id);
-    }
+    });
+}
+
+/** Claims an already selected candidate once, after the canvas confirms adoption. */
+export async function consumeRemixImageReturn(id: string, projectId: string) {
+    if (!validId(id)) return null;
+    return mutateHandoff(id, async (ownerId, checkSession) => {
+        const handoff = await readOwnedHandoff(ownerId, id);
+        if (!handoff?.selected || handoff.target.projectId !== projectId) return null;
+        checkSession();
+        await localForageStorage.removeItem(keyFor(ownerId, id));
+        checkSession();
+        return handoff;
+    });
 }

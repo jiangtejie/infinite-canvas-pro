@@ -92,8 +92,9 @@ import { readOriginalSetup } from "./lib/marketing-original";
 import { collectBatchTargetNodeIds } from "./lib/canvas-batch";
 import { reconcileSourcePublishNodes } from "./lib/canvas-publish";
 import { currentAccountId } from "@/lib/account-storage";
-import { createRemixImageHandoff, readRemixImageHandoff, remixImageWorkspaceHref, resolveRemixImageMedia } from "@/lib/remix-image-handoff";
-import { captureRemixImageTarget, forkRemixImageReturn, validateRemixImageTarget } from "./lib/canvas-remix-image-handoff";
+import { consumeRemixImageReturn, createRemixImageHandoff, readRemixImageHandoff, remixImageWorkspaceHref, resolveRemixImageMedia } from "@/lib/remix-image-handoff";
+import { useUserStore } from "@/stores/use-user-store";
+import { captureRemixImageTarget, forkRemixImageReturn, validateRemixImageReturnSnapshots, validateRemixImageTarget } from "./lib/canvas-remix-image-handoff";
 import { archiveWork } from "@/lib/remix-works";
 import { assertRemixRunStructure, collectPublishableRemixImages, findRemixRunNode, remixApprovalKey, remixFinalKey } from "./lib/canvas-source-remix";
 import { forkRemixRevision, type RemixRevisionEdit } from "./lib/canvas-remix-revision";
@@ -432,6 +433,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
     const [showConnections, setShowConnections] = useState(true);
     const [sidePanel, setSidePanel] = useState(() => DEFAULT_CANVAS_SIDE_PANEL);
     const [projectLoaded, setProjectLoaded] = useState(false);
+    const returnBaselineRef = useRef<{ projectId: string; updatedAt: string; ownerId: string; token: string } | null>(null);
 
     useEffect(() => {
         if (!projectLoaded || !currentProject) return;
@@ -543,13 +545,18 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         let canceled = false;
 
         const restore = async () => {
-            const project = await loadProject(projectId);
-            if (canceled) return;
+            const ownerId = currentAccountId();
+            const token = useUserStore.getState().token;
+            const deferLocalSave = Boolean(new URLSearchParams(window.location.search).get("imageReturn"));
+            const project = await loadProject(projectId, { deferLocalSave });
+            if (canceled || currentAccountId() !== ownerId || useUserStore.getState().token !== token) return;
             // 只有摘要（离线或读取失败）时不能进编辑器，否则会用空节点覆盖云端数据。
             if (!project || project.loaded === false) {
                 router.replace(studio ? "/film" : "/canvas");
                 return;
             }
+            const sameSession = () => !canceled && currentAccountId() === ownerId && useUserStore.getState().token === token;
+            returnBaselineRef.current = { projectId, updatedAt: project.updatedAt, ownerId, token };
             const resetNodes = resetInterruptedGeneration(project.nodes);
             try {
                 const previewKeys = new Set(
@@ -569,6 +576,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                 );
                 // 媒体恢复失败时保留原节点，不能让单个坏节点把整页卡在加载态。
                 const restoredNodes = recoverFilmAnalysisNodes(await hydrateCanvasImages(resetNodes).catch(() => resetNodes));
+                if (!sameSession()) return;
                 const restoredConnections = project.connections;
                 for (const node of restoredNodes) {
                     const id = node.metadata?.clientTaskId;
@@ -588,6 +596,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                 setShowConnections(project.showConnections !== false);
                 // 视口和面板只存在本机，避免平移/缩放触发整份画布保存。
                 const prefs = await loadCanvasPrefs(projectId);
+                if (!sameSession()) return;
                 const restoredViewport = prefs?.viewport || project.viewport;
                 didInitialCenterRef.current = restoredNodes.length > 0 || restoredViewport.x !== 0 || restoredViewport.y !== 0 || restoredViewport.k !== 1;
                 setViewport(restoredViewport);
@@ -600,6 +609,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                 setProjectLoaded(true);
             } catch (error) {
                 if (canceled) return;
+                if (!sameSession()) return;
                 // 兜底：恢复异常时按原始项目数据进入，避免永远停在加载页。
                 console.error("恢复画布失败，按原始项目数据进入", error);
                 setNodes(resetNodes);
@@ -642,6 +652,9 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
 
     useEffect(() => {
         if (!projectLoaded || historyPausedRef.current) return;
+        if (new URLSearchParams(window.location.search).get("imageReturn")) return;
+        const baseline = returnBaselineRef.current;
+        if (baseline?.projectId !== projectId || baseline.ownerId !== currentAccountId()) return;
         updateProject(projectId, { nodes, connections, chatSessions, activeChatId, agentConfig, backgroundMode, showImageInfo, showConnections });
     }, [activeChatId, agentConfig, backgroundMode, chatSessions, connections, historyPausedRef, nodes, projectId, projectLoaded, showImageInfo, showConnections, updateProject]);
 
@@ -2048,18 +2061,25 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
     const openRemixImageWorkspace = useCallback(async (runId: string, nodeId: string) => {
         try {
             const scope = remixImageScope();
+            const token = useUserStore.getState().token;
+            const baseline = returnBaselineRef.current;
+            if (baseline?.projectId !== projectId || baseline.ownerId !== scope.ownerId) throw new Error("请刷新并重新打开原项目");
             const target = captureRemixImageTarget({ ...scope, runId, nodeId });
+            const checkTarget = () => {
+                if (useUserStore.getState().token !== token) throw new Error("登录状态已变化");
+                validateRemixImageTarget(remixImageScope(), target);
+            };
             const image = scope.nodes.find(node => node.id === nodeId)!.metadata!;
             await freshRun(runId);
-            validateRemixImageTarget(remixImageScope(), target);
+            checkTarget();
             updateProject(projectId, { nodes: nodesRef.current, connections: connectionsRef.current });
             await useCanvasStore.getState().saveProjectNow(projectId);
-            validateRemixImageTarget(remixImageScope(), target);
+            checkTarget();
             const { id } = await createRemixImageHandoff({ target, media: {
                 content: image.content, storageKey: image.storageKey, width: image.naturalWidth,
                 height: image.naturalHeight, bytes: image.bytes, mimeType: image.mimeType,
             } });
-            validateRemixImageTarget(remixImageScope(), target);
+            checkTarget();
             router.push(remixImageWorkspaceHref(id));
         } catch (error) {
             message.warning(toErrorMessage(error, "无法打开图片修改工作台"));
@@ -2076,13 +2096,16 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
             try {
                 const handoff = await readRemixImageHandoff(id);
                 if (canceled) return;
-                url.searchParams.delete("imageReturn");
-                window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
                 if (!handoff?.selected) throw new Error("未找到当前账号的回传结果");
                 const { target } = handoff;
-                validateRemixImageTarget(remixImageScope(), target);
-                const selected = await resolveRemixImageMedia(handoff.selected, target.ownerId);
-                if (canceled) return;
+                const baseline = returnBaselineRef.current;
+                const checkSession = () => {
+                    if (baseline?.projectId !== projectId || returnBaselineRef.current !== baseline || baseline.ownerId !== target.ownerId || currentAccountId() !== baseline.ownerId || useUserStore.getState().token !== baseline.token) {
+                        throw new Error("登录状态或画布已变化，请重新打开原项目");
+                    }
+                    return baseline;
+                };
+                checkSession();
                 validateRemixImageTarget(remixImageScope(), target);
                 const accepted = await confirm({
                     title: "将所选图片采用到新版本？",
@@ -2090,14 +2113,31 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                     confirmText: "采用到新版本",
                 });
                 if (!accepted || canceled) return;
+                const selected = await resolveRemixImageMedia(handoff.selected, target.ownerId);
                 await freshRun(target.runId);
+                if (canceled) return;
+                checkSession();
+                validateRemixImageTarget(remixImageScope(), target);
+                const revalidate = async () => {
+                    const { updatedAt } = checkSession();
+                    const snapshots = await useCanvasStore.getState().readImageReturnProjects(projectId, target.ownerId);
+                    checkSession();
+                    validateRemixImageReturnSnapshots(snapshots, target, updatedAt);
+                };
+                await revalidate();
+                if (canceled) return;
+                const claimed = await consumeRemixImageReturn(id, projectId);
+                if (canceled) return;
+                if (!claimed || JSON.stringify(claimed) !== JSON.stringify(handoff)) {
+                    returnBaselineRef.current = null;
+                    throw new Error("回传结果已被使用或发生变化，请重新打开项目");
+                }
+                await revalidate();
                 if (canceled) return;
                 const scope = remixImageScope();
                 const project = useCanvasStore.getState().projects.find(item => item.id === projectId);
                 if (!project || project.loaded === false) throw new Error("原画布项目已不可用");
-                if (project.nodes !== scope.nodes || project.connections !== scope.connections) {
-                    validateRemixImageTarget({ ...scope, nodes: project.nodes, connections: project.connections }, target);
-                }
+                validateRemixImageTarget({ ...scope, nodes: project.nodes, connections: project.connections }, target);
                 const next = forkRemixImageReturn({ ...scope, target, selected, newRunId: nanoid() });
                 updateProject(projectId, { nodes: next.nodes, connections: next.connections });
                 nodesRef.current = next.nodes;
@@ -2108,7 +2148,19 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                 showRemixPlan(next.planNodeId);
                 message.success("已采用所选配图，请重新确认成品");
             } catch (error) {
-                if (!canceled) message.warning(`${toErrorMessage(error, "无法采用回传图片")}。可在图片历史继续创作。`);
+                if (!canceled) {
+                    // 不让失败回传页随后把已过期的编辑器快照自动写回。
+                    returnBaselineRef.current = null;
+                    message.warning(`${toErrorMessage(error, "无法采用回传图片")}。请重新打开画布，或在图片历史继续创作。`);
+                }
+            } finally {
+                if (!canceled) {
+                    const current = new URL(window.location.href);
+                    if (current.pathname === url.pathname && current.searchParams.get("imageReturn") === id) {
+                        current.searchParams.delete("imageReturn");
+                        window.history.replaceState(window.history.state, "", current.pathname + current.search + current.hash);
+                    }
+                }
             }
         };
         void adopt();
@@ -2134,6 +2186,10 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
             checkCurrent();
             const images = collectPublishableRemixImages(nodesRef.current, runId);
             await archiveWork(owner, finalKey, {
+                kind: "graphic",
+                scene: run.input.original ? "marketing" : "remix",
+                lineageId: projectId,
+                source: { type: "canvas", id: projectId, title: currentProject?.title || "未命名画布" },
                 projectId, projectTitle: currentProject?.title || "未命名画布", ...run.plan!.copy,
             }, images.map(image => ({ storageKey: image.metadata?.storageKey, content: image.metadata?.content })), checkCurrent);
             checkCurrent();

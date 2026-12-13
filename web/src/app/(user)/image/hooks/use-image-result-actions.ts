@@ -14,6 +14,7 @@ import { useUserStore } from "@/stores/use-user-store";
 import type { AiConfig } from "@/stores/use-config-store";
 import type { ReferenceImage } from "@/types/image";
 import { errorMessage as toErrorMessage } from "@/lib/utils";
+import { saveImageWork } from "@/lib/remix-works";
 import { isStorageNotConfiguredError } from "@/services/storage-errors";
 
 import type { GeneratedImage, GenerationCategory, GenerationLog, GenerationResult } from "../history";
@@ -98,6 +99,21 @@ export function useImageResultActions({ logs, categories, selectedLogIds, previe
             metadata: { source: "image-page", prompt: resultPrompt },
         });
         message.success("已加入我的素材");
+    };
+
+    const saveResultAsWork = async (image: GeneratedImage, index: number, resultPrompt: string) => {
+        if (!active()) return;
+        try {
+            await saveImageWork(userId || "guest", {
+                title: resultPrompt.trim().slice(0, 24) || `生成结果 ${index + 1}`,
+                prompt: resultPrompt,
+                image: { id: image.id, storageKey: image.storageKey, content: image.dataUrl },
+                source: { type: "image", id: image.id },
+            });
+            if (active()) message.success("已保存到我的作品");
+        } catch (error) {
+            message.error(toErrorMessage(error, "保存作品失败"));
+        }
     };
 
     const syncImage = async (image: GeneratedImage, index: number) => {
@@ -244,5 +260,5 @@ export function useImageResultActions({ logs, categories, selectedLogIds, previe
         await updateLogCategories(log, nextCategoryIds);
     };
 
-    return { downloadImage, addResultToReferences, saveResultToAssets, syncResultImage, syncLogImage, deleteSelectedLogs, deleteLog, createCategory, renameCategory, deleteCategory, updateLogCategories, toggleLogCategory };
+    return { downloadImage, addResultToReferences, saveResultToAssets, saveResultAsWork, syncResultImage, syncLogImage, deleteSelectedLogs, deleteLog, createCategory, renameCategory, deleteCategory, updateLogCategories, toggleLogCategory };
 }

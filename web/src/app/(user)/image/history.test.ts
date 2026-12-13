@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { defaultConfig } from "@/stores/use-config-store";
-import { adoptImageCandidate, getSelectedImageResult, imageRevisionInput, loadImageWorkspaceSource, type ImageWorkspaceSource } from "./workspace";
+import { adoptImageCandidate, getSelectedImageResult, imageRevisionInput, loadImageWorkspaceSource, parseImageWorkspaceHandoffKey, sameImageWorkspaceSource, seriesImageWorkspaceSource, type ImageWorkspaceSource } from "./workspace";
 import { disposableLogStorageKeys, buildLog, createPendingResult, createResultFromImageLog, normalizeLog, serializeLog, dedupeGenerationLogs, dedupeGenerationResults, imageLogIdentityKeys, imageLogsFromTask, parseImageTaskTime, updateResultByLogId, type GenerationLog, type GenerationResult } from "./history";
 
 const makeLog = (patch: Partial<GenerationLog>): GenerationLog => ({
@@ -53,7 +53,8 @@ test("continuing an older candidate uses that image as the parent and keeps the 
 });
 
 test("adopting an older image selects it explicitly, not the most recent arrival", () => {
-    const logs = [makeLog({ id: "root-log", images: [origin] }), makeLog({ id: "older-log", images: [older], revision })];
+    const first = image("first");
+    const logs = [makeLog({ id: "root-log", images: [origin] }), makeLog({ id: "first-log", images: [first], revision }), makeLog({ id: "older-log", images: [older], revision: { ...revision, parentImageId: first.id } })];
     assert.equal(getSelectedImageResult(undefined, logs), null);
     const selected = adoptImageCandidate(older.id, logs);
     assert.deepEqual(selected, { imageId: "older", rootImageId: "original" });
@@ -76,9 +77,19 @@ test("adoption in a handoff rejects results from another plan version or item", 
     const source: ImageWorkspaceSource = { accountId: "guest", scene: "remix", projectId: "run", planVersion: "v2", itemId: "third", image: { id: "original", dataUrl: origin.dataUrl } };
     const logs = [makeLog({ images: [older], revision: { ...revision, source } })];
     const selected = adoptImageCandidate(older.id, logs, [], source);
-    assert.equal(getSelectedImageResult(selected, logs, [], source)?.image.id, older.id);
+    assert.equal(getSelectedImageResult(selected, logs, [], source, source.accountId)?.image.id, older.id);
     assert.equal(adoptImageCandidate(older.id, logs, [], { ...source, planVersion: "v3" }), undefined);
     assert.equal(getSelectedImageResult(selected, logs, [], { ...source, itemId: "fourth" }), null);
+});
+
+test("series handoff maps to a series source scoped by account, run time and draft", () => {
+    const handoff = { id: "series-handoff", target: { ownerId: "owner", workflowId: "flow-1", runCreatedAt: 1760000000000, draftId: "draft-1", itemIdentity: "item-1" }, media: { storageKey: "image:series", mimeType: "image/webp" } };
+    const source = seriesImageWorkspaceSource(handoff);
+    assert.deepEqual(source, { accountId: "owner", scene: "series", projectId: "flow-1", planVersion: "1760000000000", itemId: "draft-1", image: { id: "series-handoff", storageKey: "image:series", mimeType: "image/webp" } });
+    assert.equal(sameImageWorkspaceSource(source, { ...source, scene: "remix" }), false);
+    assert.deepEqual(parseImageWorkspaceHandoffKey("series:series-handoff"), { kind: "series", id: "series-handoff" });
+    assert.deepEqual(parseImageWorkspaceHandoffKey("remix:series-handoff"), { kind: "remix", id: "series-handoff" });
+    assert.equal(parseImageWorkspaceHandoffKey("series-handoff"), null);
 });
 
 test("source loading rejects another account before resolving any media", async () => {
