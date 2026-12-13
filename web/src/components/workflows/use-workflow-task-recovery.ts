@@ -221,13 +221,14 @@ export function useWorkflowTaskRecovery({ token, effectiveConfig, stoppingTaskId
         }
     };
 
-    const recoverWorkflowTasks = async () => {
-        if (!token) return;
+    /** 从图片日志恢复未完成任务，返回本次恢复出的任务卡 id，供启动时区分存活任务与不可恢复的运行中项。 */
+    const recoverWorkflowTasks = async (): Promise<string[]> => {
+        if (!token) return [];
         const localLogs = await readWorkflowGenerationLogs();
         const hasLocalPending = localLogs.some((log) => isWorkflowBackedLog(log) && log.status === "生成中" && log.task?.id);
         const logs = hasLocalPending ? localLogs : await mergeRemoteWorkflowLogs(token, localLogs);
         const pending = logs.filter((log) => isWorkflowBackedLog(log) && log.status === "生成中" && log.task?.id);
-        if (!pending.length) return;
+        if (!pending.length) return [];
         const parentOf = (log: ImageHistoryLog) => workflowTaskParentId(log.task) || log.id;
         const allByParent = new Map<string, ImageHistoryLog[]>();
         logs.forEach((log) => {
@@ -263,6 +264,7 @@ export function useWorkflowTaskRecovery({ token, effectiveConfig, stoppingTaskId
             const existing = new Set(value.map((task) => task.id));
             return [...restored.filter((task) => !existing.has(task.id)), ...value];
         });
+        return restored.map((task) => task.id);
     };
 
     return { pollRecoveredWorkflowTasks, recoverWorkflowTasks, trackWorkflowTaskLogs, untrackWorkflowTask, completeTrackedWorkflowTask, saveWorkflowTaskLog, stopWorkflowTask };

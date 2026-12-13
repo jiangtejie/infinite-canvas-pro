@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Image, Input, Tag } from "antd";
-import { AlertCircle, ArrowDown, ArrowUp, CheckCircle2, Copy, Download, Edit3, FilePlus2, LoaderCircle, Play, RotateCcw, Trash2 } from "lucide-react";
+import { Button, Checkbox, Image, Input, Tag } from "antd";
+import { AlertCircle, ArrowDown, ArrowUp, CheckCircle2, Copy, Crosshair, Download, Edit3, FilePlus2, LoaderCircle, Lock, LockOpen, Pencil, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 
 import { FailureDetailModal, TaskErrorLine } from "@/components/workbench/task-result";
 import { formatBytes, formatDuration } from "@/lib/image-utils";
@@ -52,11 +52,13 @@ export function WorkflowCard({ workflow, onRun, onEdit, onCopy, onDelete }: { wo
 export function WorkflowTaskCard({ task, now, stopping, onCopyPrompt, onDownload, onRetry, onStop }: { task: WorkflowTask; now: number; stopping: boolean; onCopyPrompt: () => void; onDownload: (image: WorkflowRunResult, index: number) => void; onRetry: () => void; onStop: () => void }) {
     const [detailOpen, setDetailOpen] = useState(false);
     const elapsedMs = task.status === "running" ? now - task.startedAt : task.durationMs || (task.endedAt || task.startedAt) - task.startedAt;
-    const statusView = {
-        running: { label: "运行中", color: "processing", icon: <LoaderCircle className="size-4 animate-spin" /> },
-        success: { label: "成功", color: "success", icon: <CheckCircle2 className="size-4" /> },
-        failed: { label: "失败", color: "error", icon: <AlertCircle className="size-4" /> },
-    }[task.status];
+    const statusView = task.unknown
+        ? { label: "待核对", color: "warning", icon: <AlertCircle className="size-4" /> }
+        : {
+              running: { label: "运行中", color: "processing", icon: <LoaderCircle className="size-4 animate-spin" /> },
+              success: { label: "成功", color: "success", icon: <CheckCircle2 className="size-4" /> },
+              failed: { label: "失败", color: "error", icon: <AlertCircle className="size-4" /> },
+          }[task.status];
 
     return (
         <article className="overflow-hidden rounded-xl border border-border/70 bg-card transition-[border-color,box-shadow] duration-200 hover:border-brand/40 hover:shadow-sm">
@@ -80,7 +82,7 @@ export function WorkflowTaskCard({ task, now, stopping, onCopyPrompt, onDownload
                             停止
                         </Button>
                     ) : null}
-                    {task.status === "failed" && task.workflowId ? (
+                    {task.status === "failed" && task.workflowId && !task.unknown ? (
                         <Button size="small" danger icon={<RotateCcw className="size-3.5" />} onClick={onRetry}>
                             重试
                         </Button>
@@ -148,24 +150,29 @@ export function SeriesPromptDraftCard({
     isFirst,
     isLast,
     onChange,
+    onToggleLock,
     onGenerate,
     onCopy,
     onMoveUp,
     onMoveDown,
     onDelete,
+    onMarkUnsubmitted,
 }: {
     draft: SeriesPromptDraft;
     index: number;
     isFirst: boolean;
     isLast: boolean;
     onChange: (patch: Partial<SeriesPromptDraft>) => void;
+    onToggleLock: () => void;
     onGenerate: () => void;
     onCopy: () => void;
     onMoveUp: () => void;
     onMoveDown: () => void;
     onDelete: () => void;
+    onMarkUnsubmitted: () => void;
 }) {
     const busy = draft.status === "running" || draft.status === "unknown";
+    const lockHint = draft.locked ? "已锁定，请先解锁" : undefined;
     const statusView = {
         draft: { label: "待生成", color: undefined },
         running: { label: "生成中", color: "processing" },
@@ -176,20 +183,99 @@ export function SeriesPromptDraftCard({
     return (
         <article className="rounded-lg border border-border/70 bg-muted/40 p-3 dark:bg-background">
             <div className="mb-2 flex items-center justify-between gap-2">
-                <Input value={draft.title} className="max-w-[280px]" placeholder={`第 ${index + 1} 张标题`} onChange={(event) => onChange({ title: event.target.value })} />
+                <Input value={draft.title} disabled={busy || draft.locked} title={lockHint} className="max-w-[280px]" placeholder={`第 ${index + 1} 张标题`} onChange={(event) => onChange({ title: event.target.value })} />
                 <div className="flex shrink-0 items-center gap-1">
                     <Tag className="!m-0" color={statusView.color}>{statusView.label}</Tag>
-                    <Button size="small" icon={<Copy className="size-3.5" />} onClick={onCopy} />
-                    <Button size="small" disabled={isFirst} icon={<ArrowUp className="size-3.5" />} onClick={onMoveUp} />
-                    <Button size="small" disabled={isLast} icon={<ArrowDown className="size-3.5" />} onClick={onMoveDown} />
-                    <Button size="small" disabled={busy} danger icon={<Trash2 className="size-3.5" />} onClick={onDelete} />
-                    <Button size="small" type="primary" loading={draft.status === "running"} disabled={busy || draft.status === "success"} icon={<Play className="size-3.5" />} onClick={onGenerate}>
+                    {draft.locked ? <Tag className="!m-0" color="warning">锁定</Tag> : null}
+                    <Button size="small" type={draft.locked ? "primary" : "default"} disabled={busy} icon={draft.locked ? <Lock className="size-3.5" /> : <LockOpen className="size-3.5" />} onClick={onToggleLock} aria-label={draft.locked ? "解锁" : "锁定"} />
+                    <Button size="small" icon={<Copy className="size-3.5" />} aria-label="复制提示词" onClick={onCopy} />
+                    <Button size="small" disabled={isFirst || draft.locked} title={draft.locked ? lockHint : "上移"} icon={<ArrowUp className="size-3.5" />} aria-label="上移" onClick={onMoveUp} />
+                    <Button size="small" disabled={isLast || draft.locked} title={draft.locked ? lockHint : "下移"} icon={<ArrowDown className="size-3.5" />} aria-label="下移" onClick={onMoveDown} />
+                    {draft.status === "unknown" ? (
+                        <Button size="small" onClick={onMarkUnsubmitted} title="确认没有提交后可回到待生成">
+                            标记未提交
+                        </Button>
+                    ) : null}
+                    <Button size="small" disabled={busy || draft.locked} title={draft.locked ? lockHint : "删除"} danger icon={<Trash2 className="size-3.5" />} aria-label="删除草稿" onClick={onDelete} />
+                    <Button size="small" type="primary" loading={draft.status === "running"} disabled={busy || draft.locked || draft.status === "success"} icon={<Play className="size-3.5" />} aria-label="生成本项" onClick={onGenerate}>
                         生成
                     </Button>
                 </div>
             </div>
-            <Input.TextArea disabled={busy} value={draft.prompt} autoSize={{ minRows: 3, maxRows: 7 }} onChange={(event) => onChange({ prompt: event.target.value, status: draft.status === "success" ? "draft" : draft.status })} />
+            <Input.TextArea disabled={busy || draft.locked} title={lockHint} value={draft.prompt} autoSize={{ minRows: 3, maxRows: 7 }} onChange={(event) => onChange({ prompt: event.target.value, status: draft.status === "success" ? "draft" : draft.status })} />
             {draft.error ? <div className="mt-2 rounded-lg border border-red-200/70 bg-red-50 px-2.5 py-1.5 text-xs text-red-600 dark:border-red-950 dark:bg-red-950/30 dark:text-red-300">{draft.error}</div> : null}
         </article>
+    );
+}
+
+export type SeriesDeliveryPreviewItem = {
+    id: string;
+    number: number;
+    title: string;
+    status: SeriesPromptDraft["status"];
+    locked?: boolean;
+    mediaUrl?: string;
+    candidates: number;
+};
+
+const seriesDraftStatusView: Record<SeriesPromptDraft["status"], { label: string; color?: string }> = {
+    draft: { label: "待生成" },
+    running: { label: "生成中", color: "processing" },
+    unknown: { label: "待核对", color: "warning" },
+    success: { label: "已完成", color: "success" },
+    failed: { label: "失败", color: "error" },
+};
+
+/** 系列整组预览：按制作项顺序展示缩略图、状态、锁定与单图操作，便于替换和定位。 */
+export function SeriesDeliveryPreview({
+    items,
+    selected,
+    onSelect,
+    onLocate,
+    onReplace,
+    onDeepEdit,
+    onMarkUnsubmitted,
+}: {
+    items: SeriesDeliveryPreviewItem[];
+    selected: string[];
+    onSelect: (id: string, checked: boolean) => void;
+    onLocate: (id: string) => void;
+    onReplace: (id: string) => void;
+    onDeepEdit: (id: string) => void;
+    onMarkUnsubmitted: (id: string) => void;
+}) {
+    return (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {items.map((item) => {
+                const view = seriesDraftStatusView[item.status];
+                return (
+                    <div key={item.id} className="overflow-hidden rounded-md border border-border/60 bg-background/60">
+                        <div className="relative">
+                            {item.mediaUrl ? (
+                                <Image src={item.mediaUrl} alt={`${item.number}. ${item.title}`} className="aspect-[4/3] w-full object-cover" />
+                            ) : (
+                                <div className="grid aspect-[4/3] place-items-center bg-muted/40 text-[10px] text-muted-foreground">{view.label}</div>
+                            )}
+                            <Checkbox className="absolute left-1 top-1 rounded bg-background/85 p-0.5 shadow-sm" checked={selected.includes(item.id)} aria-label={`选择第 ${item.number} 张`} onChange={(event) => onSelect(item.id, event.target.checked)} />
+                            <Tag className="!m-0 absolute right-1 top-1 !text-[10px]" color={view.color}>{view.label}</Tag>
+                            {item.locked ? <Lock className="absolute bottom-1 right-1 size-3 text-amber-500" aria-label="已锁定" /> : null}
+                        </div>
+                        <div className="flex items-center justify-between gap-1 px-1.5 py-1">
+                            <span className="truncate text-[11px]" title={item.title}>{item.number}. {item.title}</span>
+                            <div className="flex shrink-0 items-center">
+                                {item.status === "unknown" ? (
+                                    <Button size="small" type="text" className="!px-1 !text-[10px]" title="确认没有提交后可回到待生成" onClick={() => onMarkUnsubmitted(item.id)}>
+                                        标记未提交
+                                    </Button>
+                                ) : null}
+                                <Button size="small" type="text" className="!px-1" icon={<Crosshair className="size-3" />} aria-label="定位草稿" title="定位草稿" onClick={() => onLocate(item.id)} />
+                                <Button size="small" type="text" className="!px-1" icon={<RefreshCw className="size-3" />} aria-label="替换采用图" title={item.locked ? "已锁定，请先解锁再替换" : "替换采用图"} disabled={item.locked || !item.candidates} onClick={() => onReplace(item.id)} />
+                                <Button size="small" type="text" className="!px-1" icon={<Pencil className="size-3" />} aria-label="深度编辑" title={item.locked ? "已锁定，请先解锁再深度编辑" : "深度编辑"} disabled={item.locked || !item.mediaUrl} onClick={() => onDeepEdit(item.id)} />
+                            </div>
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
     );
 }

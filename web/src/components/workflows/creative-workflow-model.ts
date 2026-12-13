@@ -7,8 +7,6 @@ import type { ReferenceImage } from "@/types/image";
 
 import type { CreativeWorkflow, ImageHistoryLog, SeriesPromptDraft, WorkflowGenerationConfig, WorkflowMode, WorkflowRunResult, WorkflowSeriesConfig, WorkflowTask, WorkflowVariable, WorkflowVariableType } from "./creative-workflow-types";
 
-const SERIES_DRAFT_STORE_PREFIX = "infinite-canvas:series-drafts:";
-
 export function createBlankWorkflow(config: AiConfig, mode: WorkflowMode = "single_image"): CreativeWorkflow {
     const now = Date.now();
     const series = mode === "multi_image_series";
@@ -250,7 +248,7 @@ export function extractJSONText(content: string) {
     return "";
 }
 
-/** 草稿只持久化可恢复字段：id/标题/提示词；运行状态与结果引用不落盘。 */
+/** 系列草稿随运行实例整体持久化（见 series-run.ts），这里只保留单项快照与归一化。 */
 export type PersistedSeriesDraft = SeriesPromptDraft;
 
 export function serializeSeriesDraft(draft: SeriesPromptDraft): PersistedSeriesDraft {
@@ -294,10 +292,6 @@ export class SeriesQueue {
     }
 }
 
-export function seriesDraftStorageKey(workflowId: string, ownerId: string) {
-    return `${SERIES_DRAFT_STORE_PREFIX}${ownerId}:${workflowId}`;
-}
-
 export function normalizeSeriesDraft(draft: Partial<SeriesPromptDraft>): SeriesPromptDraft {
     return {
         id: draft.id || nanoid(),
@@ -307,6 +301,9 @@ export function normalizeSeriesDraft(draft: Partial<SeriesPromptDraft>): SeriesP
         ...(draft.taskId ? { taskId: draft.taskId } : {}),
         ...(draft.error ? { error: draft.error } : {}),
         resultIds: draft.resultIds || [],
+        ...(draft.locked ? { locked: true } : {}),
+        ...(draft.adoptedId ? { adoptedId: draft.adoptedId } : {}),
+        ...(draft.adoptedMedia ? { adoptedMedia: { ...draft.adoptedMedia } } : {}),
     };
 }
 

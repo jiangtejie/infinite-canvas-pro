@@ -51,12 +51,59 @@ export type CreativeWorkflow = {
     lastRunAt?: number;
 };
 
+/** 显式采用或替换的候选媒体：记住图片历史 id、存储键和尺寸，回传时不再生成。 */
+export type SeriesAdoptedMedia = {
+    resultId?: string;
+    storageKey?: string;
+    content?: string;
+    width?: number;
+    height?: number;
+    bytes?: number;
+    mimeType?: string;
+};
+
 export type SeriesPromptDraft = {
     id: string;
     title: string;
     prompt: string;
     status: "draft" | "running" | "success" | "failed" | "unknown";
     taskId?: string;
+    error?: string;
+    resultIds?: string[];
+    /** 锁定后批量生成、追加、重试和继续都跳过本项。 */
+    locked?: boolean;
+    /** 当前采用的结果；成功结算时未设置才写入。 */
+    adoptedId?: string;
+    /** 显式替换或深度编辑返回的采用媒体；优先于 adoptedId 展示和交付。 */
+    adoptedMedia?: SeriesAdoptedMedia;
+};
+
+/** 系列运行实例冻结的模板字段：模板修改或删除不改变已开始的运行。 */
+export type SeriesRunSnapshot = Pick<CreativeWorkflow, "name" | "category" | "description" | "mode" | "variables" | "config" | "seriesConfig">;
+
+/** 定稿记录：finalKey 是当次有序制作项的内容签名，内容、顺序或采用图变化后失效。 */
+export type SeriesRunFinalized = {
+    at: number;
+    finalKey: string;
+    order: string[];
+};
+
+export type SeriesRun = {
+    workflowId: string;
+    snapshot: SeriesRunSnapshot;
+    inputValues: Record<string, string>;
+    references: ReferenceImage[];
+    items: SeriesPromptDraft[];
+    createdAt: number;
+    updatedAt: number;
+    finalized?: SeriesRunFinalized;
+};
+
+/** 系列制作项结算：taskId 必须与制作项当前任务一致，迟到或过期任务直接忽略。 */
+export type SeriesItemSettle = {
+    draftId: string;
+    taskId: string;
+    status: "success" | "failed";
     error?: string;
     resultIds?: string[];
 };
@@ -122,6 +169,8 @@ export type WorkflowTask = {
     images: WorkflowRunResult[];
     error?: string;
     failedCount?: number;
+    /** 核对卡：任务已提交但结果未知（或刷新后找不到任务记录），只提示核对，不允许直接重试。 */
+    unknown?: boolean;
     seriesDraftId?: string;
     seriesWorkflowId?: string;
     seriesTitle?: string;

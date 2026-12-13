@@ -1,10 +1,11 @@
 "use client";
 
 import { App, Button, Image, Input, Modal, Pagination, Select, Tag, Typography } from "antd";
-import { Bot, Copy, Download, Layers3, LoaderCircle, Play, Plus, Sparkles, Trash2 } from "lucide-react";
-import { accountScopedStore } from "@/lib/account-storage";
+import { Bot, CheckCircle2, Copy, Download, Images, Layers3, LoaderCircle, Play, Plus, Sparkles, Trash2 } from "lucide-react";
+import { accountScopedStore, currentAccountId } from "@/lib/account-storage";
 import { nanoid } from "nanoid";
 import { saveAs } from "file-saver";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -16,9 +17,12 @@ import { useScreenLoadTiming } from "@/hooks/use-screen-load-timing";
 import { AssetPickerModal, type InsertAssetPayload } from "@/components/assets/asset-picker-modal";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { formatBytes, formatDuration, getDataUrlByteSize, readImageMeta } from "@/lib/image-utils";
+import { archiveWork } from "@/lib/remix-works";
+import { consumeSeriesImageReturn, createSeriesImageHandoff, readSeriesImageHandoff } from "@/lib/series-image-handoff";
+import { createZip } from "@/lib/zip";
 import { createCanvasImageTask, requestEdit, requestGeneration, requestImageQuestion } from "@/services/api/image";
 import { deleteUserWorkflow, draftUserWorkflow, fetchUserConfig, fetchUserWorkflows, saveUserWorkflow } from "@/services/api/user-config";
-import { deleteStoredImages, imageToDataUrl, uploadImage } from "@/services/image-storage";
+import { deleteStoredImages, getImageBlob, getProxyUrl, imageToDataUrl, resolveImageUrl, uploadImage } from "@/services/image-storage";
 import { channelProtocolForConfig, localChannelForActiveModel, useConfigStore, useEffectiveConfig, type AiConfig } from "@/stores/use-config-store";
 import { useThemeStore } from "@/stores/use-theme-store";
 import { useUserStore } from "@/stores/use-user-store";
@@ -26,18 +30,20 @@ import type { ReferenceImage } from "@/types/image";
 import { errorMessage } from "@/lib/utils";
 import { nowMs, nowPerformanceMs } from "@/lib/now";
 
-import { buildImageHistoryLog, buildRunConfig, buildSeriesPromptDraftRequest, createBlankWorkflow, createDefaultInputValues, createStarterWorkflows, describeModelSelection, isDisposableReferenceFile, normalizeAgentDraft, normalizeSeriesDraft, normalizeWorkflow, parseSeriesPromptDrafts, recordToWorkflow, referenceUsedByWorkflowTask, renderWorkflowPrompt, resolveWorkflowRuntime, serializeHistoryLog, serializeSeriesDraft, seriesDraftStorageKey, workflowForRetry, workflowToRecord } from "./creative-workflow-model";
-import type { CreativeWorkflow, GenerationCategory, ImageHistoryLog, SeriesPromptDraft, WorkflowExternalTaskFailure, WorkflowExternalTaskStart, WorkflowExternalTaskSuccess, WorkflowGenerationConfig, WorkflowRunResult, WorkflowTask } from "./creative-workflow-types";
-import { SeriesQueue, type PersistedSeriesDraft } from "./creative-workflow-model";
+import { buildImageHistoryLog, buildRunConfig, buildSeriesPromptDraftRequest, createBlankWorkflow, createDefaultInputValues, createStarterWorkflows, describeModelSelection, isDisposableReferenceFile, normalizeAgentDraft, normalizeWorkflow, parseSeriesPromptDrafts, recordToWorkflow, referenceUsedByWorkflowTask, renderWorkflowPrompt, resolveWorkflowRuntime, serializeHistoryLog, workflowForRetry, workflowToRecord } from "./creative-workflow-model";
+import type { CreativeWorkflow, GenerationCategory, ImageHistoryLog, SeriesAdoptedMedia, SeriesPromptDraft, SeriesRun, WorkflowExternalTaskFailure, WorkflowExternalTaskStart, WorkflowExternalTaskSuccess, WorkflowGenerationConfig, WorkflowRunResult, WorkflowTask } from "./creative-workflow-types";
+import { SeriesQueue } from "./creative-workflow-model";
 import { ImageRequestError } from "@/services/api/image/types";
 import { useWorkflowTaskRecovery } from "./use-workflow-task-recovery";
 import { WorkflowAgentModal } from "./workflow-agent-modal";
-import { appendSeriesPrompts, canAppendSeriesPrompt, type SeriesAppendScope } from "./series-batch-append";
-import { SeriesPromptDraftCard, WorkflowCard, WorkflowTaskCard } from "./workflow-cards";
+import { appendSeriesPrompts, canAppendSeriesPrompt, resolveSeriesAppendTargets, type SeriesAppendScope } from "./series-batch-append";
+import { seriesAdoptedCandidate, seriesDeliveryGapText, seriesDeliveryGaps, isSeriesRunFinalized, seriesFinalizeKey, seriesItemCandidates, seriesItemIdentity, seriesZipFileName, seriesZipName } from "./series-delivery";
+import { canRunSeriesItem, createSeriesRun, markSeriesItemUnsubmitted, markUnrecoveredSeriesRunning, mergeResultIds, normalizeSeriesRun, refreshSeriesRun, seriesContinueIds, seriesIncompleteSummary, seriesRetryIds, seriesRetryTarget, seriesRunOwnerPrefix, seriesRunStorageKey, seriesRunTasks, seriesRunWorkflow, removeUnknownSeriesTask, settleSeriesRunItem, updateSeriesRunItems } from "./series-run";
+import { SeriesDeliveryPreview, SeriesPromptDraftCard, WorkflowCard, WorkflowTaskCard, type SeriesDeliveryPreviewItem } from "./workflow-cards";
 import { WorkflowEditorModal, WorkflowVariableInput } from "./workflow-editor-modal";
 
 const WORKFLOW_STORE_KEY = "infinite-canvas:creative-workflows";
-const ACTIVE_SERIES_WORKFLOW_KEY = "infinite-canvas:series-drafts:active";
+const ACTIVE_SERIES_WORKFLOW_KEY = "infinite-canvas:series-runs:active";
 const CATEGORY_STORE_KEY = "infinite-canvas:image_generation_categories";
 const workflowStore = accountScopedStore("creative_workflows");
 const imageLogStore = accountScopedStore("image_generation_logs");
@@ -64,6 +70,7 @@ export function CreativeWorkflowWorkspace({
     const { message } = App.useApp();
     const copyText = useCopyText();
     const confirm = useConfirm();
+    const router = useRouter();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const effectiveConfig = useEffectiveConfig();
     const user = useUserStore((state) => state.user);
@@ -84,24 +91,39 @@ export function CreativeWorkflowWorkspace({
     const [stoppingTaskIds, setStoppingTaskIds] = useState<string[]>([]);
     const [seriesDrafts, showDrafts] = useState<SeriesPromptDraft[]>([]);
     const seriesQueue = useMemo(() => new SeriesQueue(), [ownerId]);
-    const draftCache = useMemo(() => new Map<string, SeriesPromptDraft[]>(), [ownerId]);
+    const runCache = useMemo(() => new Map<string, SeriesRun>(), [ownerId]);
+    const [seriesRunTick, setSeriesRunTick] = useState(0);
     const activeRunner = useRef("");
     const isSeriesBusy = (id: string) => seriesQueue.busy(id);
     const liveQueue = useRef<SeriesQueue | null>(null);
     const currentOwner = () => liveQueue.current === seriesQueue && (useUserStore.getState().user?.id || "guest") === ownerId;
+    const storeSeriesRun = (run: SeriesRun) => {
+        runCache.set(run.workflowId, run);
+        setSeriesRunTick((value) => value + 1);
+        if (activeRunner.current === run.workflowId) showDrafts(run.items);
+        const key = seriesRunStorageKey(run.workflowId, ownerId);
+        if (run.items.length) void workflowStore.setItem(key, run);
+        else void workflowStore.removeItem(key);
+    };
     const setSeriesDrafts = (change: SeriesPromptDraft[] | ((items: SeriesPromptDraft[]) => SeriesPromptDraft[]), workflowId = runningWorkflow?.id) => {
         if (!workflowId || !currentOwner()) return;
-        const items = typeof change === "function" ? change(draftCache.get(workflowId) || []) : change;
-        draftCache.set(workflowId, items);
-        if (activeRunner.current === workflowId) showDrafts(items);
-        const key = seriesDraftStorageKey(workflowId, ownerId);
-        if (items.length) void workflowStore.setItem(key, items.map(serializeSeriesDraft));
-        else void workflowStore.removeItem(key);
+        const run = runCache.get(workflowId);
+        if (!run) return;
+        const items = typeof change === "function" ? change(run.items) : change;
+        storeSeriesRun(updateSeriesRunItems(run, items));
     };
     const [seriesDraftLoading, setSeriesDraftLoading] = useState(false);
     const [seriesBatchAppend, setSeriesBatchAppend] = useState("");
     const [seriesAppendScope, setSeriesAppendScope] = useState<SeriesAppendScope>("unfinished");
     const [seriesAppendIds, setSeriesAppendIds] = useState<string[]>([]);
+    const [seriesSelectedIds, setSeriesSelectedIds] = useState<string[]>([]);
+    const [seriesReplaceDraftId, setSeriesReplaceDraftId] = useState("");
+    const [seriesHistoryImages, setSeriesHistoryImages] = useState<ImageHistoryLog["images"]>([]);
+    const [seriesMedia, setSeriesMedia] = useState<Record<string, SeriesDisplayMedia>>({});
+    const [seriesDelivering, setSeriesDelivering] = useState<"" | "finalize" | "download">("");
+    const seriesDraftRefs = useRef(new Map<string, HTMLDivElement>());
+    const seriesReturnHandled = useRef(false);
+    const seriesWorkflowHandled = useRef(false);
     const resetSeriesBatchAppend = () => {
         setSeriesBatchAppend("");
         setSeriesAppendScope("unfinished");
@@ -123,17 +145,25 @@ export function CreativeWorkflowWorkspace({
     const [agentAssetPickerOpen, setAgentAssetPickerOpen] = useState(false);
     const workflowSyncEnabledRef = useRef(false);
     const restoredSeries = useRef(new Map<string, string>());
+    const workflowTasksRef = useRef<WorkflowTask[]>([]);
+    useLayoutEffect(() => {
+        workflowTasksRef.current = workflowTasks;
+    });
     useLayoutEffect(() => {
         activeRunner.current = "";
-        draftCache.clear();
+        runCache.clear();
         restoredSeries.current.clear();
         setRunningWorkflow(null);
         showDrafts([]);
         setWorkflowTasks([]);
+        setSeriesSelectedIds([]);
+        setSeriesReplaceDraftId("");
+        setSeriesHistoryImages([]);
+        setSeriesMedia({});
         liveQueue.current = seriesQueue;
         return () => { liveQueue.current = null; };
-    }, [seriesQueue, draftCache]);
-    const recoverWorkflowTasksRef = useRef<() => Promise<void>>(async () => undefined);
+    }, [seriesQueue, runCache]);
+    const recoverWorkflowTasksRef = useRef<() => Promise<string[]>>(async () => []);
     const pollRecoveredTasksRef = useRef<() => Promise<void>>(async () => undefined);
 
     const filteredWorkflows = useMemo(() => {
@@ -161,7 +191,15 @@ export function CreativeWorkflowWorkspace({
     const renderedPrompt = useMemo(() => (runningWorkflow ? renderWorkflowPrompt(runningWorkflow, inputValues) : ""), [inputValues, runningWorkflow]);
     const runningTasks = workflowTasks.filter((task) => task.status === "running");
     const runningTaskCount = runningTasks.length;
-    const activeSeriesDrafts = seriesDrafts.filter(item => canAppendSeriesPrompt(item, isSeriesBusy, "unfinished"));
+    const seriesGenerateIds = seriesDrafts.filter((item) => canRunSeriesItem(item, isSeriesBusy)).map((item) => item.id);
+    const seriesContinue = seriesContinueIds(seriesDrafts, isSeriesBusy);
+    const seriesRetry = seriesRetryIds(seriesDrafts, isSeriesBusy);
+    const seriesSummary = seriesIncompleteSummary(seriesDrafts);
+    const seriesSummaryText = [seriesSummary.pending ? `未提交 ${seriesSummary.pending}` : "", seriesSummary.failed ? `失败 ${seriesSummary.failed}` : "", seriesSummary.unknown ? `待核对 ${seriesSummary.unknown}` : "", seriesSummary.missing ? `缺少结果 ${seriesSummary.missing}` : ""].filter(Boolean).join(" · ");
+    const activeSeriesRun = useMemo(() => (runningWorkflow?.mode === "multi_image_series" ? runCache.get(runningWorkflow.id) || null : null), [runCache, runningWorkflow, seriesRunTick]);
+    const seriesFinalized = Boolean(activeSeriesRun && isSeriesRunFinalized(activeSeriesRun));
+    const seriesSelectedDrafts = seriesDrafts.filter((item) => seriesSelectedIds.includes(item.id));
+    const seriesRunnableSelected = seriesSelectedDrafts.filter((item) => canRunSeriesItem(item, isSeriesBusy)).map((item) => item.id);
     const seriesBusy = seriesDrafts.some(item => isSeriesBusy(item.id) || item.status === "running");
     const agentModel = agentTextModel || effectiveConfig.textModel || "";
     const agentChannelId = agentTextChannelId || effectiveConfig.textChannelId;
@@ -174,20 +212,40 @@ export function CreativeWorkflowWorkspace({
         // 先加载模板再恢复任务，避免恢复出的任务点「重试」时还查不到对应工作流。
         void (async () => {
             await refreshWorkflowsRef.current().catch(() => undefined);
-            const prefix = seriesDraftStorageKey("", ownerId);
+            const prefix = seriesRunOwnerPrefix(ownerId);
+            const runs: SeriesRun[] = [];
             for (const key of await workflowStore.keys()) {
                 if (!key.startsWith(prefix)) continue;
                 const workflowId = key.slice(prefix.length);
-                for (const draft of await loadSeries(workflowId)) {
-                    if (draft.taskId && (draft.status === "running" || draft.status === "unknown")) {
-                        restoredSeries.current.set(draft.taskId, draft.id);
-                        seriesQueue.recover(workflowId, draft.id, draft.taskId);
+                const run = await loadSeriesRun(workflowId);
+                if (!run) continue;
+                runs.push(run);
+                // 运行中/待核对项先注册队列做回写兜底；是否还有存活任务等日志恢复后再判断。
+                for (const item of run.items) {
+                    if (item.taskId && (item.status === "running" || item.status === "unknown")) {
+                        restoredSeries.current.set(item.taskId, item.id);
+                        seriesQueue.recover(workflowId, item.id, item.taskId);
                     }
                 }
             }
             if (!currentOwner()) return;
             // 嵌入生图页时工作流抽屉一旦打开就由 workspace 统一恢复/轮询任务（生图页随后跳过工作流日志的通用轮询）。
-            await recoverWorkflowTasksRef.current().catch(() => undefined);
+            const recoveredTaskIds = await recoverWorkflowTasksRef.current().catch((): string[] => []);
+            if (!currentOwner()) return;
+            // 日志恢复完成后，没有可恢复任务的运行中项转为待核对（绝不自动重提），再按运行记录补齐失败/待核对任务卡。
+            const knownTaskIds = new Set([...recoveredTaskIds, ...workflowTasksRef.current.map((task) => task.id)]);
+            const markedRuns = runs.map((run) => {
+                // 恢复期间运行可能被结算更新：以最新缓存为准，只把仍停留在运行中的项转为待核对。
+                const current = runCache.get(run.workflowId) || run;
+                const marked = markUnrecoveredSeriesRunning(current, knownTaskIds);
+                if (marked !== current) storeSeriesRun(marked);
+                return marked;
+            });
+            setWorkflowTasks((value) => {
+                const existing = new Set(value.map((task) => task.id));
+                const cards = markedRuns.flatMap((run) => seriesRunTasks(run, existing));
+                return cards.length ? [...cards.filter((task) => !existing.has(task.id)), ...value] : value;
+            });
         })();
     }, [embedded, isUserReady, token]);
 
@@ -211,13 +269,13 @@ export function CreativeWorkflowWorkspace({
         return () => window.clearInterval(timer);
     }, [runningTaskCount]);
 
-    const loadSeries = useCallback(async (workflowId: string) => {
-        if (!draftCache.has(workflowId)) {
-            const drafts = await workflowStore.getItem<PersistedSeriesDraft[]>(seriesDraftStorageKey(workflowId, ownerId));
-            if (!draftCache.has(workflowId)) draftCache.set(workflowId, (drafts || []).map(normalizeSeriesDraft));
+    const loadSeriesRun = useCallback(async (workflowId: string) => {
+        if (!runCache.has(workflowId)) {
+            const stored = await workflowStore.getItem<SeriesRun>(seriesRunStorageKey(workflowId, ownerId));
+            if (stored && !runCache.has(workflowId)) runCache.set(workflowId, normalizeSeriesRun(stored, workflowId));
         }
-        return draftCache.get(workflowId)!;
-    }, [draftCache, ownerId]);
+        return runCache.get(workflowId) || null;
+    }, [runCache, ownerId]);
 
     const refreshWorkflows = async () => {
         if (token) {
@@ -266,22 +324,51 @@ export function CreativeWorkflowWorkspace({
         setInputValues(createDefaultInputValues(workflow));
         setWorkflowReferences([]);
         showDrafts([]);
+        setSeriesSelectedIds([]);
+        setSeriesReplaceDraftId("");
         if (workflow.mode === "multi_image_series") {
             void workflowStore.setItem(ACTIVE_SERIES_WORKFLOW_KEY, workflow.id);
-            void loadSeries(workflow.id).then(items => {
-                if (activeRunner.current === workflow.id) showDrafts(items);
+            void loadSeriesRun(workflow.id).then(run => {
+                if (!run || activeRunner.current !== workflow.id) return;
+                // 已有运行实例：恢复当次输入与参考图，而不是回到表单默认值。
+                setInputValues({ ...createDefaultInputValues(workflow), ...run.inputValues });
+                setWorkflowReferences(run.references);
+                showDrafts(run.items);
             });
         }
-    }, [loadSeries]);
+    }, [loadSeriesRun]);
 
     const closeRunner = () => {
         activeRunner.current = "";
         setRunningWorkflow(null);
         showDrafts([]);
+        setSeriesSelectedIds([]);
+        setSeriesReplaceDraftId("");
         resetSeriesBatchAppend();
     };
 
     const restoredSeriesRunnerRef = useRef(false);
+    // 从我的作品继续系列：按模板 id 打开运行器并恢复当次输入；模板已删除则如实提示，不自动生成。
+    useEffect(() => {
+        if (!isUserReady || seriesWorkflowHandled.current || !workflows.length) return;
+        const workflowId = new URLSearchParams(window.location.search).get("seriesWorkflow");
+        if (!workflowId) return;
+        seriesWorkflowHandled.current = true;
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("seriesWorkflow");
+            window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+        } catch {
+            // 地址栏无法改写时忽略，参数只消费一次。
+        }
+        const workflow = workflows.find(item => item.id === workflowId);
+        if (!workflow) {
+            message.warning("原系列已删除，作品仍可在我的作品下载");
+            return;
+        }
+        restoredSeriesRunnerRef.current = true;
+        openRunner(workflow);
+    }, [isUserReady, workflows, openRunner]);
     useEffect(() => {
         if (restoredSeriesRunnerRef.current || !workflows.length) return;
         restoredSeriesRunnerRef.current = true;
@@ -290,10 +377,272 @@ export function CreativeWorkflowWorkspace({
             if (!activeId) return;
             const workflow = workflows.find((item) => item.id === activeId && item.mode === "multi_image_series");
             if (!workflow) return;
-            const drafts = await workflowStore.getItem<PersistedSeriesDraft[]>(seriesDraftStorageKey(activeId, ownerId));
-            if (drafts?.length) openRunner(workflow);
+            const run = await loadSeriesRun(activeId);
+            if (run?.items.length) openRunner(workflow);
         })();
-    }, [openRunner, ownerId, workflows]);
+    }, [loadSeriesRun, openRunner, workflows]);
+
+    const seriesRunId = runningWorkflow?.mode === "multi_image_series" ? runningWorkflow.id : "";
+    // 每次打开运行只读一遍本账号图片历史，用于解析结果 id、替换候选和交付图。
+    useEffect(() => {
+        if (!seriesRunId) {
+            setSeriesHistoryImages([]);
+            return;
+        }
+        let active = true;
+        const owner = ownerId;
+        void (async () => {
+            const images: ImageHistoryLog["images"] = [];
+            await imageLogStore.iterate<ImageHistoryLog, void>((log) => {
+                if (log?.images?.length) images.push(...log.images);
+            });
+            if (!active || currentAccountId() !== owner) return;
+            setSeriesHistoryImages(images);
+        })().catch(() => undefined);
+        return () => { active = false; };
+    }, [ownerId, seriesRunId]);
+
+    const seriesAdoptedMediaKey = seriesDrafts.map((draft) => `${draft.id}:${draft.adoptedMedia?.resultId || ""}:${draft.adoptedMedia?.storageKey || ""}:${draft.adoptedMedia?.content || ""}`).join("|");
+    useEffect(() => {
+        if (!seriesRunId) {
+            setSeriesMedia({});
+            return;
+        }
+        let active = true;
+        const owner = ownerId;
+        void (async () => {
+            const sources = new Map<string, SeriesAdoptedMedia>();
+            const register = (key: string | undefined, media: SeriesAdoptedMedia) => {
+                if (key && !sources.has(key)) sources.set(key, media);
+            };
+            for (const image of seriesHistoryImages) register(image.id, { resultId: image.id, storageKey: image.storageKey, content: image.dataUrl, width: image.width, height: image.height, bytes: image.bytes, mimeType: image.mimeType });
+            for (const result of runResults) register(result.id, { resultId: result.id, storageKey: result.storageKey, content: result.imageUrl, width: result.width, height: result.height, bytes: result.bytes, mimeType: result.mimeType });
+            for (const draft of seriesDrafts) {
+                const media = draft.adoptedMedia;
+                if (media) register(media.resultId || media.storageKey, media);
+            }
+            const resolved = await Promise.all([...sources].map(async ([key, media]) => {
+                const content = await resolveImageUrl(media.storageKey, media.content || "").catch(() => "");
+                return [key, { ...media, displayUrl: content }] as const;
+            }));
+            if (!active || currentAccountId() !== owner) return;
+            const next: Record<string, SeriesDisplayMedia> = {};
+            for (const [key, media] of resolved) {
+                if (!media.displayUrl) continue;
+                next[key] = media;
+                if (media.resultId) next[media.resultId] = media;
+                if (media.storageKey) next[media.storageKey] = media;
+            }
+            setSeriesMedia(next);
+        })().catch(() => undefined);
+        return () => { active = false; };
+    }, [ownerId, runResults, seriesAdoptedMediaKey, seriesHistoryImages, seriesRunId]);
+
+    /** 本项展示与交付使用的媒体：显式采用媒体优先，其次按采用 id 从历史或会话结果解析。 */
+    const seriesItemMediaOf = (draft: SeriesPromptDraft): SeriesDisplayMedia | undefined => {
+        const own = draft.adoptedMedia;
+        const key = own?.resultId || own?.storageKey;
+        if (key && seriesMedia[key]) return seriesMedia[key];
+        if (own?.content) return { ...own, displayUrl: own.content };
+        if (own) return undefined;
+        const adoptedId = seriesAdoptedCandidate(draft);
+        return adoptedId ? seriesMedia[adoptedId] : undefined;
+    };
+
+    // 深度编辑返回：先按账号、运行、制作项身份复核，再一次性消费回传并采用，全程不生成。
+    useEffect(() => {
+        if (!isUserReady || seriesReturnHandled.current) return;
+        const returnId = new URLSearchParams(window.location.search).get("seriesReturn");
+        if (!returnId) return;
+        seriesReturnHandled.current = true;
+        const clearReturnParam = () => {
+            try {
+                const url = new URL(window.location.href);
+                if (!url.searchParams.has("seriesReturn")) return;
+                url.searchParams.delete("seriesReturn");
+                window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+            } catch {
+                // 地址栏无法改写时忽略，回传令牌已在下方校验过。
+            }
+        };
+        void (async () => {
+            const owner = ownerId;
+            const warn = (text: string) => {
+                if (currentAccountId() === owner) message.warning(text);
+            };
+            try {
+                const handoff = await readSeriesImageHandoff(returnId);
+                if (!handoff) return warn("系列回传记录不存在或账号已切换，图片仍保留在图片历史");
+                const run = await loadSeriesRun(handoff.target.workflowId);
+                if (!run) return warn("找不到对应的系列运行，未自动采用返回的图片");
+                if (run.createdAt !== handoff.target.runCreatedAt) return warn("系列运行已更新，未自动采用返回的图片");
+                const item = run.items.find((entry) => entry.id === handoff.target.draftId);
+                if (!item) return warn("制作项已不存在，未自动采用返回的图片");
+                if (seriesItemIdentity(item) !== handoff.target.itemIdentity) return warn("制作项内容已变化，未自动采用返回的图片");
+                if (!currentOwner() || currentAccountId() !== owner) return;
+                const claimed = await consumeSeriesImageReturn(returnId, run.workflowId, item.id);
+                if (!claimed?.selected) return warn("回传已被使用或未选择图片，图片仍保留在图片历史");
+                if (!currentOwner() || currentAccountId() !== owner) return;
+                // 消费后重读最新运行并重新核对身份，避免用消费前的快照覆盖期间结算的新结果。
+                const latest = await loadSeriesRun(run.workflowId);
+                if (!currentOwner() || currentAccountId() !== owner) return;
+                const live = latest?.items.find((entry) => entry.id === item.id);
+                if (!latest || latest.createdAt !== handoff.target.runCreatedAt || !live || seriesItemIdentity(live) !== handoff.target.itemIdentity) {
+                    return warn("制作项内容已变化，未自动采用返回的图片，图片仍保留在图片历史");
+                }
+                if (live.locked) return warn("制作项已锁定，未自动采用返回的图片，图片仍保留在图片历史");
+                const media = claimed.selected;
+                const hadAdopted = Boolean(live.adoptedId || live.adoptedMedia);
+                const nextItem: SeriesPromptDraft = {
+                    ...live,
+                    resultIds: mergeResultIds(live.resultIds, media.resultId ? [media.resultId] : []),
+                    adoptedId: media.resultId || live.adoptedId,
+                    adoptedMedia: { resultId: media.resultId, storageKey: media.storageKey, content: durableSeriesContent(media.content), width: media.width, height: media.height, bytes: media.bytes, mimeType: media.mimeType },
+                };
+                if (!hadAdopted) {
+                    nextItem.status = "success";
+                    delete nextItem.error;
+                }
+                storeSeriesRun(updateSeriesRunItems(latest, latest.items.map((entry) => (entry.id === live.id ? nextItem : entry))));
+                const workflow = workflows.find((entry) => entry.id === latest.workflowId) || seriesRunWorkflow(latest);
+                if (runningWorkflow?.id !== latest.workflowId) openRunner(workflow);
+                message.success("已采用返回的图片，未提交新的生成任务");
+            } catch (error) {
+                if (currentAccountId() === owner) message.error(errorMessage(error, "系列回传失败，图片仍保留在图片历史"));
+            } finally {
+                clearReturnParam();
+            }
+        })();
+    }, [isUserReady, token]);
+
+    const toggleSeriesSelected = (id: string, checked: boolean) => {
+        setSeriesSelectedIds((value) => (checked ? Array.from(new Set([...value, id])) : value.filter((item) => item !== id)));
+    };
+
+    const locateSeriesDraft = (id: string) => {
+        seriesDraftRefs.current.get(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+
+    const lockSeriesSelected = (locked: boolean) => {
+        const ids = seriesSelectedDrafts.filter((item) => !isSeriesBusy(item.id) && item.status !== "running" && item.status !== "unknown").map((item) => item.id);
+        if (!ids.length) {
+            message.warning("所选制作项正在运行或待核对，暂不能锁定");
+            return;
+        }
+        setSeriesDrafts((items) => items.map((item) => (ids.includes(item.id) ? { ...item, locked } : item)));
+        message.success(locked ? `已锁定 ${ids.length} 张` : `已解锁 ${ids.length} 张`);
+    };
+
+    const adoptSeriesCandidate = (draftId: string, resultId: string) => {
+        if (seriesDrafts.find((draft) => draft.id === draftId)?.locked) {
+            message.warning("本项已锁定，请先解锁再替换采用图");
+            return;
+        }
+        const media = seriesMedia[resultId];
+        if (!media?.displayUrl) {
+            message.warning("这张候选图已不可用");
+            return;
+        }
+        const adoptedMedia: SeriesAdoptedMedia = { resultId, storageKey: media.storageKey, content: durableSeriesContent(media.content), width: media.width, height: media.height, bytes: media.bytes, mimeType: media.mimeType };
+        setSeriesDrafts((items) => items.map((draft) => (draft.id === draftId ? { ...draft, adoptedId: resultId, adoptedMedia } : draft)));
+        setSeriesReplaceDraftId("");
+        message.success("已替换本项采用图，没有提交新的生成任务");
+    };
+
+    const handoffSeriesItem = async (draft: SeriesPromptDraft) => {
+        if (!activeSeriesRun || !currentOwner()) return;
+        if (draft.locked) {
+            message.warning("本项已锁定，请先解锁再深度编辑");
+            return;
+        }
+        const media = seriesItemMediaOf(draft);
+        if (!media?.displayUrl) {
+            message.warning("本项还没有可用于深度编辑的图片");
+            return;
+        }
+        const owner = ownerId;
+        try {
+            // 先保存运行，再交给图片工作台；返回时按 createdAt、draftId 和制作项身份复核。
+            await workflowStore.setItem(seriesRunStorageKey(activeSeriesRun.workflowId, ownerId), activeSeriesRun);
+            const handoff = await createSeriesImageHandoff({
+                target: { ownerId: owner, workflowId: activeSeriesRun.workflowId, runCreatedAt: activeSeriesRun.createdAt, draftId: draft.id, itemIdentity: seriesItemIdentity(draft) },
+                media: { resultId: media.resultId, storageKey: media.storageKey, content: media.content || media.displayUrl, width: media.width, height: media.height, bytes: media.bytes, mimeType: media.mimeType },
+            });
+            if (!currentOwner() || currentAccountId() !== owner) return;
+            router.push(`/image?seriesHandoff=${handoff.id}`);
+        } catch (error) {
+            message.error(errorMessage(error, "无法打开单图深度编辑"));
+        }
+    };
+
+    const finalizeSeriesRun = async () => {
+        const run = activeSeriesRun;
+        if (!run || !currentOwner()) return;
+        const gaps = seriesDeliveryGaps(seriesDrafts, (draft) => Boolean(seriesItemMediaOf(draft)?.displayUrl));
+        if (gaps.length) {
+            message.warning(`还有未完成项：${seriesDeliveryGapText(gaps)}`);
+            return;
+        }
+        const owner = ownerId;
+        setSeriesDelivering("finalize");
+        try {
+            const finalKey = seriesFinalizeKey(run);
+            const sources = run.items.map((draft) => {
+                const media = seriesItemMediaOf(draft);
+                return { storageKey: media?.storageKey, content: media?.content || media?.displayUrl };
+            });
+            await archiveWork(owner, finalKey, {
+                kind: "series",
+                lineageId: `series:${run.workflowId}:${run.createdAt}`,
+                source: { type: "workflow", id: run.workflowId, title: run.snapshot.name },
+                projectId: run.workflowId, projectTitle: run.snapshot.name, title: run.snapshot.name, body: "", tags: [],
+            }, sources, () => {
+                if (!currentOwner() || currentAccountId() !== owner) throw new Error("账号已切换，已取消定稿");
+            });
+            if (!currentOwner() || currentAccountId() !== owner) return;
+            const at = nowMs();
+            storeSeriesRun({ ...run, finalized: { at, finalKey, order: run.items.map((draft) => draft.id) }, updatedAt: at });
+            message.success("整组已定稿，可下载交付");
+        } catch (error) {
+            message.error(errorMessage(error, "整组定稿失败"));
+        } finally {
+            setSeriesDelivering("");
+        }
+    };
+
+    const downloadSeriesZip = async () => {
+        const run = activeSeriesRun;
+        if (!run || !currentOwner()) return;
+        const gaps = seriesDeliveryGaps(seriesDrafts, (draft) => Boolean(seriesItemMediaOf(draft)?.displayUrl));
+        if (gaps.length) {
+            message.warning(`还不能下载：${seriesDeliveryGapText(gaps)}`);
+            return;
+        }
+        if (!isSeriesRunFinalized(run)) {
+            message.warning("请先整组定稿，下载顺序与定稿一致");
+            return;
+        }
+        const owner = ownerId;
+        setSeriesDelivering("download");
+        try {
+            const items = new Map<string, SeriesPromptDraft>(seriesDrafts.map((draft) => [draft.id, draft]));
+            const files: { name: string; data: Blob }[] = [];
+            for (const [index, id] of (run.finalized?.order || []).entries()) {
+                const draft = items.get(id);
+                const media = draft ? seriesItemMediaOf(draft) : undefined;
+                if (!draft || !media?.displayUrl) throw new Error(`第 ${index + 1} 张图片已不可用，请重新定稿`);
+                files.push({ name: seriesZipName(index, draft.title, media.mimeType), data: await seriesMediaBlob(media) });
+            }
+            const zip = await createZip(files);
+            if (!currentOwner() || currentAccountId() !== owner) return;
+            saveAs(zip, seriesZipFileName(run.snapshot.name));
+            message.success(`已打包 ${files.length} 张图片`);
+        } catch (error) {
+            message.error(errorMessage(error, "整组下载失败"));
+        } finally {
+            setSeriesDelivering("");
+        }
+    };
 
     const addWorkflowReferences = async (files?: FileList | null) => {
         const imageFiles = Array.from(files || []).filter((file) => file.type.startsWith("image/"));
@@ -450,7 +799,7 @@ export function CreativeWorkflowWorkspace({
     const deleteWorkflow = async (workflow: CreativeWorkflow) => {
         const confirmed = await confirm({
             title: "删除工作流",
-            description: `确定删除「${workflow.name}」吗？本地模板会被移除，已生成的图片历史不受影响。`,
+            description: `确定删除「${workflow.name}」吗？本地模板会被移除，已开始的系列运行和图片历史不受影响。`,
             confirmText: "删除",
             tone: "danger",
         });
@@ -466,7 +815,6 @@ export function CreativeWorkflowWorkspace({
             await saveWorkflows(workflows.filter((item) => item.id !== workflow.id));
             message.warning(error instanceof Error && error.message === "接口不存在" ? "工作流同步接口不可用，已先从本地移除。请重启后端。" : "远端删除失败，已先从本地移除");
         }
-        void workflowStore.removeItem(seriesDraftStorageKey(workflow.id, ownerId)).catch(() => undefined);
         if (runningWorkflow?.id === workflow.id) setRunningWorkflow(null);
     };
 
@@ -547,7 +895,11 @@ export function CreativeWorkflowWorkspace({
             const answer = await requestImageQuestion(textConfig, [{ role: "user", content: buildSeriesPromptDraftRequest(runningWorkflow, renderedPrompt, count, inputValues) }], () => {});
             if (!currentOwner() || activeRunner.current !== runningWorkflow.id) return;
             const drafts = parseSeriesPromptDrafts(answer, count, renderedPrompt);
-            setSeriesDrafts(drafts);
+            // 生成草稿即建立运行实例：冻结当次模板、输入和参考图；重新生成则整体替换并刷新快照。
+            const existing = runCache.get(runningWorkflow.id);
+            storeSeriesRun(existing
+                ? refreshSeriesRun(existing, runningWorkflow, { ...inputValues }, [...workflowReferences], drafts)
+                : createSeriesRun(runningWorkflow, inputValues, workflowReferences, drafts));
             message.success("多图提示词已生成，请审核后生成图片");
             if (runningWorkflow.seriesConfig.reviewRequired === false) {
                 runAllSeriesDrafts(drafts);
@@ -560,14 +912,20 @@ export function CreativeWorkflowWorkspace({
     };
 
     const updateSeriesDraft = (id: string, patch: Partial<SeriesPromptDraft>) => {
-        setSeriesDrafts((value) => value.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+        const item = seriesDrafts.find((draft) => draft.id === id);
+        if (item?.locked && (patch.title !== undefined || patch.prompt !== undefined)) {
+            message.warning("已锁定，请先解锁再修改标题或提示词");
+            return;
+        }
+        setSeriesDrafts((value) => value.map((draft) => (draft.id === id ? { ...draft, ...patch } : draft)));
     };
 
     const onSeriesSettled = (taskId: string, id: string, patch: Partial<SeriesPromptDraft>) => {
         if (!currentOwner() || !seriesQueue.finish(id, taskId)) return;
-        for (const [workflowId, drafts] of draftCache) {
-            if (!drafts.some(d => d.id === id && d.taskId === taskId)) continue;
-            setSeriesDrafts(items => items.map(d => d.id === id ? { ...d, ...patch } : d), workflowId);
+        for (const run of runCache.values()) {
+            const items = settleSeriesRunItem(run.items, { draftId: id, taskId, status: patch.status === "success" ? "success" : "failed", error: patch.error, resultIds: patch.resultIds });
+            if (!items) continue;
+            storeSeriesRun(updateSeriesRunItems(run, items));
             break;
         }
     };
@@ -593,6 +951,10 @@ export function CreativeWorkflowWorkspace({
     });
 
     const moveSeriesDraft = (id: string, direction: -1 | 1) => {
+        if (seriesDrafts.find((item) => item.id === id)?.locked) {
+            message.warning("已锁定，请先解锁再调整顺序");
+            return;
+        }
         setSeriesDrafts((value) => {
             const index = value.findIndex((item) => item.id === id);
             const target = index + direction;
@@ -604,12 +966,30 @@ export function CreativeWorkflowWorkspace({
     };
 
     const deleteSeriesDraft = (id: string) => {
+        if (seriesDrafts.find((item) => item.id === id)?.locked) {
+            message.warning("已锁定，请先解锁再删除");
+            return;
+        }
         setSeriesDrafts((value) => value.filter((item) => item.id !== id));
+    };
+
+    const markSeriesDraftUnsubmitted = async (id: string) => {
+        const item = seriesDrafts.find((draft) => draft.id === id);
+        if (!item || item.status !== "unknown") return;
+        const confirmed = await confirm({
+            title: "标记为未提交",
+            description: "确认这一张没有在生成？标记后会清除任务记录并回到待生成，可重新生成。",
+            confirmText: "标记未提交",
+        });
+        if (!confirmed) return;
+        if (item.taskId) seriesQueue.finish(item.id, item.taskId);
+        setSeriesDrafts((items) => markSeriesItemUnsubmitted(items, id));
+        setWorkflowTasks((tasks) => removeUnknownSeriesTask(tasks, id));
+        message.success("已标记为未提交，可继续生成");
     };
 
     const clearSeriesDrafts = async () => {
         setSeriesDrafts([]);
-        if (runningWorkflow) await workflowStore.removeItem(seriesDraftStorageKey(runningWorkflow.id, ownerId)).catch(() => undefined);
         message.success("已清空多图草稿");
     };
 
@@ -619,7 +999,12 @@ export function CreativeWorkflowWorkspace({
             message.warning("请输入要追加的批量要求");
             return;
         }
-        if (!seriesDrafts.some((item) => canAppendSeriesPrompt(item, isSeriesBusy, seriesAppendScope, seriesAppendIds))) {
+        const { ids, lockedIds } = resolveSeriesAppendTargets(seriesDrafts, isSeriesBusy, seriesAppendScope, seriesAppendIds);
+        if (lockedIds.length) {
+            message.error(`选中的 ${lockedIds.length} 张草稿已锁定，请先解锁再追加`);
+            return;
+        }
+        if (!ids.length) {
             message.warning("当前范围没有可追加的草稿");
             return;
         }
@@ -628,11 +1013,34 @@ export function CreativeWorkflowWorkspace({
     };
 
     const runSeriesDraft = (draft: SeriesPromptDraft, index: number) => {
-        if (!runningWorkflow || !draft.prompt.trim() || isSeriesBusy(draft.id) || !["draft", "failed"].includes(draft.status)) return;
-        startWorkflowImageTask(runningWorkflow, draft.prompt.trim(), { ...inputValues }, [...workflowReferences], 1, draft.id, draft.title || `第 ${index + 1} 张`, index + 1);
+        if (!runningWorkflow || !canRunSeriesItem(draft, isSeriesBusy)) return;
+        // 继续生成沿用运行快照：模板后来被修改也不改变本组参数与输入。
+        const run = runCache.get(runningWorkflow.id);
+        const workflow = run ? seriesRunWorkflow(run) : runningWorkflow;
+        startWorkflowImageTask(workflow, draft.prompt.trim(), { ...(run?.inputValues || inputValues) }, [...(run?.references || workflowReferences)], 1, draft.id, draft.title || `第 ${index + 1} 张`, index + 1);
     };
 
     const runAllSeriesDrafts = (items = seriesDrafts) => items.forEach(runSeriesDraft);
+
+    const runSeriesDraftsById = (ids: string[]) => {
+        ids.forEach((id) => {
+            const index = seriesDrafts.findIndex((item) => item.id === id);
+            if (index >= 0) runSeriesDraft(seriesDrafts[index], index);
+        });
+    };
+
+    /** 生成所选：显式选中的锁定/待核对项不静默丢弃，提示名称与数量后再生成其余项。 */
+    const runSelectedSeriesDrafts = () => {
+        const locked = seriesSelectedDrafts.filter((item) => item.locked).length;
+        const unknown = seriesSelectedDrafts.filter((item) => !item.locked && item.status === "unknown").length;
+        const skipped = [locked ? `锁定 ${locked} 张` : "", unknown ? `待核对 ${unknown} 张` : ""].filter(Boolean);
+        if (skipped.length) message.warning(`已跳过 ${skipped.join("、")}，请先解锁或核对后再生成`);
+        if (!seriesRunnableSelected.length) {
+            if (!skipped.length) message.warning("所选制作项都没有可生成的当前草稿");
+            return;
+        }
+        runSeriesDraftsById(seriesRunnableSelected);
+    };
 
     const startWorkflowImageTask = (workflow: CreativeWorkflow, promptSnapshot: string, inputSnapshot: Record<string, string>, referencesSnapshot: ReferenceImage[], countOverride?: number, seriesDraftId?: string, seriesTitle?: string, seriesIndex?: number) => {
         const runtime = resolveWorkflowRuntime(workflow, effectiveConfig);
@@ -673,17 +1081,22 @@ export function CreativeWorkflowWorkspace({
     };
 
     const retryWorkflowTask = async (task: WorkflowTask) => {
+        if (task.seriesDraftId) {
+            // 重试只认运行快照：模板被修改或删除后仍按当次参数重发，制作项换了新任务则拒绝旧卡重试。
+            const run = await loadSeriesRun(task.seriesWorkflowId || task.workflowId);
+            if (!currentOwner()) return;
+            const target = run ? seriesRetryTarget(run, task) : null;
+            if (!target) {
+                message.warning(run ? "草稿已重试、锁定或状态变化，请从当前草稿处理" : "找不到该任务的运行记录，请从当前模板重新生成");
+                return;
+            }
+            void startWorkflowImageTask(target.workflow, target.item.prompt.trim(), target.inputs, target.references, 1, target.item.id, target.item.title || `第 ${target.index + 1} 张`, target.index + 1);
+            return;
+        }
         const workflow = workflowForRetry(task);
         if (!workflow) return;
         const template = workflows.find(item => item.id === workflow.id);
         if (template) workflow.seriesConfig = template.seriesConfig;
-        if (task.seriesDraftId) {
-            const draft = (await loadSeries(workflow.id)).find(item => item.id === task.seriesDraftId);
-            if (!currentOwner() || !draft || draft.taskId !== task.id || draft.status !== "failed" || draft.prompt.trim() !== task.prompt.trim()) {
-                message.warning("草稿已变化，请从当前草稿生成");
-                return;
-            }
-        }
         void startWorkflowImageTask(workflow, task.prompt, { ...task.inputs }, task.references, task.count, task.seriesDraftId, task.seriesTitle, task.seriesIndex);
     };
 
@@ -907,6 +1320,12 @@ export function CreativeWorkflowWorkspace({
             message.error(messageText);
         }
     };
+
+    const seriesPreviewItems: SeriesDeliveryPreviewItem[] = seriesDrafts.map((draft, index) => {
+        const status = isSeriesBusy(draft.id) && draft.status !== "unknown" ? "running" : draft.status;
+        return { id: draft.id, number: index + 1, title: draft.title || `第 ${index + 1} 张`, status, locked: draft.locked, mediaUrl: seriesItemMediaOf(draft)?.displayUrl, candidates: seriesItemCandidates(draft).length };
+    });
+    const seriesReplaceDraft = seriesDrafts.find((draft) => draft.id === seriesReplaceDraftId) || null;
 
     const createActions = (
         <>
@@ -1171,7 +1590,7 @@ export function CreativeWorkflowWorkspace({
                                             多图提示词
                                             <Tag className="!m-0">{seriesDrafts.length} 条</Tag>
                                         </div>
-                                        <div className="flex gap-2">
+                                        <div className="flex flex-wrap justify-end gap-2">
                                             {seriesDrafts.length ? (
                                                 <Button size="small" danger disabled={seriesBusy} onClick={() => void clearSeriesDrafts()}>
                                                     清空草稿
@@ -1180,13 +1599,56 @@ export function CreativeWorkflowWorkspace({
                                             <Button size="small" disabled={seriesBusy} loading={seriesDraftLoading} onClick={() => void generateSeriesPromptDrafts()}>
                                                 重新生成
                                             </Button>
-                                            <Button size="small" type="primary" disabled={!activeSeriesDrafts.length} onClick={() => void runAllSeriesDrafts()}>
+                                            {seriesContinue.length ? (
+                                                <Button size="small" onClick={() => runSeriesDraftsById(seriesContinue)}>
+                                                    继续未完成（{seriesContinue.length}）
+                                                </Button>
+                                            ) : null}
+                                            {seriesRetry.length ? (
+                                                <Button size="small" onClick={() => runSeriesDraftsById(seriesRetry)}>
+                                                    重试失败（{seriesRetry.length}）
+                                                </Button>
+                                            ) : null}
+                                            <Button size="small" type="primary" disabled={!seriesGenerateIds.length} onClick={() => void runAllSeriesDrafts()}>
                                                 全部生成
                                             </Button>
                                         </div>
                                     </div>
                                     {seriesDrafts.length ? (
                                         <>
+                                            {activeSeriesRun ? (
+                                                <div className="mb-2.5 rounded-lg border border-border/70 bg-background/40 p-2.5">
+                                                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                                        <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                                                            <Images className="size-3.5" />
+                                                            整组预览
+                                                            <Tag className="!m-0">{seriesDrafts.length} 张</Tag>
+                                                            {seriesFinalized ? <Tag className="!m-0" color="success">已定稿</Tag> : null}
+                                                        </div>
+                                                        <div className="flex flex-wrap justify-end gap-1.5">
+                                                            <Button size="small" disabled={!seriesSelectedDrafts.length} onClick={() => lockSeriesSelected(true)}>锁定所选</Button>
+                                                            <Button size="small" disabled={!seriesSelectedDrafts.length} onClick={() => lockSeriesSelected(false)}>解锁所选</Button>
+                                                            <Button size="small" disabled={!seriesSelectedDrafts.length} onClick={runSelectedSeriesDrafts}>生成所选（{seriesRunnableSelected.length}）</Button>
+                                                            <Button size="small" icon={<CheckCircle2 className="size-3.5" />} loading={seriesDelivering === "finalize"} disabled={seriesFinalized} onClick={() => void finalizeSeriesRun()}>{seriesFinalized ? "已定稿" : "整组定稿"}</Button>
+                                                            <Button size="small" icon={<Download className="size-3.5" />} loading={seriesDelivering === "download"} onClick={() => void downloadSeriesZip()}>整组下载</Button>
+                                                        </div>
+                                                    </div>
+                                                    <SeriesDeliveryPreview
+                                                        items={seriesPreviewItems}
+                                                        selected={seriesSelectedIds}
+                                                        onSelect={toggleSeriesSelected}
+                                                        onLocate={locateSeriesDraft}
+                                                        onReplace={setSeriesReplaceDraftId}
+                                                        onDeepEdit={(id) => {
+                                                            const draft = seriesDrafts.find((entry) => entry.id === id);
+                                                            if (draft) void handoffSeriesItem(draft);
+                                                        }}
+                                                        onMarkUnsubmitted={(id) => void markSeriesDraftUnsubmitted(id)}
+                                                    />
+                                                    <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">{seriesFinalized ? "下载顺序与定稿一致；修改内容、顺序或采用图后会解除定稿。" : "整组定稿后才能整组下载；缺图、失败或待核对项可先在预览里定位处理。"}</p>
+                                                </div>
+                                            ) : null}
+                                            {seriesSummaryText ? <div className="mb-2 text-xs text-muted-foreground">{seriesSummaryText}</div> : null}
                                             <div className="mb-2 flex flex-wrap items-center gap-2">
                                                 <Select<SeriesAppendScope>
                                                     aria-label="批量追加范围"
@@ -1211,27 +1673,33 @@ export function CreativeWorkflowWorkspace({
                                                         }))}
                                                     />
                                                 )}
-                                                <Typography.Text type="secondary">跳过排队中、运行中和状态未知的草稿</Typography.Text>
+                                                <Typography.Text type="secondary">跳过已锁定、排队中、运行中和状态未知的草稿</Typography.Text>
                                             </div>
                                             <div className="mb-3 flex gap-2">
                                                 <Input value={seriesBatchAppend} placeholder="批量追加要求，例如：统一使用同一套品牌色和字体风格" onChange={(event) => setSeriesBatchAppend(event.target.value)} />
-                                                <Button onClick={applySeriesBatchAppend}>批量追加（{seriesDrafts.filter((item) => canAppendSeriesPrompt(item, isSeriesBusy, seriesAppendScope, seriesAppendIds)).length}）</Button>
+                                                <Button onClick={applySeriesBatchAppend}>批量追加（{resolveSeriesAppendTargets(seriesDrafts, isSeriesBusy, seriesAppendScope, seriesAppendIds).ids.length}）</Button>
                                             </div>
                                             <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
                                                 {seriesDrafts.map((draft, index) => (
-                                                    <SeriesPromptDraftCard
-                                                        key={draft.id}
-                                                        draft={isSeriesBusy(draft.id) && draft.status !== "unknown" ? { ...draft, status: "running" } : draft}
-                                                        index={index}
-                                                        isFirst={index === 0}
-                                                        isLast={index === seriesDrafts.length - 1}
-                                                        onChange={(patch) => updateSeriesDraft(draft.id, patch)}
-                                                        onGenerate={() => void runSeriesDraft(draft, index)}
-                                                        onCopy={() => copyText(draft.prompt)}
-                                                        onMoveUp={() => moveSeriesDraft(draft.id, -1)}
-                                                        onMoveDown={() => moveSeriesDraft(draft.id, 1)}
-                                                        onDelete={() => deleteSeriesDraft(draft.id)}
-                                                    />
+                                                    <div key={draft.id} ref={(node) => {
+                                                        if (node) seriesDraftRefs.current.set(draft.id, node);
+                                                        else seriesDraftRefs.current.delete(draft.id);
+                                                    }}>
+                                                        <SeriesPromptDraftCard
+                                                            draft={isSeriesBusy(draft.id) && draft.status !== "unknown" ? { ...draft, status: "running" } : draft}
+                                                            index={index}
+                                                            isFirst={index === 0}
+                                                            isLast={index === seriesDrafts.length - 1}
+                                                            onChange={(patch) => updateSeriesDraft(draft.id, patch)}
+                                                            onToggleLock={() => updateSeriesDraft(draft.id, { locked: !draft.locked })}
+                                                            onGenerate={() => void runSeriesDraft(draft, index)}
+                                                            onCopy={() => copyText(draft.prompt)}
+                                                            onMoveUp={() => moveSeriesDraft(draft.id, -1)}
+                                                            onMoveDown={() => moveSeriesDraft(draft.id, 1)}
+                                                            onDelete={() => deleteSeriesDraft(draft.id)}
+                                                            onMarkUnsubmitted={() => void markSeriesDraftUnsubmitted(draft.id)}
+                                                        />
+                                                    </div>
                                                 ))}
                                             </div>
                                         </>
@@ -1242,6 +1710,28 @@ export function CreativeWorkflowWorkspace({
                             ) : null}
                         </div>
                     </div>
+                ) : null}
+            </Modal>
+            <Modal title={seriesReplaceDraft ? `替换「${seriesReplaceDraft.title || "未命名"}」的采用图` : "替换采用图"} open={Boolean(seriesReplaceDraft)} footer={null} width={560} onCancel={() => setSeriesReplaceDraftId("")} destroyOnHidden>
+                {seriesReplaceDraft ? (
+                    seriesItemCandidates(seriesReplaceDraft).length ? (
+                        <div className="grid grid-cols-3 gap-2">
+                            {seriesItemCandidates(seriesReplaceDraft).map((resultId) => {
+                                const media = seriesMedia[resultId];
+                                const adopted = seriesAdoptedCandidate(seriesReplaceDraft) === resultId;
+                                return (
+                                    <div key={resultId} className="overflow-hidden rounded-md border border-border/70">
+                                        {media?.displayUrl ? <Image src={media.displayUrl} alt={resultId} className="aspect-square w-full object-cover" /> : <div className="grid aspect-square place-items-center bg-muted/40 p-2 text-center text-[11px] text-muted-foreground">图片已不可用</div>}
+                                        <Button block size="small" type={adopted ? "primary" : "default"} disabled={!media?.displayUrl || adopted} onClick={() => adoptSeriesCandidate(seriesReplaceDraft.id, resultId)}>
+                                            {adopted ? "当前采用" : "采用这张"}
+                                        </Button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <p className="py-6 text-center text-sm text-muted-foreground">本项还没有候选图，可先重试或重新生成</p>
+                    )
                 ) : null}
             </Modal>
             <AssetPickerModal open={agentAssetPickerOpen} defaultTab="my-assets" onInsert={insertAgentAsset} onClose={() => setAgentAssetPickerOpen(false)} />
@@ -1268,5 +1758,23 @@ async function ensureWorkflowCategory(name: string) {
     const nextCategory = { id: nanoid(), name: trimmed, createdAt: nowMs() };
     await categoryStore.setItem(CATEGORY_STORE_KEY, [...categories, nextCategory]);
     return nextCategory;
+}
+
+type SeriesDisplayMedia = SeriesAdoptedMedia & { displayUrl: string };
+
+/** 只把账号内可复用的地址写进采用媒体；blob:/data: 会话地址不持久化，改由 storageKey 解析。 */
+function durableSeriesContent(value?: string) {
+    return value && /^(?:https?:\/\/|\/(?!\/))/i.test(value) ? value : undefined;
+}
+
+async function seriesMediaBlob(media: SeriesDisplayMedia) {
+    if (media.storageKey?.startsWith("image:")) {
+        const local = await getImageBlob(media.storageKey).catch(() => null);
+        if (local?.size) return local;
+    }
+    const response = await fetch(getProxyUrl(media.displayUrl)).catch(() => null);
+    const blob = response ? await response.blob() : null;
+    if (!response?.ok || !blob?.size || !blob.type.startsWith("image/")) throw new Error("图片读取失败，未打包");
+    return blob;
 }
 
