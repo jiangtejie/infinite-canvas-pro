@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, Clapperboard, ExternalLink, History, Images, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowRight, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
-import { type CSSProperties, type ChangeEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { App, Button, Image, Tag } from "antd";
 import { nanoid } from "nanoid";
 import { useRouter } from "next/navigation";
 
-import { navigationTools, type NavigationToolSlug } from "@/constant/navigation-tools";
+import { quickTools } from "@/constant/navigation-tools";
+import { ProjectGrid } from "./projects/project-grid";
 import { EmptyState, ErrorState } from "@/components/ui/state-panel";
 import { NeuralField } from "@/components/ui/neural-field";
 import { fetchPrompts, type Prompt } from "@/services/api/prompts";
@@ -36,49 +37,6 @@ const HOME_STARTERS = [
     { label: "梳理创作灵感", prompt: "帮我梳理一个内容选题，先询问我的创作方向，再给出三个不同角度的创意方案。" },
 ];
 
-const HOME_TOOL_COPY: Record<string, string> = {
-    canvas: "无限缩放节点画布，把灵感与结果连成一条线。",
-    image: "提示词驱动生图，参考图与质量集中管理。",
-    video: "文生视频与图生视频，镜头参数集中在一处。",
-    workflows: "固定提示词与参数沉淀成模板，批量复用。",
-    prompts: "按标题、分类与标签检索灵感，随时收藏。",
-    assets: "文本、图片、视频与音频统一归档引用。",
-    comic: "从故事企划、角色设定到分格画面，逐步完成漫画。",
-    marketing: "整理品牌、门店与商品资料，为内容创作提供依据。",
-    film: "剧本、角色、分镜与成片，项目制影视创作台。",
-    script: "从想法到分场、人物和对白，先写出一版可拍的剧本。",
-};
-
-const HOME_TOOL_TONES: Record<NavigationToolSlug, { line: string; ink: string }> = {
-    canvas: { line: "var(--silver)", ink: "var(--silver-ink)" },
-    image: { line: "var(--lavender)", ink: "var(--lavender-ink)" },
-    video: { line: "var(--cyan)", ink: "var(--cyan-ink)" },
-    comic: { line: "var(--rose)", ink: "var(--rose-ink)" },
-    workflows: { line: "var(--brand)", ink: "var(--brand-ink)" },
-    film: { line: "var(--cyan)", ink: "var(--cyan-ink)" },
-    script: { line: "var(--mint)", ink: "var(--mint-ink)" },
-    assets: { line: "var(--rose)", ink: "var(--rose-ink)" },
-    "asset-library": { line: "var(--silver)", ink: "var(--silver-ink)" },
-    marketing: { line: "var(--brand)", ink: "var(--brand-ink)" },
-    prompts: { line: "var(--mint)", ink: "var(--mint-ink)" },
-};
-
-const HOME_TOOL_GROUPS: Array<{ label: string; icon: LucideIcon; slugs: NavigationToolSlug[] }> = [
-    { label: "创作工具", icon: Sparkles, slugs: ["image", "video", "comic", "workflows"] },
-    { label: "影视创作", icon: Clapperboard, slugs: ["film", "script"] },
-    { label: "资产与资料", icon: Images, slugs: ["marketing", "assets", "prompts"] },
-];
-
-const HOME_TOOL_BY_SLUG = new Map(navigationTools.map((tool) => [tool.slug, tool]));
-const HOME_CANVAS_TOOL = HOME_TOOL_BY_SLUG.get("canvas")!;
-
-function trackSpotlight(event: ReactPointerEvent<HTMLElement>) {
-    if (event.pointerType !== "mouse") return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    event.currentTarget.style.setProperty("--spot-x", `${event.clientX - rect.left}px`);
-    event.currentTarget.style.setProperty("--spot-y", `${event.clientY - rect.top}px`);
-}
-
 function toPendingAgentAsset(payload: InsertAssetPayload, label: string): PendingAgentAsset {
     const nodeId = nanoid();
     let reference: CanvasAssistantReference;
@@ -99,12 +57,12 @@ export default function IndexPage() {
     const effectiveConfig = useEffectiveConfig();
     const createProject = useCanvasStore((state) => state.createProject);
     const hydrated = useCanvasStore((state) => state.hydrated);
-    const projects = useCanvasStore((state) => state.projects);
     const [promptShowcase, setPromptShowcase] = useState<Prompt[]>([]);
     const [promptShowcaseStatus, setPromptShowcaseStatus] = useState<"loading" | "success" | "error">("loading");
     const [previewIndex, setPreviewIndex] = useState(0);
     const [previewOpen, setPreviewOpen] = useState(false);
     const [prompt, setPrompt] = useState("");
+    const [composing, setComposing] = useState(false);
     const [pendingAssets, setPendingAssets] = useState<PendingAgentAsset[]>([]);
     const [selectedSkills, setSelectedSkills] = useState<CanvasAgentSkillSelection[]>([]);
     const [assetPickerOpen, setAssetPickerOpen] = useState(false);
@@ -120,8 +78,6 @@ export default function IndexPage() {
     const composerRef = useRef<HTMLDivElement>(null);
     const uploadInputRef = useRef<HTMLInputElement>(null);
     const pendingAssetCountsRef = useRef<Record<InsertAssetPayload["kind"], number>>({ text: 0, image: 0, video: 0, audio: 0 });
-    const recentProjects = useMemo(() => [...projects].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 3), [projects]);
-    const CanvasIcon = HOME_CANVAS_TOOL.icon;
 
     const loadPromptShowcase = useCallback(() => {
         setPromptShowcaseStatus("loading");
@@ -208,7 +164,8 @@ export default function IndexPage() {
             <div className="page-shell relative">
                 <section className="relative isolate flex flex-col items-center justify-center py-10 sm:py-12" style={{ minHeight: "max(620px, calc(100dvh - var(--app-chrome-height)))" }} aria-labelledby="home-title">
                     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden [mask-image:radial-gradient(ellipse_82%_80%_at_50%_50%,#000_32%,transparent_92%)]">
-                        <NeuralField className="absolute inset-0 h-full w-full opacity-[0.35]" origin={{ x: 0.5, y: 0.55 }} scale={1.15} />
+                        <NeuralField className={`absolute inset-0 h-full w-full motion-safe:transition-[opacity,scale] motion-safe:duration-700 ${composing ? "opacity-20 motion-safe:scale-95" : "opacity-45"}`} origin={{ x: 0.5, y: 0.55 }} scale={1.15} />
+                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_48%_35%_at_50%_39%,var(--background)_0%,transparent_95%)] opacity-60" />
                         <div className="absolute inset-x-0 top-0 h-[45%] bg-[linear-gradient(180deg,var(--background)_0%,color-mix(in_oklch,var(--background)_84%,transparent)_45%,transparent_100%)]" />
                     </div>
                     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_92%_82%_at_50%_38%,transparent_58%,color-mix(in_oklch,var(--background)_62%,transparent)_100%)]" />
@@ -218,14 +175,22 @@ export default function IndexPage() {
                             AI 画布创作工作台
                             <span aria-hidden className="h-px w-7 bg-gradient-to-l from-transparent to-brand/50" />
                         </span>
-                        <HomeHeroTitle />
+                        <HomeHeroTitle paused={composing} />
                         <p className="mt-5 max-w-xl text-sm leading-7 text-muted-foreground sm:text-[15px]">
                             描述故事、宣传片或现有素材，Agent 会与你沟通，并直接在当前画布上开始创作。
                         </p>
                     </div>
                     <div className="hero-rise relative isolate mt-10 w-full max-w-[960px] sm:mt-12" style={{ "--rise-delay": "220ms" } as CSSProperties}>
                         <div aria-hidden className="stage-halo pointer-events-none absolute -inset-10 -z-10 rounded-[40px] bg-[radial-gradient(ellipse_at_center,var(--brand-soft),transparent_70%)] blur-2xl" />
-                        <div ref={composerRef} className="relative">
+                        <div
+                            ref={composerRef}
+                            className="relative"
+                            onFocus={() => setComposing(true)}
+                            onBlur={(event) => {
+                                if (!event.currentTarget.contains(event.relatedTarget)) setComposing(false);
+                            }}
+                        >
+                            <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 -z-10 h-px bg-[linear-gradient(90deg,transparent,var(--brand-ink),transparent)] motion-safe:transition-[opacity,scale] motion-safe:duration-700 ${composing ? "opacity-90" : "scale-x-125 opacity-30"}`} />
                             <CanvasAssistantComposer
                                 prompt={prompt}
                                 isRunning={false}
@@ -259,156 +224,20 @@ export default function IndexPage() {
                             </button>
                         ))}
                     </div>
-                    {hydrated && recentProjects.length ? (
-                        <div className="hero-rise mt-4 flex w-full max-w-[960px] min-w-0 items-center justify-center text-xs" style={{ "--rise-delay": "400ms" } as CSSProperties} role="group" aria-label="继续最近画布">
-                            <Link href={`/canvas/${recentProjects[0].id}`} className="group inline-flex min-w-0 items-center gap-2 rounded-full border border-border/70 bg-card/25 px-3.5 py-1.5 transition-colors hover:border-brand/40 hover:bg-brand/5">
-                                <History className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-brand-ink" aria-hidden />
-                                <span className="shrink-0 text-muted-foreground/60">继续上次</span>
-                                <span className="truncate text-[13px] font-medium text-foreground/85 transition-colors group-hover:text-brand-ink">{recentProjects[0].title || "未命名画布"}</span>
-                                <span className="shrink-0 font-mono text-[10px] text-muted-foreground/45">{formatRecentTime(recentProjects[0].updatedAt)}</span>
-                                <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/45 transition-colors group-hover:text-brand-ink" aria-hidden />
-                            </Link>
-                        </div>
-                    ) : null}
+                    <div className="mt-6 flex flex-wrap justify-center gap-2">
+                        <Button href="/remix" type="primary">爆款复刻</Button>
+                        <Button disabled={!hydrated} icon={<Plus className="size-4" />} onClick={() => router.push(`/canvas/${createProject(nextCanvasProjectTitle())}`)}>新建自由画布</Button>
+                        {quickTools.map(({ slug, icon: Icon, label }) => <Button key={slug} href={`/${slug}`} icon={<Icon className="size-4" />}>{label}</Button>)}
+                    </div>
                     <input ref={uploadInputRef} hidden type="file" accept="image/*,video/*,audio/*" onChange={onUploadInputChange} />
                 </section>
 
-                <section className="relative mt-10 sm:mt-12" aria-labelledby="home-tools-title">
-                    <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                        <div>
-                            <span className="eyebrow">工作台</span>
-                            <h2 id="home-tools-title" className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[28px]">从一个入口开始</h2>
-                        </div>
-                        <p className="max-w-sm text-xs leading-6 text-muted-foreground sm:text-right">画布组织灵感，生成工具完成产出，影视与资产让项目继续生长。</p>
+                <section className="mt-10 sm:mt-12">
+                    <div className="mb-5 flex items-center justify-between">
+                        <h2 className="text-xl font-semibold">继续创作</h2>
+                        <Link className="inline-flex items-center gap-2 text-sm text-brand-ink" href="/projects">全部项目 <ArrowRight className="size-4" /></Link>
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
-                        <Link
-                            href="/canvas"
-                            onPointerMove={trackSpotlight}
-                            style={{ "--tool": "var(--brand)", "--tool-ink": "var(--brand-ink)" } as CSSProperties}
-                            className="card-spotlight group relative flex min-h-[210px] flex-col justify-between overflow-hidden rounded-xl border border-border bg-card/60 p-5 transition-[translate,border-color,background-color,box-shadow] duration-300 hover:-translate-y-[3px] hover:border-brand/40 hover:shadow-[0_16px_36px_-28px_rgba(28,25,23,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2 lg:col-span-4 dark:hover:shadow-[0_20px_48px_rgba(0,0,0,0.35)]"
-                        >
-                            <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 size-56 rounded-full bg-[radial-gradient(circle,var(--brand-soft),transparent_70%)] opacity-70 blur-2xl" />
-                            <div className="relative">
-                                <span className="tool-icon grid size-12 place-items-center rounded-lg border border-border/70 bg-background/45 text-foreground/80">
-                                    <CanvasIcon className="size-5" />
-                                </span>
-                                <h3 className="mt-4 text-lg font-semibold text-foreground">我的画布</h3>
-                                <p className="mt-2 max-w-[26ch] text-xs leading-6 text-muted-foreground">{HOME_TOOL_COPY.canvas}</p>
-                            </div>
-                            <div className="relative mt-6 flex items-center justify-between border-t border-border/60 pt-3 text-xs">
-                                <span className="font-mono text-[10px] text-muted-foreground/60">{hydrated ? `${projects.length} 个画布` : "正在读取"}</span>
-                                <span className="inline-flex items-center gap-1 font-medium text-brand-ink">进入画布 <ArrowUpRight className="size-3.5" aria-hidden /></span>
-                            </div>
-                        </Link>
-
-                        <div className="rounded-xl border border-border/70 bg-card/40 p-4 sm:col-span-2 lg:col-span-8">
-                            <div className="flex items-center gap-2">
-                                <Sparkles className="size-4 text-muted-foreground" aria-hidden />
-                                <h3 className="text-xs font-medium text-foreground">创作工具</h3>
-                                <span className="ml-auto font-mono text-[10px] text-muted-foreground/50">04</span>
-                            </div>
-                            <div className="tool-spotlight-group mt-3 grid gap-2 sm:grid-cols-2">
-                                {HOME_TOOL_GROUPS[0].slugs.map((slug) => {
-                                    const tool = HOME_TOOL_BY_SLUG.get(slug);
-                                    if (!tool) return null;
-                                    const Icon = tool.icon;
-                                    const tone = HOME_TOOL_TONES[slug];
-                                    return (
-                                        <Link
-                                            key={slug}
-                                            href={`/${slug}`}
-                                            onPointerMove={trackSpotlight}
-                                            className="card-spotlight group flex items-start gap-3 rounded-lg border border-border/60 bg-background/20 p-3 transition-colors hover:border-border hover:bg-background/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                            style={{ "--tool": tone.line, "--tool-ink": tone.ink } as CSSProperties}
-                                        >
-                                            <span className="tool-icon grid size-8 shrink-0 place-items-center rounded-md border border-border/70 bg-background/40" style={{ color: tone.ink }}>
-                                                <Icon className="size-4" />
-                                            </span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="flex items-center gap-1 text-[13px] font-medium text-foreground transition-colors group-hover:text-[var(--tool-ink)]">
-                                                    {tool.label}
-                                                    <ArrowUpRight className="size-3 -translate-y-px text-muted-foreground/0 transition group-hover:translate-x-0.5 group-hover:text-[var(--tool-ink)]" aria-hidden />
-                                                </span>
-                                                <span className="mt-1 block line-clamp-1 text-[11px] leading-5 text-muted-foreground">{HOME_TOOL_COPY[slug]}</span>
-                                            </span>
-                                        </Link>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        <div className="flex h-full flex-col rounded-xl border border-border/70 bg-card/40 p-4 lg:col-span-6">
-                            <div className="flex items-center gap-2">
-                                <Clapperboard className="size-4 text-muted-foreground" aria-hidden />
-                                <h3 className="text-xs font-medium text-foreground">影视创作</h3>
-                                <span className="ml-auto font-mono text-[10px] text-muted-foreground/50">02</span>
-                            </div>
-                            <div className="mt-3 grid gap-1.5">
-                                {HOME_TOOL_GROUPS[1].slugs.map((slug) => {
-                                    const tool = HOME_TOOL_BY_SLUG.get(slug);
-                                    if (!tool) return null;
-                                    const Icon = tool.icon;
-                                    const tone = HOME_TOOL_TONES[slug];
-                                    return (
-                                        <Link
-                                            key={slug}
-                                            href={`/${slug}`}
-                                            onPointerMove={trackSpotlight}
-                                            className="card-spotlight group flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                            style={{ "--tool": tone.line, "--tool-ink": tone.ink } as CSSProperties}
-                                        >
-                                            <span className="tool-icon grid size-8 shrink-0 place-items-center rounded-md border border-border/70 bg-background/40" style={{ color: tone.ink }}>
-                                                <Icon className="size-4" />
-                                            </span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block text-[13px] font-medium text-foreground transition-colors group-hover:text-[var(--tool-ink)]">{tool.label}</span>
-                                                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{HOME_TOOL_COPY[slug]}</span>
-                                            </span>
-                                            <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/25 transition group-hover:translate-x-0.5 group-hover:text-[var(--tool-ink)]" aria-hidden />
-                                        </Link>
-                                    );
-                                })}
-                            </div>
-                            <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3 font-mono text-[10px] text-muted-foreground/55">
-                                <span>剧本</span><span aria-hidden>→</span><span>角色</span><span aria-hidden>→</span><span>分镜</span><span aria-hidden>→</span><span>成片</span>
-                            </div>
-                        </div>
-
-                        <div className="self-start rounded-xl border border-border/70 bg-card/40 p-4 lg:col-span-6">
-                            <div className="flex items-center gap-2">
-                                <Images className="size-4 text-muted-foreground" aria-hidden />
-                                <h3 className="text-xs font-medium text-foreground">资产与资料</h3>
-                                <span className="ml-auto font-mono text-[10px] text-muted-foreground/50">03</span>
-                            </div>
-                            <div className="mt-3 grid gap-1.5">
-                                {HOME_TOOL_GROUPS[2].slugs.map((slug) => {
-                                    const tool = HOME_TOOL_BY_SLUG.get(slug);
-                                    if (!tool) return null;
-                                    const Icon = tool.icon;
-                                    const tone = HOME_TOOL_TONES[slug];
-                                    return (
-                                        <Link
-                                            key={slug}
-                                            href={`/${slug}`}
-                                            onPointerMove={trackSpotlight}
-                                            className="card-spotlight group flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                            style={{ "--tool": tone.line, "--tool-ink": tone.ink } as CSSProperties}
-                                        >
-                                            <span className="tool-icon grid size-8 shrink-0 place-items-center rounded-md border border-border/70 bg-background/40" style={{ color: tone.ink }}>
-                                                <Icon className="size-4" />
-                                            </span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block text-[13px] font-medium text-foreground transition-colors group-hover:text-[var(--tool-ink)]">{tool.label}</span>
-                                                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{HOME_TOOL_COPY[slug]}</span>
-                                            </span>
-                                            <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/25 transition group-hover:translate-x-0.5 group-hover:text-[var(--tool-ink)]" aria-hidden />
-                                        </Link>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    </div>
+                    <ProjectGrid recent />
                 </section>
 
                 <section className="relative mt-16 mb-16 sm:mt-20" aria-labelledby="home-showcase-title">
@@ -449,9 +278,6 @@ export default function IndexPage() {
                                     style={{ "--enter-index": Math.min(index + 2, 8) } as CSSProperties}
                                 >
                                     <img src={item.coverUrl} alt={item.title} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none" />
-                                    <span aria-hidden className="absolute left-3 top-3 z-10 inline-flex h-5 items-center rounded-[4px] border border-brand/30 bg-[var(--brand-contrast)]/75 px-1.5 font-mono text-[10px] tracking-[0.1em] text-brand-strong backdrop-blur">
-                                        #{String(index + 1).padStart(2, "0")}
-                                    </span>
                                     <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_oklch,var(--brand-contrast)_90%,transparent)] via-[color-mix(in_oklch,var(--brand-contrast)_45%,transparent)] to-transparent opacity-90" />
                                     <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px origin-left scale-x-0 bg-brand/60 transition-transform duration-500 group-hover:scale-x-100" />
                                     <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-brand/50 opacity-0 transition-opacity group-hover:opacity-100" />
@@ -507,19 +333,15 @@ export default function IndexPage() {
     );
 }
 
-function formatRecentTime(value: string) {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
-}
-
 const HOME_HERO_PHRASES = ["从一个想法开始创作", "把灵感变成画面", "让 Agent 直接动手"];
 
-function HomeHeroTitle() {
+function HomeHeroTitle({ paused }: { paused: boolean }) {
     const [reduced, setReduced] = useState(false);
     const [entryDone, setEntryDone] = useState(false);
     const [phraseIndex, setPhraseIndex] = useState(0);
     const [count, setCount] = useState(HOME_HERO_PHRASES[0].length);
+    const [typing, setTyping] = useState(false);
+    const phrase = HOME_HERO_PHRASES[phraseIndex];
 
     useEffect(() => {
         const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -537,60 +359,46 @@ function HomeHeroTitle() {
     }, [reduced]);
 
     useEffect(() => {
-        if (!entryDone || reduced) return;
-        let cancelled = false;
-        let timer = 0;
-        const sleep = (ms: number) => new Promise<void>((resolve) => {
-            timer = window.setTimeout(resolve, ms);
-        });
-        const between = (min: number, max: number) => min + Math.random() * (max - min);
-        void (async () => {
-            let index = 0;
-            let length = HOME_HERO_PHRASES[0].length;
-            await sleep(2600);
-            while (!cancelled) {
-                while (length > 0 && !cancelled) {
-                    length -= 1;
-                    setCount(length);
-                    await sleep(between(45, 80));
-                }
-                if (cancelled) return;
-                await sleep(550);
-                if (cancelled) return;
-                index = (index + 1) % HOME_HERO_PHRASES.length;
-                setPhraseIndex(index);
-                length = 0;
-                setCount(0);
-                await sleep(260);
-                const text = HOME_HERO_PHRASES[index];
-                for (let i = 1; i <= text.length && !cancelled; i += 1) {
-                    length = i;
-                    setCount(i);
-                    await sleep(Math.random() < 0.15 ? between(190, 270) : between(75, 160));
-                }
-                if (cancelled) return;
-                await sleep(2600);
-            }
-        })();
-        return () => {
-            cancelled = true;
-            window.clearTimeout(timer);
-        };
-    }, [entryDone, reduced]);
+        if (paused || reduced) {
+            const frame = requestAnimationFrame(() => {
+                setEntryDone(true);
+                setCount(phrase.length);
+                setTyping(false);
+            });
+            return () => cancelAnimationFrame(frame);
+        }
+        if (!entryDone) return;
+        let timer: number;
+        if (typing && count < phrase.length) {
+            const delay = Math.random() < 0.15 ? 190 + Math.random() * 80 : 75 + Math.random() * 85;
+            timer = window.setTimeout(() => setCount(count + 1), count ? delay : 260);
+        } else if (count > 0) {
+            timer = window.setTimeout(() => {
+                setTyping(false);
+                setCount(count - 1);
+            }, count === phrase.length ? 2600 : 45 + Math.random() * 35);
+        } else {
+            timer = window.setTimeout(() => {
+                setPhraseIndex((i) => (i + 1) % HOME_HERO_PHRASES.length);
+                setTyping(true);
+            }, 550);
+        }
+        return () => window.clearTimeout(timer);
+    }, [entryDone, reduced, paused, phrase, typing, count]);
 
     return (
         <h1 id="home-title" className="home-hero-title relative text-4xl font-semibold leading-[1.14] sm:text-6xl">
             <span className="sr-only">{HOME_HERO_PHRASES[0]}</span>
-            <span aria-hidden className="invisible block">{HOME_HERO_PHRASES[phraseIndex]}</span>
-            {reduced ? (
-                <span aria-hidden className="hero-title absolute inset-0 block overflow-hidden whitespace-nowrap">{HOME_HERO_PHRASES[0]}</span>
+            <span aria-hidden className="invisible block">{reduced ? HOME_HERO_PHRASES[0] : phrase}</span>
+            {reduced || paused ? (
+                <span aria-hidden className="hero-title absolute inset-0 block whitespace-nowrap [animation:none]">{reduced ? HOME_HERO_PHRASES[0] : phrase}</span>
             ) : !entryDone ? (
                 <span className="hero-title-type absolute inset-0 block overflow-hidden whitespace-nowrap">
                     <span aria-hidden className="hero-title">{HOME_HERO_PHRASES[0]}</span>
                     <span aria-hidden className="hero-title-caret-shell"><span className="hero-title-caret" /></span>
                 </span>
             ) : (
-                <span aria-hidden className="absolute inset-0 block overflow-hidden whitespace-nowrap">
+                <span aria-hidden className="absolute inset-0 block whitespace-nowrap">
                     <span className="hero-title [animation:none]">{HOME_HERO_PHRASES[phraseIndex].slice(0, count)}</span>
                     <span className="hero-caret" />
                 </span>

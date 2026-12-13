@@ -17,9 +17,9 @@ import { useConfigStore } from "@/stores/use-config-store";
 // 配置弹窗依赖模型、渠道、语音等一大串模块，首次打开时才加载，避免拖慢每一页的首屏。
 const AppConfigModal = dynamic(() => import("@/components/layout/app-config-modal").then((module) => module.AppConfigModal), { ssr: false });
 
-const navItemClass = "relative flex h-9 shrink-0 items-center gap-1 px-2.5 text-[12.5px] leading-6 transition-colors";
-const navActiveClass = "font-medium text-brand-ink! after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-px after:bg-brand/60 after:content-['']";
-const navIdleClass = "text-muted-foreground hover:text-foreground";
+const navItemClass = "relative flex h-9 shrink-0 items-center gap-1 rounded-md px-2.5 text-[12.5px] leading-6 transition-colors focus-visible:outline-2 focus-visible:outline-ring after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-brand-ink after:to-transparent motion-safe:after:transition-transform motion-safe:after:duration-300";
+const navActiveClass = "font-medium text-brand-ink! after:scale-x-100";
+const navIdleClass = "text-muted-foreground hover:text-foreground after:scale-x-0 hover:after:scale-x-50 hover:after:opacity-50";
 
 export function AppTopNav() {
     const pathname = usePathname();
@@ -36,7 +36,8 @@ export function AppTopNav() {
         if (isConfigOpen) setConfigMounted(true);
     }, [isConfigOpen]);
     const hideHeader = /^\/canvas\/[^/]+/.test(pathname);
-    const slug = pathname.split("/").filter(Boolean)[0];
+    const root = pathname.split("/")[1];
+    const slug = pathname === "/film/library" ? "film/library" : root === "canvas" ? "projects" : root;
     const activeToolSlug = navigationSections
         .flatMap(navigationSectionTools)
         .some((tool) => tool.slug === slug)
@@ -126,12 +127,13 @@ export function AppTopNav() {
         <>
             {!hideHeader && <AnnouncementBanner />}
             {!hideHeader ? (
-                <header data-desktop-drag="nav" className="sticky top-0 z-30 h-[60px] shrink-0 border-b border-border/80 bg-background/72 backdrop-blur-2xl">
+                // 高于画布顶栏 75、低于侧栏抽屉 85：导航下拉不能被漫画/影视顶栏压住。
+                <header data-desktop-drag="nav" className="sticky top-0 z-[76] h-[60px] shrink-0 border-b border-border/80 bg-background/72 backdrop-blur-2xl">
                     <DesktopWindowControls className="absolute right-2 top-3.5 z-10" />
                     <div className="desktop-nav-inner mx-auto flex h-full max-w-[1240px] items-stretch justify-between gap-6 px-5 sm:px-8">
                         <div className="flex min-w-0 items-center">
                             <Link href="/" className="group flex h-full shrink-0 items-center gap-2.5" aria-label="矩灵画布首页">
-                                <span className="grid size-7 shrink-0 place-items-center rounded-[3px] bg-brand shadow-[0_0_20px_-8px_var(--brand)] transition-transform duration-300 group-hover:-rotate-6">
+                                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand shadow-[0_0_20px_-8px_var(--brand)] motion-safe:transition-shadow motion-safe:duration-300 group-hover:shadow-[0_0_24px_-5px_var(--brand)]">
                                     <span
                                         className="size-4 bg-[var(--brand-contrast)]"
                                         style={{

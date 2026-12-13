@@ -56,8 +56,15 @@ export type PublishPackage = {
     images: PublishImageInput[];
 };
 
+export async function fetchPublishRecords() {
+    return apiGet<{ records: PublishRecord[] }>("/api/v1/publish/records", undefined, publishToken());
+}
+
 export type PublishRecord = {
     id: string;
+    source?: string;
+    sourceId?: string;
+    nodeId?: string;
     channel: string;
     status: "issued" | "confirmed";
     mock: boolean;
