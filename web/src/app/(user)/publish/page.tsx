@@ -5,7 +5,7 @@ import Link from "next/link";
 import { App, Button, Input, Modal, QRCode, Tag } from "antd";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState, LoadingState } from "@/components/ui/state-panel";
-import { listWorks, type RemixWork } from "@/lib/remix-works";
+import { listWorks, type Work } from "@/lib/remix-works";
 import { currentAccountId } from "@/lib/account-storage";
 import { useUserStore } from "@/stores/use-user-store";
 import { confirmPublishRecord, createPublishRecord, fetchPublishChannels, fetchPublishRecords, preflightPublish, uploadPublishMedia, type PublishInput, type PublishRecord } from "@/services/api/publish";
@@ -14,7 +14,7 @@ import { publishQueue, publishState, type PublishRow } from "./queue";
 
 function PublishCenter({ owner }: { owner: string }) {
     const { message } = App.useApp();
-    const [works, setWorks] = useState<RemixWork[]>([]);
+    const [works, setWorks] = useState<Work[]>([]);
     const [records, setRecords] = useState<PublishRecord[]>();
     const [failed, setFailed] = useState(false);
     const [filter, setFilter] = useState("全部");
@@ -36,15 +36,23 @@ function PublishCenter({ owner }: { owner: string }) {
             const id = new URLSearchParams(location.search).get("work");
             if (id) {
                 const row = publishQueue(items, result.records).find(item => item.work?.id === id);
-                setSelected(row);
-                setUrl(row?.record?.publishedUrl || "");
+                if (row?.work && row.work.kind !== "graphic") {
+                    message.warning("仅图文作品可以发布，已忽略该作品");
+                } else {
+                    setSelected(row);
+                    setUrl(row?.record?.publishedUrl || "");
+                }
             }
         }).catch(() => { if (active) setFailed(true); });
         return () => { active = false; clearInterval(timer); };
-    }, [owner]);
+    }, [owner, message]);
 
     async function submit(confirm: boolean) {
         if (!selected || !content || busy) return;
+        if (!confirm && selected.work && selected.work.kind !== "graphic") {
+            message.warning("仅图文作品可以发布");
+            return;
+        }
         const checkOwner = () => {
             if (currentAccountId() !== owner) throw new Error("账号已切换，请重新操作");
         };
@@ -88,7 +96,9 @@ function PublishCenter({ owner }: { owner: string }) {
 
     if (failed) return <div role="alert">发布记录加载失败，请刷新重试。</div>;
     if (!records) return <LoadingState layout="wide" label="正在读取发布记录" />;
-    const rows = publishQueue(works, records).filter(row => filter === "全部" || publishState(row.record, now) === filter);
+    const rows = publishQueue(works, records)
+        .filter(row => Boolean(row.record) || row.work?.kind === "graphic")
+        .filter(row => filter === "全部" || publishState(row.record, now) === filter);
     return <>
         <div className="flex flex-wrap gap-2">{["全部", "待发布", "待扫码", "已过期", "已发布"].map(label =>
             <Button key={label} type={filter === label ? "primary" : "text"} onClick={() => setFilter(label)}>{label}</Button>)}</div>

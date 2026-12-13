@@ -1,5 +1,5 @@
 import type { PublishRecord } from "@/services/api/publish";
-import type { RemixWork } from "@/lib/remix-works";
+import type { Work } from "@/lib/remix-works";
 
 export function publishState(record: PublishRecord | undefined, now: number) {
     if (!record) return "待发布";
@@ -7,9 +7,9 @@ export function publishState(record: PublishRecord | undefined, now: number) {
     return record.expired || Date.parse(record.expiresAt) <= now ? "已过期" : "待扫码";
 }
 
-export type PublishRow = { work?: RemixWork; record?: PublishRecord };
+export type PublishRow = { work?: Work; record?: PublishRecord };
 
-export function publishQueue(works: RemixWork[], records: PublishRecord[]) {
+export function publishQueue(works: Work[], records: PublishRecord[]) {
     const byId = new Map(works.map(work => [work.id, work]));
     const seen = new Set<string>();
     const rows: PublishRow[] = [];

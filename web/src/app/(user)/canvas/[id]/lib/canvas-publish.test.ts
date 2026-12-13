@@ -6,7 +6,7 @@ import type { RemixInput, RemixRun } from "../../remix-types";
 import { REMIX_CORE_VERSION } from "../../remix-policy";
 import { buildSourceMaterialPlan, sourceMaterialSignature } from "./canvas-source-plan";
 import { remixApprovalKey, remixFinalKey, applySourceRemixPlan, assertRemixRunStructure, collectSourceMaterialNodes, planSourceRemix } from "./canvas-source-remix";
-import { publishRemixReviewKey, buildDefaultPublishDraft, collectPublishInputs, extractPublishTags, findSourcePublishNode, getPublishNodePlacement, isPublishDraftDirty, planPublishNodeConnections, planSourcePublishNode, publishDraftSignature, publishQrExpired, reconcileSourcePublishNodes, reorderPublishImageIds } from "./canvas-publish";
+import { publishRemixReviewKey, buildDefaultPublishDraft, collectPublishInputs, extractPublishTags, findSourcePublishNode, getPublishNodePlacement, isPublishDraftDirty, needsPublishVersionChoice, planPublishNodeConnections, planSourcePublishNode, publishDraftSignature, publishQrExpired, reconcileSourcePublishNodes, reorderPublishImageIds, resolvePublishSource, type CanvasPublishDraftValues } from "./canvas-publish";
 
 const node = (id: string, type: CanvasNodeType, metadata: CanvasNodeData["metadata"] = {}): CanvasNodeData => ({
     id,
@@ -133,6 +133,19 @@ test("isPublishDraftDirty compares the current draft with the generated snapshot
     assert.equal(isPublishDraftDirty(issuedRecord, { ...snapshot, body: "新正文" }, snapshot), true);
     assert.equal(isPublishDraftDirty(issuedRecord, { ...snapshot, tags: ["旅行", "摄影"] }, snapshot), true);
     assert.equal(isPublishDraftDirty(issuedRecord, { ...snapshot, imageNodeIds: ["img2", "img1"] }, snapshot), true);
+});
+
+test("复刻定稿草稿改变才要求版本选择，发布来源按选择取原定稿或新版本", () => {
+    const draft: CanvasPublishDraftValues = { title: "标题", body: "正文", tags: ["话题"], imageNodeIds: ["img1", "img2"] };
+    assert.equal(needsPublishVersionChoice("final-1", { ...draft, body: "改过的正文" }, draft), true);
+    assert.equal(needsPublishVersionChoice("final-1", { ...draft, imageNodeIds: ["img2", "img1"] }, draft), true);
+    assert.equal(needsPublishVersionChoice("final-1", { ...draft }, draft), false);
+    assert.equal(needsPublishVersionChoice(undefined, { ...draft, body: "改过的正文" }, draft), false);
+    assert.equal(needsPublishVersionChoice(null, { ...draft, body: "改过的正文" }, draft), false);
+    assert.deepEqual(resolvePublishSource("canvas-1", "final-1", "once", "work-original"), { source: "work", sourceId: "work-original" });
+    assert.deepEqual(resolvePublishSource("canvas-1", "final-1", "variant", "work-original", "work-variant"), { source: "work", sourceId: "work-variant" });
+    assert.deepEqual(resolvePublishSource("canvas-1", "final-1", undefined, "work-original"), { source: "work", sourceId: "work-original" });
+    assert.deepEqual(resolvePublishSource("canvas-1", undefined, "variant", "", "work-variant"), { source: "canvas", sourceId: "canvas-1" });
 });
 
 const publishNode = nodeAt("publish-node", CanvasNodeType.Publish, { position: { x: 1000, y: 0 }, metadata: { publishSourceId: "source-1" } });

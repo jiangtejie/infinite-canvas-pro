@@ -9,7 +9,7 @@ description: 当前项目后续值得处理的事项
 
 ## 四大核心创作场景重构
 
-按[方案 B](../superpowers/specs/2026-12-13-core-creation-design.md)推进营销原创、爆款复刻、图片持续创作与系列工作流。系列任务可靠性、原创营销图文、多方向参考创作和图文局部修改已进入回归验收，端到端事项见 [pending-test.md](pending-test.md)；后续为单图连续创作与候选、系列整组交付和跨场景验证。批次依赖、进度和验收统一维护在[实施计划](../superpowers/plans/2026-12-13-core-creation.md)。
+按[方案 B](../superpowers/specs/2026-12-13-core-creation-design.md)推进营销原创、爆款复刻、图片持续创作与系列工作流。Batch 0–7 已全部实施并进入回归，剩余为端到端与真实环境验收，事项见 [pending-test.md](pending-test.md)。批次依赖、进度和验收统一维护在[实施计划](../superpowers/plans/2026-12-13-core-creation.md)。
 
 ## 需要真实环境验收
 

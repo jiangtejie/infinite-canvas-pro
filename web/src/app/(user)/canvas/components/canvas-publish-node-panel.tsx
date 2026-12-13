@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useParams } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, GripVertical, LoaderCircle, Plus, Send, X } from "lucide-react";
-import { remixWorkId } from "@/lib/remix-works";
+import { currentAccountId } from "@/lib/account-storage";
+import { saveWorkVariant, workId } from "@/lib/remix-works";
 import { App, Button, Input, Modal, QRCode, Select, Tag, theme as antdTheme } from "antd";
 
 import { canvasStatusColors } from "@/app/(user)/canvas/lib/canvas-palette";
@@ -26,15 +27,18 @@ import {
     buildDefaultPublishDraft,
     canvasImageBlob,
     isPublishDraftDirty,
+    needsPublishVersionChoice,
     publishChannelReasonText,
     publishImageFileName,
     publishQrExpired,
     reorderPublishImageIds,
+    resolvePublishSource,
     PUBLISH_MAX_IMAGES,
     PUBLISH_TAGS_LIMIT,
     PUBLISH_TITLE_LIMIT,
     type CanvasPublishInputImage,
     type CanvasPublishInputs,
+    type CanvasPublishVersionChoice,
 } from "../[id]/lib/canvas-publish";
 import type { CanvasNodeData, CanvasNodeMetadata, CanvasPublishRecord } from "../types";
 import { errorMessage } from "@/lib/utils";
@@ -72,7 +76,10 @@ export function CanvasPublishNodePanel({ node, inputs, remixReviewKey, compact =
     const [dragOverImageId, setDragOverImageId] = useState("");
     const [publishedUrl, setPublishedUrl] = useState(node.metadata?.publishRecord?.publishedUrl || "");
     const [now, setNow] = useState(() => Date.now());
+    const [versionChoiceOpen, setVersionChoiceOpen] = useState(false);
     const uploadCacheRef = useRef(new Map<string, PublishMedia>());
+    const publishingRef = useRef(false);
+    const versionChoiceRef = useRef<((choice?: CanvasPublishVersionChoice) => void) | null>(null);
     const record = remixPending || staleVersion ? undefined : node.metadata?.publishRecord;
     const recordId = record?.id || "";
     const recordPublishedUrl = record?.publishedUrl || "";
@@ -107,6 +114,21 @@ export function CanvasPublishNodePanel({ node, inputs, remixReviewKey, compact =
     }, [reviewSnapshot]);
     const hideQr = Boolean(record && draftDirty && record.status !== "confirmed");
     const stopPointer = (event: { stopPropagation: () => void }) => event.stopPropagation();
+    const askVersionChoice = () => new Promise<CanvasPublishVersionChoice | undefined>((resolve) => {
+        versionChoiceRef.current = resolve;
+        setVersionChoiceOpen(true);
+    });
+    const settleVersionChoice = (choice?: CanvasPublishVersionChoice) => {
+        setVersionChoiceOpen(false);
+        versionChoiceRef.current?.(choice);
+        versionChoiceRef.current = null;
+    };
+
+    // 面板关闭或卸载时结束等待中的版本选择，避免发布流程悬空。
+    useEffect(() => () => {
+        versionChoiceRef.current?.(undefined);
+        versionChoiceRef.current = null;
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -176,7 +198,7 @@ export function CanvasPublishNodePanel({ node, inputs, remixReviewKey, compact =
     };
 
     const generate = async () => {
-        if (busy || remixPending) return;
+        if (busy || remixPending || publishingRef.current) return;
         if (!channelReady) {
             message.warning(unavailableText || "发布渠道暂不可用");
             return;
@@ -193,6 +215,7 @@ export function CanvasPublishNodePanel({ node, inputs, remixReviewKey, compact =
         const checkReview = () => {
             if (latestReview.current !== reviewSnapshot) throw new Error("定稿版本或发布草稿已变化，请重新确认后生成二维码");
         };
+        publishingRef.current = true;
         try {
             if (remixReviewKey !== undefined && (selectedImageIds.length !== draftImageNodeIds.length || JSON.stringify(currentDraft) !== JSON.stringify(defaultDraft))) {
                 const accepted = await confirmDraft({
@@ -222,20 +245,35 @@ export function CanvasPublishNodePanel({ node, inputs, remixReviewKey, compact =
                 if (!accepted) return;
                 checkReview();
             }
+            let choice: CanvasPublishVersionChoice | undefined;
+            if (needsPublishVersionChoice(remixReviewKey, currentDraft, defaultDraft)) {
+                choice = await askVersionChoice();
+                if (!choice) return;
+                checkReview();
+            }
             onChange({ publishStatus: "generating", publishError: undefined });
             setIssues([]);
+            const owner = currentAccountId();
+            const checkAccount = () => {
+                if (currentAccountId() !== owner) throw new Error("账号已切换，请重新确认后发布");
+            };
+            checkAccount();
+            const originalWorkId = remixReviewKey ? await workId(projectId, remixReviewKey) : "";
+            checkReview();
+            checkAccount();
             const images: PublishImageInput[] = [];
             for (const [index, item] of orderedImages.entries()) {
                 setUploading({ current: index + 1, total: orderedImages.length });
                 images.push(await uploadOneImage(item, index));
                 checkReview();
+                checkAccount();
             }
             setUploading(null);
-            const sourceId = remixReviewKey ? await remixWorkId(projectId, remixReviewKey) : projectId;
-            checkReview();
-            const input = { title, body: draftBody, tags: draftTags, images, source: remixReviewKey ? "work" : "canvas", sourceId, nodeId: node.id };
+            // 另存新版本前先按现内容预检：预检失败不会留下孤立的新版本。
+            const input = { title, body: draftBody, tags: draftTags, images, ...resolvePublishSource(projectId, remixReviewKey, undefined, originalWorkId), nodeId: node.id };
             const preflightResult = await preflightPublish(input);
             checkReview();
+            checkAccount();
             setIssues(preflightResult.preflight.issues);
             if (!preflightResult.preflight.passed) {
                 const firstError = preflightResult.preflight.issues.find((issue) => issue.level === "error")?.message || "发布内容未通过预检";
@@ -243,8 +281,20 @@ export function CanvasPublishNodePanel({ node, inputs, remixReviewKey, compact =
                 message.error(firstError);
                 return;
             }
-            const created = await createPublishRecord(input);
+            // 预检通过后才归档新版本；归档失败直接报错，不创建发布记录。
+            let variantId: string | undefined;
+            if (choice === "variant" && remixReviewKey) {
+                const variant = await saveWorkVariant(owner, originalWorkId, { title, body: draftBody, tags: draftTags },
+                    orderedImages.map((item) => ({ storageKey: item.image.storageKey, content: item.image.dataUrl })));
+                checkReview();
+                checkAccount();
+                variantId = variant.id;
+                message.success("已保存新作品版本");
+            }
+            const { source, sourceId } = resolvePublishSource(projectId, remixReviewKey, choice, originalWorkId, variantId);
+            const created = await createPublishRecord({ ...input, source, sourceId });
             checkReview();
+            checkAccount();
             onChange({
                 ...(remixReviewKey !== undefined ? { publishRemixKey: remixReviewKey } : {}),
                 publishDraft: { title, body: draftBody, tags: draftTags, imageNodeIds: selectedImageIds },
@@ -259,6 +309,7 @@ export function CanvasPublishNodePanel({ node, inputs, remixReviewKey, compact =
             onChange({ publishStatus: "error", publishError: reason });
             message.error(reason);
         } finally {
+            publishingRef.current = false;
             setUploading(null);
         }
     };
@@ -493,6 +544,26 @@ export function CanvasPublishNodePanel({ node, inputs, remixReviewKey, compact =
             </div>
                 </div>
             </div>
+
+            <Modal
+                open={versionChoiceOpen}
+                onCancel={() => settleVersionChoice()}
+                centered
+                width={480}
+                destroyOnHidden
+                title="发布内容不同于定稿"
+                mask={{ closable: true }}
+                footer={
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <Button onClick={() => settleVersionChoice("once")}>仅本次使用</Button>
+                        <Button type="primary" onClick={() => settleVersionChoice("variant")}>保存新版本并发布</Button>
+                    </div>
+                }
+            >
+                <p className="m-0 text-sm leading-6" style={{ color: theme.node.muted }}>
+                    当前发布草稿与定稿不同。仅本次使用不会改动原定稿；保存新版本会在上传和预检通过后，按当前标题、正文、话题和图片顺序归档新版本，再用新版本生成二维码。
+                </p>
+            </Modal>
 
             <Modal open={qrOpen} onCancel={() => setQrOpen(false)} footer={null} centered width={520} title="抖音扫码发布" destroyOnHidden>
                 <div className="flex flex-col items-center gap-3 py-2">

@@ -132,6 +132,19 @@ export function isPublishDraftDirty(record: CanvasPublishRecord | undefined, dra
     return publishDraftSignature(draft) !== publishDraftSignature(snapshot);
 }
 
+export type CanvasPublishVersionChoice = "once" | "variant";
+
+/** 复刻定稿发布时草稿被改过，才需要让用户选择仅本次使用或另存新版本；普通画布发布不需要。 */
+export function needsPublishVersionChoice(remixReviewKey: string | null | undefined, currentDraft: CanvasPublishDraftValues, defaultDraft: CanvasPublishDraftValues) {
+    return Boolean(remixReviewKey) && JSON.stringify(currentDraft) !== JSON.stringify(defaultDraft);
+}
+
+/** 发布来源：普通画布指向项目；复刻仅本次使用沿用原定稿作品，另存后改用新版本作品。 */
+export function resolvePublishSource(projectId: string, remixReviewKey: string | null | undefined, choice: CanvasPublishVersionChoice | undefined, originalWorkId: string, variantId?: string) {
+    if (!remixReviewKey) return { source: "canvas" as const, sourceId: projectId };
+    return { source: "work" as const, sourceId: choice === "variant" && variantId ? variantId : originalWorkId };
+}
+
 const SOURCE_PUBLISH_GAP = 96;
 
 /** 复刻流程创建的发布节点：按 metadata.publishSourceId 复用，避免重复创建。 */
