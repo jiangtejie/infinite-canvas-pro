@@ -69,8 +69,8 @@ function LoginContent() {
         <main className="flex h-full min-h-0 flex-col items-center overflow-y-auto bg-[radial-gradient(ellipse_at_30%_40%,var(--brand-soft),transparent_65%)] px-4 py-6 sm:px-6 sm:py-10">
             <div className="relative my-auto grid w-full max-w-[480px] shrink-0 overflow-hidden rounded-3xl border border-border bg-card/80 shadow-[0_40px_90px_-60px_var(--foreground)] backdrop-blur-xl lg:max-w-[980px] lg:grid-cols-[1.08fr_1fr]">
                 <aside className="dark relative isolate hidden flex-col justify-between overflow-hidden border-r border-border/70 bg-background p-10 lg:flex">
-                    <NeuralField className="absolute inset-0 h-full w-full opacity-[.65] [mask-image:linear-gradient(90deg,transparent_0%,#000_24%,#000_86%,transparent_100%)]" origin={{ x: 0.82, y: 0.52 }} />
-                    <div aria-hidden className="stage-halo pointer-events-none absolute -left-16 top-1/4 size-[360px] rounded-full bg-[radial-gradient(circle,var(--brand-soft),transparent_70%)] blur-2xl" />
+                    <NeuralField className="absolute inset-0 h-full w-full opacity-[.65] [mask-image:linear-gradient(90deg,transparent_0%,#000_24%,#000_86%,transparent_100%)]" origin={{ x: 0.5, y: 0.5 }} scale={0.78} />
+                    <div aria-hidden className="stage-halo pointer-events-none absolute left-1/2 top-1/2 size-[460px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,var(--brand-soft),transparent_70%)] blur-2xl" />
                     <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_oklch,var(--background)_82%,transparent)_38%,transparent_72%)]" />
                     <span className="eyebrow relative flex items-center gap-3 before:h-px before:w-8 before:bg-brand/60">矩灵画布</span>
                     <h2 className="home-hero-title relative bg-gradient-to-br from-foreground via-silver to-brand bg-clip-text text-[2.8rem] font-semibold leading-[1.45] text-transparent">
