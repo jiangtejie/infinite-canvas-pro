@@ -68,7 +68,7 @@ func PublishRecords(w http.ResponseWriter, r *http.Request) {
 		Fail(w, "请先登录")
 		return
 	}
-	records, err := service.ListPublishRecords(userID, 20)
+	records, err := service.ListPublishRecords(userID)
 	if err != nil {
 		FailError(w, err)
 		return

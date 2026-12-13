@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +15,22 @@ import (
 	"github.com/jiangtejie/infinite-canvas-pro/repository"
 	"github.com/jiangtejie/infinite-canvas-pro/service"
 )
+
+func TestReadCanvasAIResponseBodyRejectsOversizePayload(t *testing.T) {
+	payload, err := readCanvasAIResponseBody(bytes.NewReader(bytes.Repeat([]byte{'x'}, canvasAIResponseLimit+1)))
+	if err == nil || payload != nil || !strings.Contains(err.Error(), "32 MiB") {
+		t.Fatalf("payload bytes=%d err=%v", len(payload), err)
+	}
+}
+
+func TestFormatCanvasImageResponseErrorIncludesResponseContext(t *testing.T) {
+	err := formatCanvasImageResponseError(errors.New("unexpected end of JSON input"), http.StatusOK, "application/json", []byte("{"))
+	for _, want := range []string{"图片接口响应 JSON 无效", "HTTP 200", "application/json", "1 字节"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error=%q missing %q", err, want)
+		}
+	}
+}
 
 func TestCanvasTaskBilledHeaderCannotBypassProxyBilling(t *testing.T) {
 	config.Cfg = config.Config{StorageDriver: "sqlite", DatabaseDSN: ":memory:", AILogDir: t.TempDir()}

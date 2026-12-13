@@ -1,12 +1,49 @@
 package service
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/jiangtejie/infinite-canvas-pro/config"
 	"github.com/jiangtejie/infinite-canvas-pro/model"
+	"github.com/jiangtejie/infinite-canvas-pro/repository"
 )
+
+func TestListPublishRecords(t *testing.T) {
+	previous := config.Cfg
+	t.Cleanup(func() { config.Cfg = previous })
+	config.Cfg = config.Config{StorageDriver: "sqlite", DatabaseDSN: ":memory:"}
+	record := model.PublishRecord{
+		UserID: "publish-owner", Source: "canvas", SourceID: "canvas-1", NodeID: "node-1",
+		CreatedAt: "2026-01-01T00:00:00Z", UpdatedAt: "2026-01-01T00:00:00Z",
+	}
+	for i := 0; i < 22; i++ {
+		record.ID = fmt.Sprintf("pub_%02d", i)
+		if i == 0 {
+			record.CreatedAt = "2026-01-02T00:00:00Z"
+		} else {
+			record.CreatedAt = "2026-01-01T00:00:00Z"
+		}
+		if i == 21 {
+			record.UserID = "publish-other"
+		}
+		if _, err := repository.SavePublishRecord(record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	views, err := ListPublishRecords("publish-owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(views) != 21 || views[0].ID != "pub_00" || views[1].ID != "pub_20" || views[20].ID != "pub_01" {
+		t.Fatalf("unexpected publish records: %+v", views)
+	}
+	if v := views[0]; v.Source != "canvas" || v.SourceID != "canvas-1" || v.NodeID != "node-1" {
+		t.Fatalf("unexpected publish source: %+v", v)
+	}
+}
 
 func TestDouyinSignatureMatchesOfficialExample(t *testing.T) {
 	nonce := "Wm3WZYTPz0wzccnW"

@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
@@ -381,6 +382,27 @@ type canvasTaskBilling struct {
 	credits float64
 }
 
+const canvasAIResponseLimit = 32 * 1024 * 1024
+
+func readCanvasAIResponseBody(body io.Reader) ([]byte, error) {
+	payload, err := io.ReadAll(io.LimitReader(body, canvasAIResponseLimit+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(payload) > canvasAIResponseLimit {
+		return nil, errors.New("上游响应超过 32 MiB，已拒绝解析可能被截断的 JSON")
+	}
+	return payload, nil
+}
+
+func formatCanvasImageResponseError(err error, status int, contentType string, payload []byte) error {
+	message := "图片接口响应 JSON 无效"
+	if json.Valid(payload) {
+		message = "图片接口未返回可用图片"
+	}
+	return fmt.Errorf("%s（HTTP %d，Content-Type %s，%d 字节）：%w", message, status, firstNonEmpty(contentType, "未声明"), len(payload), err)
+}
+
 func executeCanvasAIRequest(ctx context.Context, user model.AuthUser, endpoint string, body []byte, contentType string, channelID string, userChannelID string, credits float64, onProgress ...func(int)) ([]byte, int, string, error) {
 	request := httptest.NewRequest(http.MethodPost, "http://canvas.local/api/v1"+endpoint, bytes.NewReader(body))
 	ctx = context.WithValue(ctx, canvasTaskBillingContextKey{}, canvasTaskBilling{credits: credits})
@@ -401,8 +423,12 @@ func executeCanvasAIRequest(ctx context.Context, user model.AuthUser, endpoint s
 	proxyAIRequest(recorder, request, endpoint)
 	response := recorder.Result()
 	defer response.Body.Close()
-	payload, _ := io.ReadAll(io.LimitReader(response.Body, 32*1024*1024))
-	return payload, response.StatusCode, response.Header.Get("Content-Type"), nil
+	responseContentType := response.Header.Get("Content-Type")
+	payload, err := readCanvasAIResponseBody(response.Body)
+	if err != nil {
+		return nil, response.StatusCode, responseContentType, fmt.Errorf("读取上游响应失败（HTTP %d，Content-Type %s）：%w", response.StatusCode, firstNonEmpty(responseContentType, "未声明"), err)
+	}
+	return payload, response.StatusCode, responseContentType, nil
 }
 
 func saveFailedCanvasAudioTask(task model.CanvasAudioTask, message string, detail string) {

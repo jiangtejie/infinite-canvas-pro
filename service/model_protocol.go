@@ -135,9 +135,9 @@ func init() {
 
 // 发现模型、配置测试与生成的命中规则不同，分别保留原有优先级。
 var modelDiscoveryRules = []modelProtocolRule{
+	{ModelChannelProtocolMidjourney, func(channel model.ModelChannel, _ string) bool { return IsMidjourneyChannel(channel) }},
 	{"model:teamorouter", func(channel model.ModelChannel, _ string) bool { return IsTeamorouterBaseURL(channel.BaseURL) }},
 	{ModelChannelProtocolAutoDL, func(channel model.ModelChannel, _ string) bool { return IsAutoDLChannel(channel) }},
-	{ModelChannelProtocolMidjourney, func(channel model.ModelChannel, _ string) bool { return IsMidjourneyChannel(channel) }},
 	{ModelChannelProtocolGemini, func(channel model.ModelChannel, _ string) bool { return IsGeminiChannel(channel) }},
 	{ModelChannelProtocolMiniMax, func(channel model.ModelChannel, _ string) bool { return IsMiniMaxChannel(channel) }},
 	{ModelChannelProtocolMiMo, func(channel model.ModelChannel, _ string) bool { return IsMiMoChannel(channel) }},
@@ -163,6 +163,9 @@ var modelGenerationTestRules = []modelProtocolRule{
 }
 
 func modelProtocolForChannel(channel model.ModelChannel) modelProtocolAdapter {
+	if IsMidjourneyChannel(channel) {
+		return modelProtocolRegistry[ModelChannelProtocolMidjourney]
+	}
 	if IsTeamorouterBaseURL(channel.BaseURL) {
 		return modelProtocolRegistry["model:teamorouter"]
 	}

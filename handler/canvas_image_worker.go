@@ -133,7 +133,8 @@ func runPersistedCanvasImageTask(task model.CanvasImageTask, owner string) {
 	collectAll := translationInput != nil || allAIProtocolImageResults(task.Model)
 	imageURLs, mimeType, size, err := imageURLsFromAIResponse(payload, responseContentType, collectAll, task.Endpoint == "/chat/completions")
 	if err != nil {
-		finish("failed", err.Error(), string(payload))
+		responseErr := formatCanvasImageResponseError(err, status, responseContentType, payload)
+		finish("failed", responseErr.Error(), responseErr.Error())
 		return
 	}
 	task.Status = "completed"

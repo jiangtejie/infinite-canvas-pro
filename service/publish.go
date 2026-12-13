@@ -72,6 +72,9 @@ type PublishInput struct {
 
 type PublishRecordView struct {
 	ID               string           `json:"id"`
+	Source           string           `json:"source"`
+	SourceID         string           `json:"sourceId"`
+	NodeID           string           `json:"nodeId"`
 	Channel          string           `json:"channel"`
 	Status           string           `json:"status"`
 	Mock             bool             `json:"mock"`
@@ -285,8 +288,8 @@ func GetPublishRecord(userID string, id string) (PublishRecordView, bool, error)
 	return publishRecordView(record), true, nil
 }
 
-func ListPublishRecords(userID string, limit int) ([]PublishRecordView, error) {
-	records, err := repository.ListUserPublishRecords(userID, limit)
+func ListPublishRecords(userID string) ([]PublishRecordView, error) {
+	records, err := repository.ListUserPublishRecords(userID)
 	if err != nil {
 		return nil, safeMessageError{message: "读取发布记录失败"}
 	}
@@ -339,6 +342,9 @@ func publishRecordView(record model.PublishRecord) PublishRecordView {
 	}
 	return PublishRecordView{
 		ID:               record.ID,
+		Source:           record.Source,
+		SourceID:         record.SourceID,
+		NodeID:           record.NodeID,
 		Channel:          record.Channel,
 		Status:           record.Status,
 		Mock:             record.Mock,

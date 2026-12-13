@@ -26,7 +26,7 @@ func BuildMidjourneyChannelURL(channel model.ModelChannel, path string) string {
 }
 
 func MidjourneyModels() []string {
-	return []string{"midjourney"}
+	return []string{"mj_imagine"}
 }
 
 // TestMidjourneyChannelModel 只做免费的渠道连通性检查，不提交付费 Imagine 任务。

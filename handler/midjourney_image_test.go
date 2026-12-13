@@ -75,3 +75,10 @@ func TestReadMidjourneyTaskResult(t *testing.T) {
 		t.Fatalf("failure done=%v message=%s", done, message)
 	}
 }
+
+func TestReadMidjourneyTaskResultReportsMissingImageFields(t *testing.T) {
+	urls, done, message := readMidjourneyTaskResult([]byte(`{"status":"SUCCESS","imageUrl":"","videoUrl":"","properties":{"finalPrompt":"prompt"}}`))
+	if !done || len(urls) != 0 || !strings.Contains(message, "imageUrl") {
+		t.Fatalf("urls=%v done=%v message=%s", urls, done, message)
+	}
+}

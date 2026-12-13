@@ -259,6 +259,9 @@ func readMidjourneyTaskResult(payload []byte) ([]string, bool, string) {
 				urls = append(urls, imageURL)
 			}
 		}
+		if len(urls) == 0 {
+			return nil, true, "Midjourney 任务标记成功但 imageUrl 为空，且未返回 imageUrls；上游可能未回传图片链接（任务 " + firstNonEmpty(strings.TrimSpace(result.ID), "未知") + "）"
+		}
 		return urls, true, ""
 	case "FAILURE", "CANCEL":
 		return nil, false, firstNonEmpty(result.FailReason, "Midjourney 任务失败")

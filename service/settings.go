@@ -132,7 +132,7 @@ func AdminChannelModels(index *int, channel model.ModelChannel) (AdminChannelMod
 	if err != nil {
 		return AdminChannelModelDiscovery{}, err
 	}
-	if IsTeamorouterBaseURL(resolved.BaseURL) {
+	if IsTeamorouterBaseURL(resolved.BaseURL) && !IsMidjourneyChannel(resolved) {
 		models, specs, err := fetchTeamorouterAdminDiscovery(resolved)
 		if err != nil {
 			return AdminChannelModelDiscovery{}, err
