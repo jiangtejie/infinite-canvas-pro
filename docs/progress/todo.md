@@ -7,6 +7,10 @@ description: 当前项目后续值得处理的事项
 
 本文档只记录尚未完成的事项。已落地功能说明见 [features.md](../overview/features.md)，已实现但待人工验证的变更见 [pending-test.md](pending-test.md)。
 
+## 四大核心创作场景重构
+
+按[方案 B](../superpowers/specs/2026-12-13-core-creation-design.md)推进营销原创、爆款复刻、图片持续创作与系列工作流。系列任务可靠性、原创营销图文、多方向参考创作和图文局部修改已进入回归验收，端到端事项见 [pending-test.md](pending-test.md)；后续为单图连续创作与候选、系列整组交付和跨场景验证。批次依赖、进度和验收统一维护在[实施计划](../superpowers/plans/2026-12-13-core-creation.md)。
+
 ## 需要真实环境验收
 
 - 【剧本】真实 AI 文本与图片/视频生成、真正独立浏览器上下文与跨设备同步、移动端、浅色主题、键盘读屏、生产网络异常和 Docker 静态资源仍待验收；桌面 ego 浏览器主链、离线重连模拟、版本删除拒绝与冲突选择已通过，详见 [pending-test.md](pending-test.md)。

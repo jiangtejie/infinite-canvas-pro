@@ -63,10 +63,12 @@ description: 业务接口统一响应结构与前端处理约定
 ## Midjourney 异步文生图
 
 - 渠道协议为 `midjourney` 时，图片生成会提交到 `POST /mj/submit/imagine`，请求体为 `{ botType: "MID_JOURNEY", prompt }`；Base URL 使用 `https://api.teamorouter.ai`，程序会兼容误填的 `/v1`。
-- 后端轮询 `GET /mj/task/{task_id}/fetch`，每 10 秒一次，最多 9 分钟；成功取 `imageUrl`，失败取 `failReason`。结果统一转换成现有图片接口响应（`data[].url`）。
+- 后端轮询 `GET /mj/task/{task_id}/fetch`，每 10 秒一次，最多 9 分钟；成功取 `imageUrl`（兼容 `imageUrls`），失败取 `failReason`。结果统一转换成现有图片接口响应（`data[].url`）。
+- 上游返回 `SUCCESS` 但 `imageUrl`/`imageUrls` 都没有有效图片地址时，任务直接失败并返回包含上游 task ID 的错误，提示检查该任务是否实际出图或联系服务商；不会把空结果当成成功，也不会自动重提 Imagine。
 - 仅支持文生图：参考图、图片编辑和 multipart 请求会在提交前返回明确错误，不支持 `--hd/--q/--repeat/--r/--fast/--turbo/--relax/--niji`；支持 `--ar`。
 - 只支持 1K Imagine 四宫格，不支持 upscale/variation/reroll、2K/4K、Niji、callback。提交不是幂等操作，Midjourney 渠道不参与生图自动重试；网络异常时必须保留 task ID 继续查询，不能重复 POST。
-- 渠道模型测试只请求 `/v1/models` 验证连通性，不提交付费 Imagine 任务；模型列表固定返回 `midjourney`。
+- 渠道模型测试只请求 `/v1/models` 验证连通性，不提交付费 Imagine 任务；模型列表固定返回 `mj_imagine`。
+- 画布图片/音频任务读取上游响应上限为 32 MiB；超过上限会直接失败并提示“上游响应超过 32 MiB”，不再截断后交给 JSON 解析。成功响应无法解析出图片时，错误会带 HTTP 状态、`Content-Type`、响应字节数和原始解析错误；前端 Gemini 图片接口对空响应/截断 JSON 也会返回同样的上下文，而不是裸 `Unexpected end of JSON input`。
 
 ## AutoDL 渠道
 

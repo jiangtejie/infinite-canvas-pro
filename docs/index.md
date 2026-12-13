@@ -32,6 +32,8 @@
 
 ## 项目进度
 
+- 四大核心创作场景：[重构方案 B](superpowers/specs/2026-12-13-core-creation-design.md) · [实施计划与验收清单](superpowers/plans/2026-12-13-core-creation.md)
+
 - [待测试](progress/pending-test.md)
 - [TODO](progress/todo.md)
 - [AI 影视板块历史设计（已被 Director Board 取代）](progress/ai-film-plan.md)
