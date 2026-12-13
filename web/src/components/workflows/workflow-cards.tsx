@@ -165,9 +165,11 @@ export function SeriesPromptDraftCard({
     onMoveDown: () => void;
     onDelete: () => void;
 }) {
+    const busy = draft.status === "running" || draft.status === "unknown";
     const statusView = {
         draft: { label: "待生成", color: undefined },
         running: { label: "生成中", color: "processing" },
+        unknown: { label: "待核对", color: "warning" },
         success: { label: "已完成", color: "success" },
         failed: { label: "失败", color: "error" },
     }[draft.status];
@@ -180,13 +182,13 @@ export function SeriesPromptDraftCard({
                     <Button size="small" icon={<Copy className="size-3.5" />} onClick={onCopy} />
                     <Button size="small" disabled={isFirst} icon={<ArrowUp className="size-3.5" />} onClick={onMoveUp} />
                     <Button size="small" disabled={isLast} icon={<ArrowDown className="size-3.5" />} onClick={onMoveDown} />
-                    <Button size="small" danger icon={<Trash2 className="size-3.5" />} onClick={onDelete} />
-                    <Button size="small" type="primary" loading={draft.status === "running"} disabled={draft.status === "success"} icon={<Play className="size-3.5" />} onClick={onGenerate}>
+                    <Button size="small" disabled={busy} danger icon={<Trash2 className="size-3.5" />} onClick={onDelete} />
+                    <Button size="small" type="primary" loading={draft.status === "running"} disabled={busy || draft.status === "success"} icon={<Play className="size-3.5" />} onClick={onGenerate}>
                         生成
                     </Button>
                 </div>
             </div>
-            <Input.TextArea value={draft.prompt} autoSize={{ minRows: 3, maxRows: 7 }} onChange={(event) => onChange({ prompt: event.target.value, status: draft.status === "success" ? "draft" : draft.status })} />
+            <Input.TextArea disabled={busy} value={draft.prompt} autoSize={{ minRows: 3, maxRows: 7 }} onChange={(event) => onChange({ prompt: event.target.value, status: draft.status === "success" ? "draft" : draft.status })} />
             {draft.error ? <div className="mt-2 rounded-lg border border-red-200/70 bg-red-50 px-2.5 py-1.5 text-xs text-red-600 dark:border-red-950 dark:bg-red-950/30 dark:text-red-300">{draft.error}</div> : null}
         </article>
     );

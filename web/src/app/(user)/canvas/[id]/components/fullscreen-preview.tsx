@@ -187,7 +187,7 @@ export function FullscreenPreview({ src, alt, isVideo, isPanorama, proxyGenerate
     };
 
     return (
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={alt || "媒体预览"} tabIndex={-1} className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/80 backdrop-blur-sm outline-none" data-canvas-no-zoom={isPanorama ? "" : undefined} onClick={onClose}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={alt || "媒体预览"} tabIndex={-1} className="fixed inset-0 z-[2000] flex items-center justify-center overflow-hidden bg-[var(--brand-contrast)]/95 backdrop-blur-xl outline-none [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-brand" data-canvas-no-zoom={isPanorama ? "" : undefined} onClick={onClose}>
             {hasPrev || hasNext ? (
                 <>
                     <button
@@ -196,7 +196,7 @@ export function FullscreenPreview({ src, alt, isVideo, isPanorama, proxyGenerate
                         disabled={!hasPrev}
                         onClick={(e) => { e.stopPropagation(); onPrev?.(); }}
                         onPointerDown={(e) => e.stopPropagation()}
-                        className="absolute left-4 top-1/2 z-[2010] -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition-[background-color,transform,opacity] hover:bg-white/10 hover:scale-105 active:scale-95 disabled:opacity-20 disabled:cursor-not-allowed"
+                        className="absolute left-4 top-1/2 z-[2010] -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-brand/20 bg-[var(--brand-contrast)]/85 text-white transition-colors hover:text-brand disabled:opacity-20 disabled:cursor-not-allowed max-sm:top-8"
                     >
                         <ChevronLeft className="size-6" />
                     </button>
@@ -206,7 +206,7 @@ export function FullscreenPreview({ src, alt, isVideo, isPanorama, proxyGenerate
                         disabled={!hasNext}
                         onClick={(e) => { e.stopPropagation(); onNext?.(); }}
                         onPointerDown={(e) => e.stopPropagation()}
-                        className="absolute right-4 top-1/2 z-[2010] -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition-[background-color,transform,opacity] hover:bg-white/10 hover:scale-105 active:scale-95 disabled:opacity-20 disabled:cursor-not-allowed"
+                        className="absolute left-16 sm:left-auto sm:right-4 top-1/2 z-[2010] -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-brand/20 bg-[var(--brand-contrast)]/85 text-white transition-colors hover:text-brand disabled:opacity-20 disabled:cursor-not-allowed max-sm:top-8"
                     >
                         <ChevronRight className="size-6" />
                     </button>
@@ -220,7 +220,7 @@ export function FullscreenPreview({ src, alt, isVideo, isPanorama, proxyGenerate
                     event.stopPropagation();
                     onClose();
                 }}
-                className="absolute right-4 top-4 z-[2010] flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition-[background-color,transform] hover:scale-105 hover:bg-white/10 active:scale-95"
+                className="absolute right-4 top-3 z-[2010] flex size-10 items-center justify-center rounded-full border border-brand/20 bg-[var(--brand-contrast)]/85 text-white transition-colors hover:text-brand"
             >
                 <X className="size-5" />
             </button>
@@ -231,7 +231,7 @@ export function FullscreenPreview({ src, alt, isVideo, isPanorama, proxyGenerate
             ) : isVideo ? (
                 <div
                     ref={videoPlayerRef}
-                    className="relative flex max-h-[85vh] max-w-[85vw] items-center justify-center overflow-hidden rounded-2xl bg-black shadow-[0_24px_72px_rgba(0,0,0,0.4)] fullscreen:h-screen fullscreen:w-screen fullscreen:max-h-none fullscreen:max-w-none fullscreen:rounded-none [&:fullscreen>video]:h-screen [&:fullscreen>video]:w-screen [&:fullscreen>video]:max-h-none [&:fullscreen>video]:max-w-none"
+                    className="relative flex min-w-[min(18rem,96vw)] max-w-[96vw] flex-col items-center justify-center overflow-hidden rounded-xl border border-brand/15 bg-[var(--brand-contrast)] shadow-2xl sm:max-w-[calc(100vw-8rem)] fullscreen:border-0 fullscreen:[&_[role=group]]:absolute fullscreen:[&_[role=group]]:bottom-0 fullscreen:h-screen fullscreen:w-screen fullscreen:max-h-none fullscreen:max-w-none fullscreen:rounded-none [&:fullscreen>video]:h-screen [&:fullscreen>video]:w-screen [&:fullscreen>video]:max-h-none [&:fullscreen>video]:max-w-none"
                     onClick={(event) => event.stopPropagation()}
                     onKeyDownCapture={(event) => {
                         if (event.code !== "Space") return;
@@ -255,9 +255,9 @@ export function FullscreenPreview({ src, alt, isVideo, isPanorama, proxyGenerate
                         onPause={() => setIsVideoPlaying(false)}
                         onVolumeChange={(event) => setVideoVolume(event.currentTarget.muted ? 0 : event.currentTarget.volume)}
                         onDoubleClick={(event) => { event.preventDefault(); event.stopPropagation(); }}
-                        className="block max-h-[85vh] max-w-[85vw] object-contain outline-none"
+                        className="block max-h-[calc(100dvh-14rem)] max-w-full object-contain outline-none sm:max-h-[calc(100dvh-8rem)]"
                     />
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-5 pb-3 pt-24">
+                    <div role="group" aria-label="播放控制" className="pointer-events-none z-10 w-full bg-[var(--brand-contrast)]/90 px-3 py-2 sm:px-5">
                         <div className="mb-2 flex justify-between text-xs font-medium tabular-nums text-white">
                             <span>{formatPreviewTime(videoTime)}</span>
                             <span>{formatPreviewTime(videoDuration)}</span>
@@ -316,7 +316,7 @@ export function FullscreenPreview({ src, alt, isVideo, isPanorama, proxyGenerate
                         onPointerDown={handlePointerDown}
                         onPointerMove={handlePointerMove}
                         onPointerUp={handlePointerUp}
-                        className={`max-h-[85vh] max-w-[85vw] object-contain rounded-2xl shadow-[0_24px_72px_rgba(0,0,0,0.4)] ${zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-default"}`}
+                        className={`max-h-[calc(100dvh-8rem)] max-w-[calc(100vw-1rem)] touch-none object-contain rounded-md shadow-2xl motion-reduce:!transition-none sm:max-w-[calc(100vw-8rem)] ${zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-default"}`}
                         onClick={(e) => e.stopPropagation()}
                         onDragStart={(e) => e.preventDefault()}
                         style={{
@@ -324,7 +324,7 @@ export function FullscreenPreview({ src, alt, isVideo, isPanorama, proxyGenerate
                             transition: isDragging ? "none" : "transform 0.12s cubic-bezier(0.25, 0.46, 0.45, 0.94)",
                         }}
                     />
-                    <div className="absolute bottom-4 left-1/2 z-[2010] flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-white/10 bg-black/60 px-1.5 py-1 text-white shadow-lg backdrop-blur" onClick={(event) => event.stopPropagation()}>
+                    <div role="group" aria-label="图片工具" className="absolute bottom-3 left-1/2 z-[2010] flex -translate-x-1/2 items-center gap-0.5 whitespace-nowrap rounded-xl border border-brand/20 bg-[var(--brand-contrast)]/90 px-1.5 py-1 text-white shadow-xl backdrop-blur-lg [&_button]:size-10 [&_button:hover]:text-brand" onClick={(event) => event.stopPropagation()}>
                         <button type="button" aria-label="缩小" onClick={zoomOut} className={VIDEO_PREVIEW_CONTROL_CLASS}><ZoomOut className="size-4" /></button>
                         <span className="min-w-12 text-center text-xs tabular-nums text-white/80">{zoomPercent}%</span>
                         <button type="button" aria-label="放大" onClick={zoomIn} className={VIDEO_PREVIEW_CONTROL_CLASS}><ZoomIn className="size-4" /></button>

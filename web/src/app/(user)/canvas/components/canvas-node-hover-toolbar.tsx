@@ -260,7 +260,7 @@ export function CanvasNodeHoverToolbar({
         <>
             <div
                 className="absolute flex flex-wrap items-center justify-center gap-x-2 overflow-visible rounded-xl border px-2 text-[13px]"
-                style={{ left, top, maxWidth: `min(${toolbarMaxWidth}px, calc(100vw - 32px))`, background: theme.toolbar.panel, borderColor: theme.toolbar.border, boxShadow: theme.shadow.panel, color: theme.node.text, transform: `translate(-50%, -100%) scale(${toolbarScale})`, transformOrigin: "bottom center", zIndex: CANVAS_Z.hoverToolbar }}
+                style={{ left, top, maxWidth: `min(${toolbarMaxWidth}px, calc(100vw - 32px))`, background: `linear-gradient(180deg, color-mix(in srgb, ${theme.toolbar.panel} 92%, ${theme.toolbar.activeBg}), ${theme.toolbar.panel})`, borderColor: theme.toolbar.border, boxShadow: `inset 0 1px 0 ${theme.canvas.selectionSoft}, ${theme.shadow.panel}`, color: theme.node.text, transform: `translate(-50%, -100%) scale(${toolbarScale})`, transformOrigin: "bottom center", zIndex: CANVAS_Z.hoverToolbar }}
                 onMouseEnter={() => onKeep(node.id)}
                 onMouseLeave={() => {
                     if (!imageToolSettingsOpen && !sourceMenuOpen) onLeave();

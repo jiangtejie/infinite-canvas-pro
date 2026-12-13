@@ -82,8 +82,6 @@ export default function FilmLibraryPage() {
         });
     };
 
-    const totalCount = TABS.reduce((total, item) => total + lists[item.kind].length, 0);
-
     return (
         <div className="flex h-full flex-col overflow-hidden bg-transparent text-foreground">
             <main className="min-h-0 flex-1 overflow-y-auto bg-transparent">
@@ -92,10 +90,8 @@ export default function FilmLibraryPage() {
                         <FilmAmbient className="-inset-x-6 -top-10 h-[320px] opacity-80 sm:-inset-x-10" />
                         <div className="relative">
                             <PageHeader
-                                eyebrow="创作工作台"
                                 title="影视资产库"
                                 description="角色、场景、道具、服装与风格圣经的母版库；存入时按来源去重，从库更新或推送到库都由你确认覆盖方向。"
-                                meta={<span className="chip chip-brand">{totalCount} 个条目</span>}
                                 actions={
                                     <Button href="/film" icon={<ArrowLeft className="size-4" />}>
                                         返回影视项目

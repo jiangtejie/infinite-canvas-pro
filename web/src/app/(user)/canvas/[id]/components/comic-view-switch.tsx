@@ -7,8 +7,8 @@ import { useThemeStore } from "@/stores/use-theme-store";
 import { CANVAS_Z } from "../lib/canvas-layer";
 
 const VIEWS = [
-    ["book", "漫画册", BookOpen],
-    ["workbench", "漫画工作台", PanelsTopLeft],
+    ["book", "画布", BookOpen],
+    ["workbench", "工作台", PanelsTopLeft],
 ] as const;
 
 export function ComicViewSwitch({ view, onChange }: { view: "book" | "workbench"; onChange: (view: "book" | "workbench") => void }) {

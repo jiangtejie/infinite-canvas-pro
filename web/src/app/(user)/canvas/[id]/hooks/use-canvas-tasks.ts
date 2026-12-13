@@ -10,6 +10,8 @@ import type { CanvasTaskMediaSize } from "../lib/canvas-task-updates";
 export type CanvasNodeTaskRun = CanvasTaskMediaSize & {
     id: string;
     controller: AbortController;
+    owner?: string;
+    historyParams?: { prompt: string; model: string; size?: string; duration?: number };
     submission?: Promise<CanvasImageTask | CanvasAudioTask | VideoResponse>;
     task?: (CanvasImageTask | CanvasAudioTask | VideoResponse) & CanvasTaskMediaSize;
     backend?: CanvasNodeMetadata["taskBackend"];

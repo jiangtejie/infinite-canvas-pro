@@ -43,7 +43,7 @@ export function WorkbenchSidePanel({ title, currentLayout, onLayoutChange, canGe
             <div className="shrink-0 overflow-hidden border-b border-border/60 px-5 py-4">
                 <WorkbenchHeader title={title} currentLayout={currentLayout} onLayoutChange={onLayoutChange} />
             </div>
-            <div ref={bodyRef} className={cn("thin-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto px-5 pt-5 pb-8", overflowing && "scroll-fade-bottom")}>{children}</div>
+            <div ref={bodyRef} className={cn("thin-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-6 sm:px-5", overflowing && "scroll-fade-bottom")}>{children}</div>
             <div className="shrink-0 border-t border-border/60 px-5 py-4">
                 {pendingCount ? (
                     <div className="mb-3 flex justify-center" role="status" aria-live="polite">

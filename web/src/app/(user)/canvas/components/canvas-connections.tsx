@@ -66,13 +66,14 @@ export const ConnectionPath = memo(function ConnectionPath({
             />
             <path
                 d={pathD}
-                stroke={active || mutual ? theme.node.activeStroke : theme.node.muted}
+                stroke={active || hovered || mutual ? theme.node.activeStroke : theme.node.muted}
                 strokeWidth={structural ? (active ? 2.5 : hovered ? 2 : 1.6) : mutual ? (active ? 3 : hovered ? 2.8 : 2.2) : active ? 3 : hovered ? 2.6 : 2}
-                strokeOpacity={structural ? (active ? 0.8 : hovered ? 0.78 : 0.55) : mutual ? (active ? 1 : hovered ? 0.95 : 0.82) : active ? 1 : hovered ? 1 : 0.82}
+                strokeOpacity={structural ? (active || hovered ? 0.8 : 0.55) : active || hovered ? 1 : mutual ? 0.76 : 0.6}
                 strokeDasharray={pendingAi ? "5 4" : structural ? "6 5" : undefined}
                 strokeLinecap={structural ? "round" : undefined}
                 fill="none"
-                style={{ filter: active ? `drop-shadow(0 0 8px ${theme.node.activeStroke}66)` : hovered ? `drop-shadow(0 0 5px ${theme.node.activeStroke}40)` : undefined, pointerEvents: "none" }}
+                className="pointer-events-none motion-safe:transition-[stroke,stroke-width,stroke-opacity]"
+                style={{ filter: active ? `drop-shadow(0 0 5px ${theme.node.activeStroke}55)` : undefined }}
             />
             {pendingAi ? <text data-anchor="mid" x={(startX + endX) / 2} y={(startY + endY) / 2 - 8} textAnchor="middle" fontSize="10" fill={theme.node.muted} style={{ pointerEvents: "none" }}>AI</text> : null}
             {active || flowing ? (

@@ -1,9 +1,15 @@
 "use client";
 
 import { WandSparkles } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { selectRemixImageReturn } from "@/lib/remix-image-handoff";
+import { listCanvasHistory } from "../canvas/utils/generation-history";
 import dynamic from "next/dynamic";
 import { App, Drawer } from "antd";
+import { currentAccountId } from "@/lib/account-storage";
+import { adoptImageCandidate, findWorkspaceImage, getSelectedImageResult, imageRevisionInput, loadImageWorkspaceSource, readImageWorkspaceSource, sameImageWorkspaceSource, type ImageSelection, type ImageWorkspaceSource } from "./workspace";
+import { ImageRevisionPanel } from "./components/image-revision-panel";
 
 import type { WorkbenchLayout } from "@/components/workbench-header";
 import { ConfirmDialog, useConfirm } from "@/components/ui/confirm-dialog";
@@ -20,7 +26,7 @@ import { useImageBatchGeneration } from "./hooks/use-image-batch-generation";
 import { useImageHistorySync } from "./hooks/use-image-history-sync";
 import { useImageResultActions } from "./hooks/use-image-result-actions";
 import { logStore, shouldDeleteReferenceFile, createWorkflowResultId, mergePendingLogResults, imageLogIdentityKeys, dedupeGenerationLogs, readStoredLogs, readStoredCategories, serializeLog, imageTaskChannelId, resolveImageChannelId, buildGenerationLogConfig, clampWorkflowButtonPosition } from "./history";
-import { readWorkbenchDraft, saveWorkbenchDraft } from "./draft";
+import { clearImageSelection, readImageSelection, readWorkbenchDraft, saveImageSelection, saveWorkbenchDraft } from "./draft";
 import { PromptSelectDialog } from "@/components/prompts/prompt-select-dialog";
 import { AssetPickerModal, type InsertAssetPayload } from "@/components/assets/asset-picker-modal";
 import { CanvasNodeMaskEditDialog, type CanvasImageMaskEditPayload } from "@/app/(user)/canvas/components/canvas-node-mask-edit-dialog";
@@ -47,6 +53,20 @@ const CreativeWorkflowWorkspace = dynamic(
     { ssr: false, loading: () => <LoadingState className="h-full" label="正在加载工作流..." /> },
 );
 export default function ImagePage() {
+    const owner = useUserStore((state) => state.user?.id || "guest");
+    return <Suspense fallback={null}><ImageWorkbenchRoute owner={owner} /></Suspense>;
+}
+
+function ImageWorkbenchRoute({ owner }: { owner: string }) {
+    const sourceKey = useSearchParams().get("remixHandoff") || undefined;
+    return <ImageWorkbench key={`${owner}:${sourceKey || ""}`} sourceKey={sourceKey} />;
+}
+
+function ImageWorkbench({ sourceKey }: { sourceKey?: string }) {
+    const params = useSearchParams();
+    const reuse = params.get("reuse");
+    const canvasHistory = params.get("canvasHistory");
+    const historySyncRef = useRef<Promise<GenerationLog[]>>(Promise.resolve([]));
     const { message } = App.useApp();
     const confirm = useConfirm();
     const copyText = useCopyText();
@@ -65,6 +85,18 @@ export default function ImagePage() {
     const [uploadingCount, setUploadingCount] = useState(0);
     const [results, setResults] = useState<GenerationResult[]>([]);
     const [logs, setLogs] = useState<GenerationLog[]>([]);
+    const [parentImageId, setParentImageId] = useState<string>();
+    const [selection, setSelection] = useState<ImageSelection>();
+    const [source, setSource] = useState<ImageWorkspaceSource>();
+    const [sourceImage, setSourceImage] = useState<GeneratedImage>();
+    const accountId = userId || "guest";
+    const accountIsActive = () => currentAccountId() === accountId && useUserStore.getState().token === token;
+    const parent = parentImageId === sourceImage?.id && sourceImage
+        ? { image: sourceImage, revision: undefined }
+        : parentImageId ? findWorkspaceImage(parentImageId, logs, results) : null;
+    const adopted = getSelectedImageResult(selection, logs, results, source);
+    const rootId = parent?.revision?.rootImageId || parent?.image.id || (adopted ? selection?.rootImageId : undefined) || sourceImage?.id;
+    const original = rootId === sourceImage?.id ? sourceImage : rootId ? findWorkspaceImage(rootId, logs, results)?.image : undefined;
     const [syncingImageIds, setSyncingImageIds] = useState<string[]>([]);
     const [categories, setCategories] = useState<GenerationCategory[]>([]);
     const refreshLogs = async () => {
@@ -72,13 +104,16 @@ export default function ImagePage() {
         setLogs(nextLogs);
         return nextLogs;
     };
-    const refreshCategories = async () => setCategories(await readStoredCategories());
+    const refreshCategories = async () => {
+        const nextCategories = await readStoredCategories();
+        if (accountIsActive()) setCategories(nextCategories);
+    };
     const [resultViewMode, setResultViewModeState] = useState<ResultViewMode>("all");
     const [activeResultCategoryId, setActiveResultCategoryId] = useState<string | null>(null);
     const [workbenchLayout, setWorkbenchLayoutState] = useState<WorkbenchLayout>("side");
     const [promptDialogOpen, setPromptDialogOpen] = useState(false);
     const [assetPickerOpen, setAssetPickerOpen] = useState(false);
-    const [maskEditTarget, setMaskEditTarget] = useState<{ image: GeneratedImage; model: string; channelId: string; quality: string; size: string; open: boolean } | null>(null);
+    const [maskEditTarget, setMaskEditTarget] = useState<{ image: GeneratedImage; rootId: string; source?: ImageWorkspaceSource; model: string; channelId: string; quality: string; size: string; open: boolean } | null>(null);
     const [workflowDrawerOpen, setWorkflowDrawerOpen] = useState(false);
     // 工作流抽屉首次打开后 workspace 常驻，由它统一轮询工作流任务；生图页跳过这类日志的通用轮询。
     const [workflowWorkspaceReady, setWorkflowWorkspaceReady] = useState(false);
@@ -125,7 +160,6 @@ export default function ImagePage() {
     };
 
     useEffect(() => {
-        void refreshCategories();
         try {
             const storedLayout = window.localStorage?.getItem(WORKBENCH_LAYOUT_KEY);
             if (storedLayout === "side" || storedLayout === "bottom") setWorkbenchLayoutState(storedLayout);
@@ -151,32 +185,46 @@ export default function ImagePage() {
     }, [logs]);
 
     useEffect(() => {
-        if (!isUserReady) return;
+        if (!isUserReady || (token && !userId)) return;
         let cancelled = false;
-        void readWorkbenchDraft()
-            .then((draft) => {
-                if (cancelled) return;
-                if (draft) {
-                    setPrompt(draft.prompt);
-                    setReferences(draft.references);
-                }
-                setDraftReady(true);
-            })
-            .catch(() => {
-                if (!cancelled) setDraftReady(true);
-            });
+        const active = () => !cancelled && accountIsActive();
+        void (async () => {
+            const incoming = sourceKey ? await readImageWorkspaceSource(sourceKey) : null;
+            if (!active()) return;
+            const initialImage = incoming ? await loadImageWorkspaceSource(incoming) : null;
+            if (!active()) return;
+            if (sourceKey && (!incoming || !initialImage)) {
+                message.warning("当前账号下无法打开来源图片");
+                return;
+            }
+            const [draft, selected] = await Promise.all([readWorkbenchDraft(sourceKey), readImageSelection(sourceKey)]);
+            if (!active()) return;
+            setSource(incoming ?? undefined);
+            setSourceImage(initialImage ?? undefined);
+            setParentImageId(draft?.parentImageId || initialImage?.id);
+            setSelection(selected);
+            if (draft) {
+                setPrompt(draft.prompt);
+                setReferences(draft.references);
+            }
+            setDraftReady(true);
+        })().catch(() => {
+            if (!active()) return;
+            if (sourceKey) message.error("来源图片读取失败");
+            else setDraftReady(true);
+        });
         return () => {
             cancelled = true;
         };
-    }, [isUserReady]);
+    }, [isUserReady, token, userId, sourceKey]);
 
     useEffect(() => {
         if (!isUserReady || !draftReady) return;
         const timer = window.setTimeout(() => {
-            void saveWorkbenchDraft(prompt, references).catch(() => undefined);
+            if (accountIsActive()) void saveWorkbenchDraft(prompt, references, parentImageId, sourceKey).catch(() => undefined);
         }, 500);
         return () => window.clearTimeout(timer);
-    }, [draftReady, isUserReady, prompt, references]);
+    }, [draftReady, isUserReady, prompt, references, parentImageId, sourceKey, token]);
 
     useEffect(() => {
         if (workflowDrawerOpen) setWorkflowWorkspaceReady(true);
@@ -201,13 +249,12 @@ export default function ImagePage() {
     }, [logs]);
 
     useEffect(() => {
-        if (!isUserReady) return;
-        if (token) {
-            void loadAccountImageHistoryRef.current().then((items) => syncBackendImageTasksRef.current(items));
-            return;
-        }
-        void refreshLogs().then((items) => syncBackendImageTasksRef.current(items));
-    }, [isUserReady, token]);
+        if (!isUserReady || (token && !userId)) return;
+        void refreshCategories();
+        const syncTasks = syncBackendImageTasksRef.current;
+        historySyncRef.current = (token ? loadAccountImageHistoryRef.current() : refreshLogs())
+            .then((items) => accountIsActive() ? syncTasks(items) : []);
+    }, [isUserReady, token, userId]);
 
     useEffect(() => {
         if (!pendingCount && !pendingLogCount) return;
@@ -385,23 +432,53 @@ export default function ImagePage() {
     };
 
     const generate = async () => {
-        const snapshot = buildRequestSnapshot({ retry: () => void generate() });
+        if (!draftReady || !accountIsActive()) return;
+        if (parentImageId && !parent) return message.warning("待修改的图片已不可用");
+        const revisionInput = parent ? imageRevisionInput(parent.image, parent.revision?.rootImageId || parent.image.id, prompt, references, source || parent.revision?.source) : undefined;
+        if (revisionInput && !revisionInput.revision.instruction) return message.warning("请输入修改要求");
+        const snapshot = buildRequestSnapshot({ referenceItems: revisionInput?.references, workflowRef: revisionInput ? null : config.imageWorkflowRef, retry: () => void generate() });
         if (!snapshot) return;
         setPrompt("");
-        await submitGenerationBatch(snapshot);
+        await submitGenerationBatch({ ...snapshot, revision: revisionInput?.revision });
     };
 
     const retryLog = async (log: GenerationLog) => {
         const retryChannelId = imageTaskChannelId(log.task);
         const snapshot = buildRequestSnapshot({ promptText: log.prompt, referenceItems: log.references, taskCount: Number(log.config.count) || 1, configOverride: { ...log.config, ...(retryChannelId ? { imageChannelId: retryChannelId, activeChannelId: retryChannelId } : {}) }, workflowRef: log.providerWorkflowRef || null, retry: () => void retryLog(log) });
-        if (!snapshot) return;
-        await submitGenerationBatch(snapshot);
+        if (!snapshot || !accountIsActive()) return;
+        await submitGenerationBatch({ ...snapshot, revision: log.revision });
     };
 
-    const openMaskEdit = (log: GenerationLog, image: GeneratedImage) => {
+    const continueImage = (image: GeneratedImage) => {
+        if (!draftReady || !accountIsActive()) return;
+        const candidate = findWorkspaceImage(image.id, logs, results);
+        if (source && image.id !== sourceImage?.id && !sameImageWorkspaceSource(candidate?.revision?.source, source)) {
+            message.warning("请选择当前来源的候选图片");
+            return;
+        }
+        setParentImageId(image.id);
+        setPreviewLog(null);
+        message.info("已选为待修改图片，请输入修改要求");
+    };
+
+    const adoptImage = (image: GeneratedImage) => {
+        if (!draftReady || !accountIsActive()) return;
+        const next = adoptImageCandidate(image.id, logs, undefined, source);
+        if (!next) {
+            message.info("图片记录保存后即可采用");
+            return;
+        }
+        setSelection(next);
+        void saveImageSelection(next, sourceKey).catch(() => { if (accountIsActive()) message.error("采用结果保存失败"); });
+    };
+
+    const openMaskEdit = (log: Pick<GenerationLog, "config" | "model" | "task" | "revision">, image: GeneratedImage) => {
+        if (!draftReady || !accountIsActive() || (source && !sameImageWorkspaceSource(log.revision?.source, source))) return;
         const nextModel = log.config.imageModel || log.model || model;
         setMaskEditTarget({
             image,
+            rootId: log.revision?.rootImageId || image.id,
+            source: log.revision?.source,
             model: nextModel,
             channelId: resolveImageChannelId(effectiveConfig, nextModel, imageTaskChannelId(log.task), log.config.imageChannelId, log.config.activeChannelId),
             quality: log.config.quality || "auto",
@@ -412,7 +489,7 @@ export default function ImagePage() {
 
     const submitMaskEdit = async (payload: CanvasImageMaskEditPayload) => {
         const target = maskEditTarget;
-        if (!target) return;
+        if (!target || !accountIsActive()) return;
         try {
             const snapshot = buildRequestSnapshot({
                 promptText: `${IMAGE_MASK_EDIT_PROMPT_PREFIX}${payload.prompt.trim()}`,
@@ -428,9 +505,11 @@ export default function ImagePage() {
             });
             if (!snapshot) return;
             setMaskEditTarget((value) => value ? { ...value, open: false } : value);
-            const stored = await uploadImage(payload.markedDataUrl);
+            const stored = await uploadImage(payload.markedDataUrl, { token, localOnly: !token });
+            if (!accountIsActive()) return;
             const markedReference = { id: nanoid(), name: "mask-edit.png", type: stored.mimeType, dataUrl: stored.url, storageKey: stored.storageKey, temporary: true };
-            await submitGenerationBatch({ ...snapshot, references: [markedReference] });
+            const { revision } = imageRevisionInput(target.image, target.rootId, payload.prompt, [], target.source);
+            await submitGenerationBatch({ ...snapshot, references: [markedReference], revision });
         } catch (error) {
             message.error(toErrorMessage(error, "局部重绘失败"));
         }
@@ -472,8 +551,12 @@ export default function ImagePage() {
     };
 
     const createSession = () => {
+        if (!draftReady || !accountIsActive()) return;
         setPrompt("");
         setReferences([]);
+        setParentImageId(sourceImage?.id);
+        setSelection(undefined);
+        void clearImageSelection(sourceKey).catch(() => undefined);
         setResults((value) => value.filter((item) => item.status === "pending"));
         setSelectedLogIds([]);
         setPreviewLog(null);
@@ -496,7 +579,8 @@ export default function ImagePage() {
         return { ...log, images: persistedImages };
     };
 
-    const saveLog = async (log: GenerationLog, active: () => boolean = () => true) => {
+    const saveLog = async (log: GenerationLog, stillRunning: () => boolean = () => true) => {
+        const active = () => stillRunning() && accountIsActive();
         if (!active()) return;
         const persistedLog = token ? log : await persistLoggedOutLogImages(log);
         if (!active()) return;
@@ -514,11 +598,11 @@ export default function ImagePage() {
             const duplicateLogs = storedLogs.filter((item) => item.id !== log.id && imageLogIdentityKeys(item).some((key) => keys.has(key)));
             const nextLogs = dedupeGenerationLogs([persistedLog, ...storedLogs.filter((item) => item.id !== log.id)]);
             if (!active()) return;
-            setLogs(nextLogs);
             await Promise.all(duplicateLogs.map((item) => logStore.removeItem(item.id)));
             if (!active()) return;
             await logStore.setItem(log.id, serializeLog(persistedLog));
             if (!active()) return;
+            setLogs(nextLogs);
             await persistImageHistory([persistedLog], categories);
         })();
         saveLogChainRef.current = nextChain;
@@ -602,8 +686,9 @@ export default function ImagePage() {
         persistImageHistory,
     });
 
-    const applyGenerationConfig = (config: GenerationLogConfig, fallbackModel: string, task?: GenerationLog["task"], providerWorkflowRef?: WorkflowRef) => {
+    const applyGenerationConfig = (config: Partial<GenerationLogConfig>, fallbackModel: string, task?: GenerationLog["task"], providerWorkflowRef?: WorkflowRef) => {
         updateConfig("imageWorkflowRef", providerWorkflowRef);
+        if (config.channelMode) updateConfig("channelMode", config.channelMode);
         const nextModel = config.imageModel || config.model || fallbackModel;
         const nextChannelId = resolveImageChannelId(effectiveConfig, nextModel, imageTaskChannelId(task), config.imageChannelId, config.activeChannelId);
         if (nextModel) updateConfig("imageModel", nextModel);
@@ -615,27 +700,45 @@ export default function ImagePage() {
         if (config.size) updateConfig("size", config.size);
         if (config.count) updateConfig("count", config.count);
         if (config.apiMode) updateConfig("apiMode", config.apiMode);
-        if (typeof config.streamImages === "boolean") updateConfig("streamImages", config.streamImages);
+        if (typeof config.streamImages === "string") updateConfig("streamImages", config.streamImages);
         if (config.streamPartialImages) updateConfig("streamPartialImages", config.streamPartialImages);
-        if (typeof config.responseFormatB64Json === "boolean") updateConfig("responseFormatB64Json", config.responseFormatB64Json);
+        if (typeof config.responseFormatB64Json === "string") updateConfig("responseFormatB64Json", config.responseFormatB64Json);
     };
 
-    const confirmDraftOverwrite = async (previewLogId?: string) => {
-        if (previewLogId && previewLog?.id === previewLogId) return true;
-        if (!prompt.trim() && !references.length) return true;
-        return confirm({ title: "覆盖当前创作", description: "当前提示词、参考图与生成参数会被所选内容替换。", confirmText: "覆盖并复用", tone: "warning" });
-    };
+    const confirmDraftOverwrite = () => confirm({ title: "复用生成配置", description: "当前提示词、参考图与生成参数会被所选内容替换。", confirmText: "确认复用", tone: "warning" });
 
-    const previewGenerationLog = async (log: GenerationLog) => {
-        if (!(await confirmDraftOverwrite(log.id))) return;
+    const previewGenerationLog = async (item: GenerationLog | Awaited<ReturnType<typeof listCanvasHistory>>[number], active = () => true) => {
+        const log = "config" in item ? item : null;
+        if (!(await confirmDraftOverwrite()) || !active() || !accountIsActive()) return;
+        setParentImageId(sourceImage?.id);
         setPreviewLog(log);
-        setPrompt(log.prompt);
-        setReferences(log.references || []);
-        applyGenerationConfig(log.config, log.model, log.task, log.providerWorkflowRef);
+        setPrompt(item.prompt);
+        setReferences(log?.references || []);
+        if ("config" in item) applyGenerationConfig(item.config, item.model, item.task, item.providerWorkflowRef);
+        else applyGenerationConfig({ size: item.size }, item.model);
     };
+
+    const previewRef = useRef(previewGenerationLog);
+    useLayoutEffect(() => { previewRef.current = previewGenerationLog; });
+    useEffect(() => {
+        if (!isUserReady || !draftReady || (token && !userId) || (!reuse && !canvasHistory)) return;
+        let cancelled = false;
+        const active = () => !cancelled && useUserStore.getState().token === token && (useUserStore.getState().user?.id || "") === userId;
+        const restore = async () => {
+            const item = reuse
+                ? (await historySyncRef.current).find((log) => log.id === reuse)
+                : (await listCanvasHistory(userId || "guest")).find((log) => log.kind === "image" && log.id === canvasHistory);
+            if (!active()) return;
+            if (!item) return message.warning("当前账号下未找到该图片历史");
+            await previewRef.current(item, active);
+        };
+        void restore().catch(() => { if (active()) message.error("图片历史回填失败"); });
+        return () => { cancelled = true; };
+    }, [isUserReady, draftReady, token, userId, reuse, canvasHistory, message]);
 
     const reuseResultConfig = async (result: GenerationResult) => {
-        if (!(await confirmDraftOverwrite())) return;
+        if (!(await confirmDraftOverwrite()) || !accountIsActive()) return;
+        setParentImageId(sourceImage?.id);
         setPreviewLog(null);
         setPrompt(result.prompt);
         setReferences(result.references || []);
@@ -671,9 +774,9 @@ export default function ImagePage() {
     const retryResult = (result: GenerationResult) => {
         const retryChannelId = imageTaskChannelId(result.task);
         const snapshot = buildRequestSnapshot({ promptText: result.prompt, referenceItems: result.references, taskCount: 1, configOverride: { ...result.config, ...(retryChannelId ? { imageChannelId: retryChannelId, activeChannelId: retryChannelId } : {}) }, workflowRef: result.providerWorkflowRef || null, retry: () => retryResult(result) });
-        if (!snapshot) return;
+        if (!snapshot || !accountIsActive()) return;
         setResults((value) => value.filter((item) => item.id !== result.id));
-        void submitGenerationBatch(snapshot);
+        void submitGenerationBatch({ ...snapshot, revision: result.revision });
     };
 
     const handleWorkflowTaskStarted = (task: WorkflowExternalTaskStart) => {
@@ -771,8 +874,8 @@ export default function ImagePage() {
     const resultsPanel = (
         <ResultsPanel
             className={workbenchLayout === "bottom" ? WORKBENCH_BOTTOM_RESULTS_CLASS : undefined}
-            results={results}
-            logs={logs}
+            results={source ? results.filter((result) => sameImageWorkspaceSource(result.revision?.source, source)) : results}
+            logs={source ? logs.filter((log) => sameImageWorkspaceSource(log.revision?.source, source)) : logs}
             categories={categories}
             resultViewMode={resultViewMode}
             activeCategoryId={activeResultCategoryId}
@@ -796,6 +899,8 @@ export default function ImagePage() {
             onReuseConfig={(result) => void reuseResultConfig(result)}
             onCopyPrompt={(text) => copyText(text, "提示词已复制")}
             onEdit={addResultToReferences}
+            onContinue={continueImage}
+            onAdopt={adoptImage}
             onMaskEdit={openMaskEdit}
             onDownload={downloadImage}
             onSaveAsset={saveResultToAssets}
@@ -812,10 +917,11 @@ export default function ImagePage() {
         <ImageWorkbenchPanel
             layout={workbenchLayout}
             prompt={prompt}
+            revising={Boolean(parentImageId)}
             references={references}
             config={effectiveConfig}
             model={model}
-            canGenerate={canGenerate}
+            canGenerate={draftReady && (parentImageId ? Boolean(parent && prompt.trim()) : canGenerate)}
             pendingCount={pendingCount}
             updateConfig={updateConfig}
             openConfigDialog={openConfigDialog}
@@ -837,7 +943,13 @@ export default function ImagePage() {
 
     return (
         <PageFrame variant="workbench">
-            <WorkbenchShell layout={workbenchLayout} panel={workbenchPanel} results={resultsPanel} />
+            <WorkbenchShell layout={workbenchLayout} panel={workbenchPanel} results={<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
+                <ImageRevisionPanel parent={parent?.image} original={original} adopted={adopted?.image}
+                    onClear={parentImageId && !source ? () => setParentImageId(undefined) : undefined}
+                    onMaskEdit={parent ? () => openMaskEdit({ config: effectiveConfig, model, revision: parent.revision || (source ? { parentImageId: parent.image.id, rootImageId: parent.image.id, instruction: "", source } : undefined) }, parent.image) : undefined}
+                    onContinue={continueImage} />
+                {resultsPanel}
+            </div>} />
             {workbenchLayout === "side" ? (
                 <button
                     ref={workflowButtonRef}
@@ -870,8 +982,10 @@ export default function ImagePage() {
                     onWorkflowTaskFailure={handleWorkflowTaskFailure}
                     onGenerationLogSaved={() => {
                         void (async () => {
+                            if (!accountIsActive()) return;
                             const nextCategories = await readStoredCategories();
                             const nextLogs = await readStoredLogs();
+                            if (!accountIsActive()) return;
                             setCategories(nextCategories);
                             setLogs(nextLogs);
                             // 后端异步工作流任务结束时会触发这里：清掉已不在「生成中」的占位结果，避免停在加载态。

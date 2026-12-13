@@ -8,7 +8,7 @@ import { tokenDanceRecoveryMessage } from "../protocols/tokendance";
 import { ReferenceImage } from "@/types/image";
 import { nanoid } from "nanoid";
 
-import { fetchErrorDetail, imageRequestRetries, readAxiosError, requestWithTransientRetry, stringifyLogPayload, summarizeFormData, summarizeGeneratedImages, withSystemMessage, withTimeout, writeLocalAICallLog } from "./client";
+import { fetchErrorDetail, imageRequestRetries, parseJsonResponse, readAxiosError, requestWithTransientRetry, stringifyLogPayload, summarizeFormData, summarizeGeneratedImages, withSystemMessage, withTimeout, writeLocalAICallLog } from "./client";
 import { IMAGE_MIME, IMAGE_REQUEST_TIMEOUT_SECONDS, applyAgnesImageSize, applyImageGenerationOptions, applyImageGenerationParams, assertImageReferencesSupported, createChatImageBody, createGeminiImageBody, createGrokImageEditBody, createImageRequestParams, createResponsesImageTool, createResponsesInput, createTeamoRouterUpscaleEditBody, imageTranslationInput, isAgnesImageModel, isGrok2APIImageConfig, isTeamorouterUpscaleImageConfig, isZhipuImageModel, publicHttpUrl, withSystemPrompt } from "./payload";
 import { isEventStreamResponse, parseChatImagesPayload, parseGeminiImages, parseImagePayload, parseImagesStreamResponse, parseResponsesPayload, parseResponsesStreamResponse, readJsonServerSentEvents } from "./stream";
 import { ImageRequestError } from "./types";
@@ -403,7 +403,7 @@ async function requestGeminiImageSingle(config: AiConfig, prompt: string, refere
             { method: "POST", headers: proxy ? aiHeaders(config, "application/json") : geminiDirectHeaders(config), body: JSON.stringify(nativeBody), signal },
         )), imageRequestRetries(config)),
         async (response) => {
-            const payload = await response.json() as Record<string, unknown>;
+            const payload = await parseJsonResponse(response, "Gemini 图片接口") as Record<string, unknown>;
             const images = parseGeminiImages(payload);
             return { images, responseBody: stringifyLogPayload(payload) };
         },

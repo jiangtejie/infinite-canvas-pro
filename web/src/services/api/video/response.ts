@@ -105,7 +105,7 @@ export function isFailedVideoStatus(status?: string) {
     return ["failed", "fail", "error", "cancelled", "canceled"].includes((status || "").toLowerCase());
 }
 
-function videoPayloadErrorMessage(value: unknown): string {
+export function videoPayloadErrorMessage(value: unknown): string {
     const record = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
     if (typeof record.code === "number" && record.code !== 0) return firstString(record.msg, record.message, nestedMessage(record.error)) || "视频下载失败";
     if (typeof record.code === "string" && /fail|error/i.test(record.code)) return firstString(nestedMessage(record.error), record.msg, record.message, record.code);

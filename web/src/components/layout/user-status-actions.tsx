@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Avatar, Tooltip } from "antd";
 import { ChevronDown, Keyboard, LogOut, Settings2, Shield, TriangleAlert, UserRound, Wallet } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
@@ -22,7 +23,8 @@ type UserStatusActionsProps = {
     accountRef?: RefObject<HTMLDivElement | null>;
 };
 
-const MENU_ROW = "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors hover:bg-[var(--canvas-topbar-hover,var(--accent))] focus-visible:bg-[var(--canvas-topbar-hover,var(--accent))] focus-visible:outline-none";
+const MENU_ROW = "group/item flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm transition-colors hover:bg-[var(--account-menu-hover)] focus-visible:bg-[var(--account-menu-hover)] focus-visible:outline-none active:scale-[0.995] pointer-coarse:py-2.5";
+const MENU_ROW_DANGER = "group/item flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm text-[var(--account-menu-danger)] transition-colors hover:bg-[var(--account-menu-danger-wash)] focus-visible:bg-[var(--account-menu-danger-wash)] focus-visible:outline-none active:scale-[0.995] pointer-coarse:py-2.5";
 
 export function UserStatusActions({ showConfig = true, variant = "default", onOpenShortcuts, accountOpen, onAccountOpenChange, accountRef }: UserStatusActionsProps) {
     const theme = useThemeStore((state) => state.theme);
@@ -43,9 +45,25 @@ export function UserStatusActions({ showConfig = true, variant = "default", onOp
     const naturalIconClass = "inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground transition hover:text-foreground pointer-coarse:size-10 [&_svg]:size-4";
     const iconStyle: CSSProperties | undefined = variant === "canvas" ? { color: canvasTheme.node.text } : undefined;
     const avatarStyle: CSSProperties | undefined = variant === "canvas" ? { borderColor: canvasTheme.toolbar.border, color: canvasTheme.node.text, background: "transparent" } : undefined;
-    const panelStyle: CSSProperties = variant === "canvas"
-        ? { background: canvasTheme.toolbar.panel, borderColor: canvasTheme.toolbar.border, color: canvasTheme.node.text }
-        : { background: "var(--popover)", borderColor: "var(--border)", color: "var(--popover-foreground)" };
+    const menuTokens = variant === "canvas"
+        ? {
+              panel: canvasTheme.toolbar.panel,
+              border: canvasTheme.toolbar.border,
+              sheen: canvasTheme.toolbar.sheen,
+              text: canvasTheme.node.text,
+              hover: canvasTheme.toolbar.itemHover,
+              active: canvasTheme.node.activeStroke,
+              shadow: canvasTheme.shadow.float,
+          }
+        : {
+              panel: "var(--popover)",
+              border: "var(--border)",
+              sheen: "radial-gradient(120% 70% at 0% 0%, color-mix(in oklch, var(--foreground) 4%, transparent), transparent 55%)",
+              text: "var(--popover-foreground)",
+              hover: "var(--accent)",
+              active: "var(--foreground)",
+              shadow: "0 24px 60px -32px rgb(28 25 23 / 38%)",
+          };
     const setContainerRef = (node: HTMLDivElement | null) => {
         containerRef.current = node;
         if (accountRef) accountRef.current = node;
@@ -116,7 +134,7 @@ export function UserStatusActions({ showConfig = true, variant = "default", onOp
                     <button
                         type="button"
                         className="admin-user-trigger group flex h-8 shrink-0 items-center gap-1 rounded-full border border-transparent bg-transparent pl-1 pr-1.5 transition hover:border-border hover:bg-[var(--canvas-topbar-hover,var(--accent))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background pointer-coarse:h-10"
-                        style={variant === "canvas" ? { borderColor: canvasTheme.toolbar.border } : undefined}
+                        style={variant === "canvas" ? { borderColor: menuOpen ? `color-mix(in srgb, ${canvasTheme.node.activeStroke} 35%, transparent)` : canvasTheme.toolbar.border, background: menuOpen ? canvasTheme.toolbar.activeBg : undefined } : undefined}
                         aria-label={`账户菜单：${userName}`}
                         aria-haspopup="menu"
                         aria-expanded={menuOpen}
@@ -132,59 +150,98 @@ export function UserStatusActions({ showConfig = true, variant = "default", onOp
                         </Avatar>
                         <ChevronDown className={`size-3 shrink-0 opacity-40 transition group-hover:opacity-70 ${menuOpen ? "rotate-180" : ""}`} style={iconStyle} aria-hidden />
                     </button>
-                    {menuOpen ? (
-                        <div
-                            role="menu"
-                            aria-label="账户菜单"
-                            className="glass-panel admin-user-menu absolute right-0 top-[calc(100%+8px)] z-[80] w-56 rounded-2xl border p-1"
-                            style={{ ...panelStyle, backdropFilter: "blur(14px)" }}
-                            onPointerDown={(event) => event.stopPropagation()}
-                        >
-                            <div className="flex items-center gap-2.5 px-2 py-2">
-                                <Avatar size={32} src={avatarUrl ? <img decoding="async" src={avatarUrl} alt={userName} referrerPolicy="no-referrer" /> : undefined} className="!flex !items-center !justify-center border border-border bg-muted text-xs font-semibold text-foreground" style={avatarStyle}>
-                                    {avatarText}
-                                </Avatar>
-                                <div className="min-w-0 flex-1">
-                                    <div className="truncate text-[13px] font-medium leading-5">{userName}</div>
-                                    <div className="mt-1 flex items-center gap-1.5">
-                                        <span className="truncate text-[11px] leading-4 opacity-55">{user.displayName ? `@${user.username}` : user.role === "admin" ? "管理员" : "普通用户"}</span>
-                                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--canvas-topbar-hover,var(--accent))] px-1.5 py-0.5 text-[10px] font-medium tabular-nums opacity-80" title="算力点余额">
-                                            <CreditSymbol className="text-[11px] leading-none" />
-                                            {credits.toLocaleString()}
-                                        </span>
+                    <AnimatePresence>
+                        {menuOpen ? (
+                            <motion.div
+                                key="account-menu"
+                                role="menu"
+                                aria-label="账户菜单"
+                                className="admin-user-menu absolute right-0 top-[calc(100%+8px)] z-[80] w-64 rounded-2xl border p-1.5"
+                                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                style={{
+                                    background: menuTokens.panel,
+                                    backgroundImage: menuTokens.sheen,
+                                    borderColor: menuTokens.border,
+                                    color: menuTokens.text,
+                                    boxShadow: menuTokens.shadow,
+                                    backdropFilter: "blur(18px) saturate(140%)",
+                                    WebkitBackdropFilter: "blur(18px) saturate(140%)",
+                                    transformOrigin: "top right",
+                                    "--account-menu-hover": menuTokens.hover,
+                                    "--account-menu-icon-border": `color-mix(in srgb, ${menuTokens.border} 70%, transparent)`,
+                                    "--account-menu-icon-bg": `color-mix(in srgb, ${menuTokens.hover} 45%, transparent)`,
+                                    "--account-menu-hairline": `color-mix(in srgb, ${menuTokens.active} 26%, transparent)`,
+                                    "--account-menu-danger": "var(--red-ink)",
+                                    "--account-menu-danger-wash": "color-mix(in srgb, var(--red-ink) 9%, transparent)",
+                                    "--account-menu-danger-border": "color-mix(in srgb, var(--red-ink) 28%, transparent)",
+                                } as CSSProperties}
+                                onPointerDown={(event) => event.stopPropagation()}
+                            >
+                                <span aria-hidden className="pointer-events-none absolute inset-x-4 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, color-mix(in srgb, ${menuTokens.active} 45%, transparent), transparent)` }} />
+                                <div className="flex items-center gap-2.5 rounded-xl border px-2.5 py-2.5" style={{ background: "color-mix(in srgb, var(--account-menu-icon-bg) 55%, transparent)", borderColor: "var(--account-menu-icon-border)" }}>
+                                    <Avatar size={36} src={avatarUrl ? <img decoding="async" src={avatarUrl} alt={userName} referrerPolicy="no-referrer" /> : undefined} className="!flex !items-center !justify-center border border-border bg-muted text-xs font-semibold text-foreground" style={{ ...avatarStyle, borderColor: `color-mix(in srgb, ${menuTokens.active} 30%, transparent)`, boxShadow: `0 0 0 3px color-mix(in srgb, ${menuTokens.active} 8%, transparent)` }}>
+                                        {avatarText}
+                                    </Avatar>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-2">
+                                            <span className="min-w-0 truncate text-[13px] font-semibold leading-5">{userName}</span>
+                                            <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium tabular-nums opacity-80" style={{ borderColor: "var(--account-menu-icon-border)", background: "var(--account-menu-icon-bg)" }} title="算力点余额">
+                                                <CreditSymbol className="text-[11px] leading-none" />
+                                                {credits.toLocaleString()}
+                                            </span>
+                                        </div>
+                                        <span className="mt-0.5 block truncate text-[11px] leading-4 opacity-55">{user.displayName ? `@${user.username}` : user.role === "admin" ? "管理员" : "普通用户"}</span>
                                     </div>
                                 </div>
-                            </div>
-                            <div className="my-1 h-px" style={{ background: "var(--border)" }} />
-                            {user.role === "admin" ? (
-                                <Link href="/admin" role="menuitem" className={MENU_ROW} onClick={() => setMenuOpen(false)}>
-                                    <Shield className="size-4 shrink-0 opacity-70" />
-                                    管理后台
+                                <AccountMenuDivider />
+                                {user.role === "admin" ? (
+                                    <Link href="/admin" role="menuitem" className={MENU_ROW} onClick={() => setMenuOpen(false)}>
+                                        <AccountMenuIcon><Shield className="size-4" /></AccountMenuIcon>
+                                        管理后台
+                                    </Link>
+                                ) : null}
+                                <Link href="/account?tab=recharge" role="menuitem" className={MENU_ROW} onClick={() => setMenuOpen(false)}>
+                                    <AccountMenuIcon><Wallet className="size-4" /></AccountMenuIcon>
+                                    充值 / 积分
                                 </Link>
-                            ) : null}
-                            <Link href="/account?tab=recharge" role="menuitem" className={MENU_ROW} onClick={() => setMenuOpen(false)}>
-                                <Wallet className="size-4 shrink-0 opacity-70" />
-                                充值 / 积分
-                            </Link>
-                            <Link href="/account" role="menuitem" className={MENU_ROW} onClick={() => setMenuOpen(false)}>
-                                <UserRound className="size-4 shrink-0 opacity-70" />
-                                用户中心
-                            </Link>
-                            {onOpenShortcuts ? (
-                                <button type="button" role="menuitem" className={MENU_ROW} onClick={() => { setMenuOpen(false); onOpenShortcuts(); }}>
-                                    <Keyboard className="size-4 shrink-0 opacity-70" />
-                                    快捷键
+                                <Link href="/account" role="menuitem" className={MENU_ROW} onClick={() => setMenuOpen(false)}>
+                                    <AccountMenuIcon><UserRound className="size-4" /></AccountMenuIcon>
+                                    用户中心
+                                </Link>
+                                {onOpenShortcuts ? (
+                                    <button type="button" role="menuitem" className={MENU_ROW} onClick={() => { setMenuOpen(false); onOpenShortcuts(); }}>
+                                        <AccountMenuIcon><Keyboard className="size-4" /></AccountMenuIcon>
+                                        快捷键
+                                    </button>
+                                ) : null}
+                                <AccountMenuDivider />
+                                <button type="button" role="menuitem" className={`${MENU_ROW_DANGER} admin-user-menu-danger`} onClick={() => { setMenuOpen(false); void logout(); }}>
+                                    <AccountMenuIcon danger><LogOut className="size-4" /></AccountMenuIcon>
+                                    退出登录
                                 </button>
-                            ) : null}
-                            <div className="my-1 h-px" style={{ background: "var(--border)" }} />
-                            <button type="button" role="menuitem" className={`${MENU_ROW} admin-user-menu-danger text-red-500 hover:bg-red-500/10`} onClick={() => { setMenuOpen(false); void logout(); }}>
-                                <LogOut className="size-4 shrink-0" />
-                                退出登录
-                            </button>
-                        </div>
-                    ) : null}
+                            </motion.div>
+                        ) : null}
+                    </AnimatePresence>
                 </div>
             ) : null}
         </div>
     );
+}
+
+function AccountMenuIcon({ children, danger = false }: { children: ReactNode; danger?: boolean }) {
+    return (
+        <span
+            className="grid size-7 shrink-0 place-items-center rounded-lg border opacity-80 transition-opacity group-hover/item:opacity-100"
+            style={danger ? { borderColor: "var(--account-menu-danger-border)", background: "var(--account-menu-danger-wash)" } : { borderColor: "var(--account-menu-icon-border)", background: "var(--account-menu-icon-bg)" }}
+        >
+            {children}
+        </span>
+    );
+}
+
+function AccountMenuDivider() {
+    return <span aria-hidden className="mx-1.5 my-1.5 block h-px" style={{ background: "linear-gradient(90deg, transparent, var(--account-menu-hairline), transparent)" }} />;
 }

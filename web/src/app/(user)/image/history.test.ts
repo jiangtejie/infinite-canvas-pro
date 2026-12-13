@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dedupeGenerationLogs, dedupeGenerationResults, imageLogIdentityKeys, imageLogsFromTask, parseImageTaskTime, updateResultByLogId, type GenerationLog, type GenerationResult } from "./history";
+import { defaultConfig } from "@/stores/use-config-store";
+import { adoptImageCandidate, getSelectedImageResult, imageRevisionInput, loadImageWorkspaceSource, type ImageWorkspaceSource } from "./workspace";
+import { disposableLogStorageKeys, buildLog, createPendingResult, createResultFromImageLog, normalizeLog, serializeLog, dedupeGenerationLogs, dedupeGenerationResults, imageLogIdentityKeys, imageLogsFromTask, parseImageTaskTime, updateResultByLogId, type GenerationLog, type GenerationResult } from "./history";
 
 const makeLog = (patch: Partial<GenerationLog>): GenerationLog => ({
     id: "log",
@@ -36,6 +38,65 @@ const makeResult = (patch: Partial<GenerationResult>): GenerationResult => ({
     config: {} as never,
     references: [],
     ...patch,
+});
+
+const image = (id: string) => ({ id, dataUrl: `https://example.test/${id}.png`, durationMs: 0, width: 100, height: 100, bytes: 0 });
+const origin = image("original");
+const older = image("older");
+const latest = image("latest");
+const revision = { parentImageId: "original", rootImageId: "original", instruction: "换背景" };
+
+test("continuing an older candidate uses that image as the parent and keeps the original root", () => {
+    const input = imageRevisionInput(older, revision.rootImageId, " 改色 ", []);
+    assert.deepEqual(input.revision, { parentImageId: "older", rootImageId: "original", instruction: "改色" });
+    assert.equal(input.references[0].dataUrl, older.dataUrl);
+});
+
+test("adopting an older image selects it explicitly, not the most recent arrival", () => {
+    const logs = [makeLog({ id: "root-log", images: [origin] }), makeLog({ id: "older-log", images: [older], revision })];
+    assert.equal(getSelectedImageResult(undefined, logs), null);
+    const selected = adoptImageCandidate(older.id, logs);
+    assert.deepEqual(selected, { imageId: "older", rootImageId: "original" });
+    const late = makeLog({ id: "late-log", images: [latest], revision: { ...revision, parentImageId: "older", instruction: "调亮" } });
+    assert.equal(getSelectedImageResult(selected, [late, ...logs])?.image.id, "older");
+    assert.equal(getSelectedImageResult(selected, [late, logs[0]]), null);
+});
+
+test("image history round-trips lineage and preserves it through task recovery", async () => {
+    const config = defaultConfig;
+    const early = buildLog({ ...makeLog({ id: "local", config, task: { id: "task" } as never }), revision });
+    const done = makeLog({ id: "recovered", config, status: "成功", images: [older], task: { id: "task" } as never });
+    const [merged] = dedupeGenerationLogs([await normalizeLog(serializeLog(early)), done]);
+    assert.deepEqual(merged.revision, revision);
+    assert.deepEqual(createResultFromImageLog(merged, "pending").revision, revision);
+    assert.deepEqual(createPendingResult("pending", { text: "换背景", displayConfig: config, requestConfig: config, references: [], revision }).revision, revision);
+});
+
+test("adoption in a handoff rejects results from another plan version or item", () => {
+    const source: ImageWorkspaceSource = { accountId: "guest", scene: "remix", projectId: "run", planVersion: "v2", itemId: "third", image: { id: "original", dataUrl: origin.dataUrl } };
+    const logs = [makeLog({ images: [older], revision: { ...revision, source } })];
+    const selected = adoptImageCandidate(older.id, logs, [], source);
+    assert.equal(getSelectedImageResult(selected, logs, [], source)?.image.id, older.id);
+    assert.equal(adoptImageCandidate(older.id, logs, [], { ...source, planVersion: "v3" }), undefined);
+    assert.equal(getSelectedImageResult(selected, logs, [], { ...source, itemId: "fourth" }), null);
+});
+
+test("source loading rejects another account before resolving any media", async () => {
+    const source: ImageWorkspaceSource = { accountId: "owner", scene: "remix", projectId: "run", planVersion: "v2", itemId: "third", image: { id: "original", storageKey: "local:original" } };
+    let account = "other";
+    let calls = 0;
+    const resolve = async () => { calls++; return origin.dataUrl; };
+    assert.equal(await loadImageWorkspaceSource(source, () => account, resolve), null);
+    assert.equal(calls, 0);
+    account = "owner";
+    assert.equal((await loadImageWorkspaceSource(source, () => account, resolve))?.dataUrl, origin.dataUrl);
+    assert.equal(await loadImageWorkspaceSource(source, () => account, async () => { account = "other"; return origin.dataUrl; }), null);
+});
+
+test("deleting a parent log does not delete media still referenced by a revision", () => {
+    const parent = makeLog({ images: [{ ...origin, storageKey: "local:parent" }] });
+    const child = makeLog({ revision, references: [{ id: "parent:original", name: "待修改图片", type: "image/png", dataUrl: origin.dataUrl, storageKey: "local:parent" }] });
+    assert.deepEqual(disposableLogStorageKeys([parent], [child]), []);
 });
 
 test("image history merges logs that share a task id and keeps the finished one", () => {

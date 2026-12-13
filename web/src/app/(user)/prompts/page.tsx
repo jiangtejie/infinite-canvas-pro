@@ -11,7 +11,6 @@ import { FilterTagGroup } from "@/components/ui/filter-tag-group";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state-panel";
-import { StatBand } from "@/components/ui/stat-band";
 import { useCopyText } from "@/hooks/use-copy-text";
 import { useAssetStore } from "@/stores/use-asset-store";
 import { ALL_PROMPTS_OPTION, type Prompt } from "@/services/api/prompts";
@@ -28,7 +27,6 @@ export default function PromptsPage() {
     const copyText = useCopyText();
     const { query, items: promptItems, tags: promptTags, categories: promptCategoryOptions, total: totalPrompts } = usePromptList({ keyword: titleKeyword, tags: selectedTags, category: selectedCategory });
     const categoryCount = promptCategoryOptions.filter((item) => item !== ALL_PROMPTS_OPTION).length;
-    const tagCount = promptTags.filter((item) => item !== ALL_PROMPTS_OPTION).length;
 
     const toggleTag = (tag: string) => {
         if (tag === ALL_PROMPTS_OPTION) return setSelectedTags([]);
@@ -63,7 +61,6 @@ export default function PromptsPage() {
             <main className="min-h-0 flex-1 overflow-y-auto bg-transparent" onScroll={handleListScroll}>
                 <div className="page-shell flex flex-col gap-7 py-10 sm:py-12">
                     <PageHeader
-                        eyebrow="资产与资料"
                         title="提示词库"
                         description="按标题、分类与标签快速检索，把好用的提示词收进素材库随时复用。"
                         meta={
@@ -79,26 +76,12 @@ export default function PromptsPage() {
                         }
                     />
 
-                    <StatBand
-                        items={[
-                            { label: "提示词", value: totalPrompts, pending: query.isLoading || query.isError },
-                            { label: "分类", value: categoryCount, pending: query.isLoading || query.isError },
-                            { label: "标签", value: tagCount, pending: query.isLoading || query.isError },
-                            { label: "当前结果", value: promptItems.length, pending: query.isLoading || query.isError, accent: true },
-                        ]}
-                    />
-
                     <section className="flex flex-col gap-4">
                         <SearchField
                             value={titleInput}
                             onChange={setTitleInput}
                             placeholder="按标题查询，按 Enter 搜索"
                             onEnter={searchByTitleInput}
-                            trailing={
-                                <Button type="primary" size="small" onClick={searchByTitleInput}>
-                                    搜索
-                                </Button>
-                            }
                         />
                         <div className="filter-tag-sheet grid gap-2 sm:gap-2.5">
                             <FilterTagGroup label="分类" options={promptCategoryOptions} isSelected={(value) => selectedCategory === value} onSelect={setSelectedCategory} />
@@ -124,16 +107,13 @@ export default function PromptsPage() {
                                     {selectedCategory === ALL_PROMPTS_OPTION ? "全部提示词" : selectedCategory}
                                     {selectedTags.length ? ` / ${selectedTags.join(" + ")}` : ""}
                                 </p>
-                                <span className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground/70 uppercase">
-                                    {query.isFetchingNextPage ? "加载中" : query.hasNextPage ? "向下滚动加载更多" : promptItems.length > 0 ? "已经到底了" : ""}
-                                </span>
+                                {query.isFetchingNextPage ? <span className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground/70 uppercase">加载中</span> : null}
                             </div>
                             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 {promptItems.map((item, index) => (
                                     <div key={item.id} className="enter-up" style={{ "--enter-index": Math.min(index, 10) } as React.CSSProperties}>
                                         <PromptCard
                                             item={item}
-                                            index={index}
                                             onOpen={() => setSelectedPrompt(item)}
                                             onCopy={() => copyText(item.prompt, "提示词已复制")}
                                             extraAction={
@@ -147,7 +127,7 @@ export default function PromptsPage() {
                             </div>
                             {promptItems.length === 0 ? (
                                 <EmptyState
-                                    className="rounded-xl border border-dashed border-border bg-card/40"
+                                    className="rounded-xl border border-border bg-[radial-gradient(ellipse_at_bottom,var(--brand-soft),transparent_72%)]"
                                     title="没有找到匹配的提示词"
                                     description="调整标题、分类或标签后再试。"
                                     action={<Button onClick={clearFilters}>清空筛选</Button>}

@@ -10,7 +10,6 @@ import { FilterTagGroup } from "@/components/ui/filter-tag-group";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { ErrorState } from "@/components/ui/state-panel";
-import { StatBand } from "@/components/ui/stat-band";
 import { getProxyUrl } from "@/services/image-storage";
 import { useAssetStore } from "@/stores/use-asset-store";
 import { fetchAssetLibrary, type AssetLibraryItem } from "@/services/api/assets";
@@ -83,26 +82,14 @@ export default function AssetLibraryPage() {
             <main className="min-h-0 flex-1 overflow-y-auto bg-transparent">
                 <div className="page-shell flex flex-col gap-7 py-10 sm:py-12">
                     <PageHeader
-                        eyebrow="资产与资料"
                         title="公共素材库"
                         description="管理员维护的只读公共素材，覆盖文本、图片、视频与音频。收进「我的素材」后才能编辑、上传和跨设备同步。"
                         meta={
                             <>
                                 <span className="chip chip-brand">{total} 条素材</span>
-                                <span className="chip">{categories.length} 个分类</span>
-                                <span className="chip">只读 · 管理员维护</span>
                             </>
                         }
                         actions={<Button className="max-sm:!h-10" href="/assets">返回我的素材</Button>}
-                    />
-
-                    <StatBand
-                        items={[
-                            { label: "素材", value: total, pending: query.isLoading || query.isError },
-                            { label: "分类", value: categories.length, pending: query.isLoading || query.isError },
-                            { label: "标签", value: availableTags.length, pending: query.isLoading || query.isError },
-                            { label: "当前结果", value: items.length, pending: query.isLoading || query.isError, accent: true },
-                        ]}
                     />
 
                     <section className="flex flex-col gap-4">

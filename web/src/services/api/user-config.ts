@@ -48,7 +48,8 @@ export async function syncUserStorageProvider(token: string, provider: UserStora
 }
 
 export async function measureUserStorageProvider(token: string, provider: UserStorageProvider) {
-    return apiPost<StorageCapacityResult>("/api/v1/storage/measure", { provider: toProviderPayload(provider) }, token);
+    // 统计对象存储容量可能扫全桶，给远高于默认的超时。
+    return apiPost<StorageCapacityResult>("/api/v1/storage/measure", { provider: toProviderPayload(provider) }, token, 300_000);
 }
 
 export async function fetchUserAssetData<T>(token: string) {

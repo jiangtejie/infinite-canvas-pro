@@ -5,6 +5,7 @@ import { Check, Download, Pencil, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { App, Button, Input } from "antd";
 
+import { ProjectArt } from "@/components/ui/state-panel";
 import type { CanvasProjectSummary } from "@/services/api/canvas-tasks";
 import { ensureImagePreview, previewUrlFor, resolveImageUrl } from "@/services/image-storage";
 import { CanvasNodeType, type CanvasNodeData } from "../types";
@@ -17,7 +18,7 @@ import { comicProjectCardSummary } from "../utils/comic-book-state";
 const COMIC_STAGE_LABELS: Record<string, string> = { concept: "企划", cast: "设定", script: "剧本", layout: "页布局", review: "审稿" };
 const COMIC_PIPELINE_LABELS: Record<string, string> = { planning: "生成方案", plan_review: "方案审核", producing: "制作中", page_review: "成页审核", completed: "已完成", paused: "已暂停", failed: "需处理" };
 
-export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", onExport }: { project: CanvasProject; index?: number; basePath?: string; onExport?: () => void }) {
+export function CanvasProjectCard({ project, basePath = "/canvas", onExport }: { project: CanvasProject; basePath?: string; onExport?: () => void }) {
     const router = useRouter();
     const { message } = App.useApp();
     const renameProject = useCanvasStore((state) => state.renameProject);
@@ -68,22 +69,26 @@ export function CanvasProjectCard({ project, index = 0, basePath = "/canvas", on
             className={`surface-card group relative flex min-h-[214px] cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-card-foreground ${selected ? "border-brand-ink! shadow-[0_0_0_1px_color-mix(in_oklch,var(--brand-ink)_55%,transparent)]!" : "border-border"}`}
             onClick={() => !editing && open()}
         >
-            <div className="relative h-[104px] shrink-0 overflow-hidden border-b border-border/70 bg-muted/40">
-                <span aria-hidden className="absolute left-2 top-2 z-10 rounded-[4px] border border-brand/30 bg-[var(--brand-contrast)]/75 px-1.5 font-mono text-[10px] leading-5 text-brand-strong backdrop-blur">
-                    {String(index + 1).padStart(2, "0")}
-                </span>
+            <div className={`relative w-full shrink-0 overflow-hidden border-b border-border/70 bg-muted/40 ${basePath === "/comic/studio" ? "aspect-[5/3]" : "aspect-[2/1]"}`}>
                 {previews.length ? (
-                    <div className="flex h-full gap-1 p-1">
+                    <div className={basePath === "/comic/studio"
+                        ? "flex h-full justify-center gap-1.5 bg-[radial-gradient(ellipse_at_bottom,var(--brand-soft),transparent)] p-3 [&>img]:object-contain"
+                        : "grid h-full grid-cols-1 grid-rows-1 gap-px has-[:nth-child(2)]:grid-cols-[2fr_1fr] has-[:nth-child(3)]:grid-rows-2 [&>*]:w-full [&>*]:rounded-none [&>:first-child]:row-span-full motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]"}>
                         {previews.map((node) => (
                             <ProjectNodeThumb key={node.id} projectId={project.id} node={node} />
                         ))}
                     </div>
+                ) : basePath !== "/canvas" ? (
+                    <div className="grid h-full place-items-center bg-[radial-gradient(ellipse_at_bottom,var(--brand-soft),transparent_80%)]">
+                        <ProjectArt kind={basePath === "/comic/studio" ? "comic" : "film"} />
+                    </div>
                 ) : (
-                    <div className="relative h-full overflow-hidden">
+                    <div className="relative h-full overflow-hidden bg-[radial-gradient(ellipse_at_50%_100%,var(--brand-soft),transparent_74%)]">
                         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle,var(--grid-dot)_1px,transparent_1.2px)] [background-size:14px_14px] opacity-70" />
                     </div>
                 )}
-                <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-card to-transparent" />
+                {basePath === "/film/studio" && <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-2.5 border-y-[3px] border-card bg-[repeating-linear-gradient(90deg,var(--card)_0_8px,var(--brand-soft)_8px_14px)]" />}
+                {basePath !== "/comic/studio" && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-card to-transparent" />}
             </div>
 
             <div className="flex flex-1 flex-col justify-between gap-6 p-5 pt-4">
@@ -167,6 +172,18 @@ function summaryPreviewNode(preview: NonNullable<CanvasProjectSummary["previews"
         height: 0,
         metadata: { content: preview.content, storageKey: preview.storageKey },
     };
+}
+
+export function ProjectCover({ project }: { project: CanvasProject }) {
+    const preview = project.summary?.previews?.[0];
+    const node = project.loaded === false
+        ? preview && summaryPreviewNode(preview)
+        : project.nodes.find(({ type, metadata }) =>
+            (type === CanvasNodeType.Image && (metadata?.content || metadata?.storageKey)) ||
+            (type === CanvasNodeType.FilmShot && (metadata?.filmShot?.imageUrl || metadata?.filmShot?.storageKey)) ||
+            (type === CanvasNodeType.ComicPage && metadata?.comicPage?.pageImage));
+    if (node) return <ProjectNodeThumb key={node.id} projectId={project.id} node={node} />;
+    return project.domain ? <ProjectArt kind={project.domain} /> : <div className="size-full bg-[radial-gradient(circle,var(--grid-dot)_1px,transparent_1.2px)] [background-size:14px_14px]" />;
 }
 
 function ProjectNodeThumb({ projectId, node }: { projectId: string; node: CanvasNodeData }) {

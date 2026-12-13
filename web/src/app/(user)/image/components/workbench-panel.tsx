@@ -27,6 +27,7 @@ const quickQualityOptions = [
 export function ImageWorkbenchPanel({
     layout,
     prompt,
+    revising,
     references,
     config,
     model,
@@ -50,6 +51,7 @@ export function ImageWorkbenchPanel({
 }: {
     layout: WorkbenchLayout;
     prompt: string;
+    revising: boolean;
     references: ReferenceImage[];
     config: AiConfig;
     model: string;
@@ -72,16 +74,17 @@ export function ImageWorkbenchPanel({
     uploadingCount: number;
 }) {
     const [bottomSettingsCollapsed, setBottomSettingsCollapsed] = useState(true);
+    const generateLabel = revising ? "生成修改候选" : "开始生成";
 
     if (layout === "bottom") {
         return (
             <BottomPromptComposer
                 prompt={prompt}
-                placeholder="描述你想生成的图片，可输入 @ 来指定参考图..."
+                placeholder={revising ? "描述要修改的内容和需要保留的细节" : "描述你想生成的图片，可输入 @ 来指定参考图..."}
                 onPromptChange={onPromptChange}
                 canGenerate={canGenerate}
                 pendingCount={pendingCount}
-                generateLabel="开始生成"
+                generateLabel={generateLabel}
                 settingsOpen={!bottomSettingsCollapsed}
                 onToggleSettings={() => setBottomSettingsCollapsed(!bottomSettingsCollapsed)}
                 onClearPrompt={onClearPrompt}
@@ -143,7 +146,7 @@ export function ImageWorkbenchPanel({
                     <QuickNumber label="数量" value={config.count || "1"} min={1} max={10} onChange={(value) => updateConfig("count", value)} />
                     <ReferenceQuickActions references={references} onUploadReferences={onUploadReferences} />
                     <Button type="primary" className="h-11 min-w-28 rounded-xl hidden lg:inline-flex" icon={<Sparkles className="size-4" />} disabled={!canGenerate} onClick={onGenerate}>
-                        开始生成
+                        {generateLabel}
                     </Button>
                 </div>
                 {references.length || uploadingCount > 0 ? <ReferenceStrip references={references} compact onRemoveReference={onRemoveReference} uploadingCount={uploadingCount} /> : null}
@@ -158,11 +161,11 @@ export function ImageWorkbenchPanel({
             onLayoutChange={onLayoutChange}
             canGenerate={canGenerate}
             onGenerate={onGenerate}
-            generateLabel="开始生成"
+            generateLabel={generateLabel}
             generateHint={<WorkbenchCreditHint config={config} model={model} mode="image" count={config.count || 1} />}
             pendingCount={pendingCount}
         >
-            <WorkbenchPromptSection prompt={prompt} placeholder="描述画面主体、风格、构图、光线和用途" onPromptChange={onPromptChange} onPastePrompt={onPastePrompt} onClearPrompt={onClearPrompt} onOpenPromptLibrary={onOpenPromptLibrary} onOpenAssetPicker={onOpenAssetPicker} onOpenWorkflow={onOpenWorkflow} />
+            <WorkbenchPromptSection prompt={prompt} placeholder={revising ? "描述要修改的内容和需要保留的细节" : "描述画面主体、风格、构图、光线和用途"} onPromptChange={onPromptChange} onPastePrompt={onPastePrompt} onClearPrompt={onClearPrompt} onOpenPromptLibrary={onOpenPromptLibrary} onOpenAssetPicker={onOpenAssetPicker} onOpenWorkflow={onOpenWorkflow} />
 
             <WorkbenchSection title="参考图" count={references.length}>
                 <div className="-ml-1 flex flex-wrap items-center gap-1">

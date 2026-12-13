@@ -30,6 +30,8 @@ export function HistoryLogCard({
     onRetry,
     onCopyPrompt,
     onEdit,
+    onContinue,
+    onAdopt,
     onMaskEdit,
     onDownload,
     onSaveAsset,
@@ -50,6 +52,8 @@ export function HistoryLogCard({
     onRetry: () => void;
     onCopyPrompt: (text: string) => void | Promise<void>;
     onEdit: (image: GeneratedImage, index: number) => void;
+    onContinue: (image: GeneratedImage) => void;
+    onAdopt: (image: GeneratedImage) => void;
     onMaskEdit: (image: GeneratedImage) => void;
     onDownload: (image: GeneratedImage, index: number) => void;
     onSaveAsset: (image: GeneratedImage, index: number, prompt: string) => void;
@@ -57,7 +61,8 @@ export function HistoryLogCard({
     onSync: (image: GeneratedImage) => void;
 }) {
     const displayImages = log.images.filter((image) => Boolean(image.dataUrl));
-    const firstImage = displayImages[0];
+    const [activeImageId, setActiveImageId] = useState<string>();
+    const firstImage = displayImages.find((image) => image.id === activeImageId) || displayImages[0];
     const [categoryOpen, setCategoryOpen] = useState(false);
     const [categoryName, setCategoryName] = useState("");
     const [detailOpen, setDetailOpen] = useState(false);
@@ -75,7 +80,7 @@ export function HistoryLogCard({
         action();
     };
     const moreItems = [
-        ...(firstImage ? [{ key: "reference", icon: <ImagePlus className="size-3.5" />, label: "作为参考图" }] : []),
+        ...(firstImage ? [{ key: "adopt", label: "采用此图" }, { key: "reference", icon: <ImagePlus className="size-3.5" />, label: "作为参考图" }] : []),
         { key: "mask", icon: <Brush className="size-3.5" />, label: "局部重绘", disabled: !firstImage },
         { key: "category", icon: <FolderPlus className="size-3.5" />, label: "分类" },
         ...(firstImage && !firstImage.storageKey?.startsWith("server:") ? [{ key: "sync", icon: <CloudUpload className="size-3.5" />, label: "同步到云端", disabled: syncing }] : []),
@@ -87,7 +92,8 @@ export function HistoryLogCard({
             : []),
     ];
     const handleMore = (key: string) => {
-        if (key === "reference" && firstImage) closeThen(() => void onEdit(firstImage, index));
+        if (key === "adopt" && firstImage) closeThen(() => onAdopt(firstImage));
+        else if (key === "reference" && firstImage) closeThen(() => void onEdit(firstImage, index));
         else if (key === "mask" && firstImage) closeThen(() => onMaskEdit(firstImage));
         else if (key === "category") setCategoryOpen(true);
         else if (key === "sync" && firstImage) closeThen(() => onSync(firstImage));
@@ -141,9 +147,11 @@ export function HistoryLogCard({
                     </div>
                 )}
                 {displayImages.length > 1 ? (
-                    <div className="absolute bottom-1.5 left-1.5 right-1.5 flex gap-1 overflow-hidden">
-                        {displayImages.slice(0, 4).map((image) => (
-                            <HistoryPreviewImage key={image.id} image={image} alt="" className="size-8 shrink-0 rounded border border-border object-cover shadow-sm" />
+                    <div className="absolute bottom-1.5 left-1.5 right-1.5 flex gap-1 overflow-x-auto">
+                        {displayImages.map((image, i) => (
+                            <button key={image.id} type="button" aria-label={`选择第 ${i + 1} 张图片`} aria-pressed={firstImage?.id === image.id} onClick={() => setActiveImageId(image.id)} className="shrink-0 rounded border border-border aria-pressed:border-brand">
+                                <HistoryPreviewImage image={image} alt="" className="size-8 rounded object-cover" />
+                            </button>
                         ))}
                     </div>
                 ) : null}
@@ -167,7 +175,8 @@ export function HistoryLogCard({
                     items={[formatTaskTime(log.createdAt), log.model, log.workflowName ? `工作流 ${log.workflowName}` : "", log.config.size || "auto", formatDuration(log.durationMs)]}
                 />
             </div>
-            <div className="flex items-center gap-1.5 border-t border-border/70 px-3 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 px-3 py-2.5">
+                {firstImage && <TaskActionButton onClick={() => closeThen(() => onContinue(firstImage))}>继续修改</TaskActionButton>}
                 <TaskActionButton icon={<SlidersHorizontal className="size-3.5" />} onClick={() => closeThen(onPreview)}>
                     复用配置
                 </TaskActionButton>

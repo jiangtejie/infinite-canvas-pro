@@ -43,6 +43,8 @@ export function useImageResultActions({ logs, categories, selectedLogIds, previe
     const confirm = useConfirm();
     const addAsset = useAssetStore((state) => state.addAsset);
     const token = useUserStore((state) => state.token);
+    const userId = useUserStore((state) => state.user?.id);
+    const active = () => useUserStore.getState().user?.id === userId && useUserStore.getState().token === token;
 
     const downloadImage = async (image: GeneratedImage, index: number) => {
         try {
@@ -56,13 +58,17 @@ export function useImageResultActions({ logs, categories, selectedLogIds, previe
     };
 
     const addResultToReferences = async (image: GeneratedImage, index: number) => {
+        if (!active()) return;
         try {
             if (image.storageKey) {
                 const url = await resolveImageUrl(image.storageKey, image.dataUrl);
+                if (!active()) return;
                 setReferences((value) => [...value, { id: nanoid(), name: `result-${index + 1}.png`, type: image.mimeType || "image/png", dataUrl: url || image.dataUrl, storageKey: image.storageKey, source: "result", temporary: false }]);
             } else {
                 const source = await imageToDataUrl(image);
-                const stored = await uploadImage(source || image.dataUrl);
+                if (!active()) return;
+                const stored = await uploadImage(source || image.dataUrl, { token, localOnly: !token });
+                if (!active()) return;
                 setReferences((value) => [...value, { id: nanoid(), name: `result-${index + 1}.png`, type: stored.mimeType, dataUrl: stored.url, storageKey: stored.storageKey, source: "result", temporary: false }]);
             }
             message.success("已加入参考图");
@@ -119,7 +125,7 @@ export function useImageResultActions({ logs, categories, selectedLogIds, previe
 
     const syncLogImage = async (log: GenerationLog, image: GeneratedImage, index: number) => {
         const synced = await syncImage(image, index);
-        if (!synced) return;
+        if (!synced || !active()) return;
         const nextLog = { ...log, images: log.images.map((item) => item.id === image.id ? synced : item) };
         await logStore.setItem(log.id, serializeLog(nextLog));
         const nextLogs = logs.map((item) => item.id === log.id ? nextLog : item);
@@ -174,7 +180,7 @@ export function useImageResultActions({ logs, categories, selectedLogIds, previe
 
     const deleteLog = async (log: GenerationLog) => {
         const confirmed = await confirm({ title: "删除生成结果", description: "删除后无法恢复，生成记录与本地图片会一并移除。", confirmText: "删除", tone: "danger" });
-        if (!confirmed) return;
+        if (!confirmed || !active()) return;
         const nextLogs = logs.filter((item) => item.id !== log.id);
         await purgeDeletedLogs([log], nextLogs);
         setSelectedLogIds((value) => value.filter((id) => id !== log.id));

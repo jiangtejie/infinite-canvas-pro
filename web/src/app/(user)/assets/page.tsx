@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Download, FileUp, LayoutGrid, Package, PencilLine, Plus, Trash2 } from "lucide-react";
+import { Copy, Download, FileUp, Package, PencilLine, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dayjs from "dayjs";
 import { App, Button, Pagination, type InputRef } from "antd";
@@ -10,7 +10,6 @@ import { AssetBrowserCard, AssetBrowserEmpty, AssetBrowserLoading, AssetKindFilt
 import { AssetDetailDrawer, type AssetDetailModel } from "@/components/assets/asset-detail-drawer";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
-import { StatBand } from "@/components/ui/stat-band";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { FilterTagGroup } from "@/components/ui/filter-tag-group";
 import { useCopyText } from "@/hooks/use-copy-text";
@@ -40,10 +39,6 @@ export default function AssetsPage() {
     const [assetsHydrated, setAssetsHydrated] = useState(false);
     const categories = useMemo(() => Array.from(new Set(assets.flatMap((asset) => asset.category ? [asset.category] : []))), [assets]);
     const tags = useMemo(() => Array.from(new Set(assets.flatMap((asset) => asset.tags))), [assets]);
-    const kindCounts = useMemo(() => assets.reduce((acc, asset) => {
-        acc[asset.kind] += 1;
-        return acc;
-    }, { text: 0, image: 0, video: 0, audio: 0 }), [assets]);
 
     const filteredAssets = useMemo(() => {
         const query = keyword.trim().toLowerCase();
@@ -159,41 +154,26 @@ export default function AssetsPage() {
             <main className="min-h-0 flex-1 overflow-y-auto bg-transparent">
                 <div className="page-shell flex flex-col gap-7 py-10 sm:py-12">
                     <PageHeader
-                        eyebrow="资产与资料"
                         title="我的素材"
                         description="收藏和管理常用素材，按类型、标题、分类与标签快速定位。"
                         meta={
                             <>
-                                <span className="chip chip-brand">{filteredAssets.length} 条结果</span>
-                                <span className="chip">全部 {assets.length} 条</span>
+                                <span className="chip chip-brand">{filteredAssets.length} 条素材</span>
                             </>
                         }
                         actions={
                             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-                                <Button href="/marketing">营销资料</Button>
                                 <Button className="max-sm:!h-10" icon={<FileUp className="size-4" />} onClick={() => assetInputRef.current?.click()}>
                                     导入
                                 </Button>
                                 <Button className="max-sm:!h-10" icon={<Package className="size-4" />} onClick={() => void exportAllAssets()}>
                                     导出
                                 </Button>
-                                <Button className="max-sm:col-span-2 max-sm:!h-10" icon={<LayoutGrid className="size-4" />} href="/asset-library">
-                                    素材库
-                                </Button>
                                 <Button type="primary" className="max-sm:order-first max-sm:col-span-2 max-sm:!h-10" icon={<Plus className="size-4" />} onClick={openCreate}>
                                     新增素材
                                 </Button>
                             </div>
                         }
-                    />
-
-                    <StatBand
-                        items={[
-                            { label: "素材", value: assets.length, pending: !assetsHydrated },
-                            { label: "文本", value: kindCounts.text, pending: !assetsHydrated },
-                            { label: "图片", value: kindCounts.image, pending: !assetsHydrated },
-                            { label: "音视频", value: kindCounts.video + kindCounts.audio, pending: !assetsHydrated, accent: true },
-                        ]}
                     />
 
                     <section className="flex flex-col gap-4">

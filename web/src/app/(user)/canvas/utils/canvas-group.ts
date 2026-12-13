@@ -14,18 +14,48 @@ export function getNodeBounds(nodes: CanvasNodeData[]) {
     );
 }
 
-export function findGroupDropTarget(movedIds: Set<string>, nodes: CanvasNodeData[]) {
-    if (nodes.some((node) => movedIds.has(node.id) && node.type === CanvasNodeType.Group)) return null;
+export type CanvasDropTargetContext = {
+    groups: CanvasNodeData[];
+    movingNodes: CanvasNodeData[];
+    includesGroup: boolean;
+};
 
-    const movingNodes = nodes.filter((node) => movedIds.has(node.id) && node.type !== CanvasNodeType.Group);
-    return [...nodes].reverse().find((group) => {
-        if (group.type !== CanvasNodeType.Group || movedIds.has(group.id)) return false;
-        return movingNodes.some((node) => {
-            const centerX = node.position.x + node.width / 2;
-            const centerY = node.position.y + node.height / 2;
+export function createCanvasDropTargetContext(movedIds: Set<string>, nodes: CanvasNodeData[]): CanvasDropTargetContext {
+    const groups: CanvasNodeData[] = [];
+    const movingNodes: CanvasNodeData[] = [];
+    let includesGroup = false;
+    for (const node of nodes) {
+        if (node.type === CanvasNodeType.Group) {
+            groups.push(node);
+            if (movedIds.has(node.id)) includesGroup = true;
+        } else if (movedIds.has(node.id)) {
+            movingNodes.push(node);
+        }
+    }
+    return { groups, movingNodes, includesGroup };
+}
+
+export function findGroupDropTarget(
+    movedIds: Set<string>,
+    nodes: CanvasNodeData[],
+    positionOverrides?: Map<string, { x: number; y: number }>,
+    context?: CanvasDropTargetContext,
+) {
+    const dropContext = context ?? createCanvasDropTargetContext(movedIds, nodes);
+    if (dropContext.includesGroup) return null;
+
+    for (let index = dropContext.groups.length - 1; index >= 0; index -= 1) {
+        const group = dropContext.groups[index];
+        if (movedIds.has(group.id)) continue;
+        const containsMovingNode = dropContext.movingNodes.some((node) => {
+            const position = positionOverrides?.get(node.id) ?? node.position;
+            const centerX = position.x + node.width / 2;
+            const centerY = position.y + node.height / 2;
             return centerX >= group.position.x && centerX <= group.position.x + group.width && centerY >= group.position.y && centerY <= group.position.y + group.height;
         });
-    }) || null;
+        if (containsMovingNode) return group;
+    }
+    return null;
 }
 
 export function snapNodesIntoGroup(movedIds: Set<string>, nodes: CanvasNodeData[], group: CanvasNodeData) {

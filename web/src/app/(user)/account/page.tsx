@@ -206,7 +206,6 @@ export default function AccountPage() {
                                 )}
                             </div>
                             <div className="min-w-0">
-                                <span className="eyebrow">账户中心</span>
                                 <h1 className="mt-3 truncate text-[clamp(1.9rem,2.8vw,2.6rem)] font-semibold leading-[1.1] tracking-[-0.035em] text-foreground">{displayName}</h1>
                                 <div className="mt-3 flex flex-wrap items-center gap-2">
                                     <span className="font-mono text-[11px] text-muted-foreground">@{user?.username || "guest"}</span>

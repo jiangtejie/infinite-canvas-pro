@@ -5,12 +5,42 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRe
 import { connectionAnchors, getConnectionTargetAnchor, normalizeConnection } from "../lib/canvas-connections";
 import { indexCanvasNodes, isHiddenBatchChild, mutualConnectionLanes } from "../lib/canvas-graph";
 import { calculateCanvasAlignment, createCanvasAlignmentContext, type CanvasAlignmentContext, type CanvasAlignmentGuides } from "../../utils/canvas-alignment";
-import { findContainingGroupId, findGroupDropTarget, snapNodesIntoGroup } from "../../utils/canvas-group";
+import { createCanvasDropTargetContext, findContainingGroupId, findGroupDropTarget, snapNodesIntoGroup, type CanvasDropTargetContext } from "../../utils/canvas-group";
 import type { CanvasConnection, CanvasNodeData, ConnectionHandle, ContextMenuState, PendingConnectionCreate, Position, SelectionBox, ViewportTransform } from "../../types";
-import { applyLiveDrag, clearLiveDrag } from "../../utils/canvas-live-drag";
+import { applyLiveDrag, clearLiveDrag, createLatestFrameScheduler } from "../../utils/canvas-live-drag";
 
 const CONNECTION_HANDLE_HIT_RADIUS = 40;
 const CONNECTION_NODE_HIT_PADDING = 32;
+
+type DragFrameContext = {
+    movedIds: Set<string>;
+    nodes: CanvasNodeData[];
+    connections: CanvasConnection[];
+    touching: CanvasConnection[];
+    touchedNodes: Map<string, CanvasNodeData>;
+    lanes: Map<string, -1 | 1>;
+    dropTargets: CanvasDropTargetContext;
+};
+
+function createDragFrameContext(movedIds: Set<string>, nodes: CanvasNodeData[], connections: CanvasConnection[]): DragFrameContext {
+    const nodeById = indexCanvasNodes(nodes);
+    const touching = connections.filter((connection) => movedIds.has(connection.fromNodeId) || movedIds.has(connection.toNodeId));
+    const needed = new Set(touching.flatMap((connection) => [connection.fromNodeId, connection.toNodeId]));
+    const touchedNodes = new Map<string, CanvasNodeData>();
+    for (const id of needed) {
+        const node = nodeById.get(id);
+        if (node) touchedNodes.set(id, node);
+    }
+    return {
+        movedIds,
+        nodes,
+        connections,
+        touching,
+        touchedNodes,
+        lanes: mutualConnectionLanes(connections, nodeById),
+        dropTargets: createCanvasDropTargetContext(movedIds, nodes),
+    };
+}
 
 type ConnectionDropTarget = {
     nodeId: string | null;
@@ -77,7 +107,11 @@ export function useCanvasPointer({
     const connectionTargetNodeIdRef = useRef(connectionTargetNodeId);
     const pendingConnectionCreateRef = useRef(pendingConnectionCreate);
     const selectionBoxRef = useRef(selectionBox);
-    const rafRef = useRef<number | null>(null);
+    const [dragFrameScheduler] = useState(() => createLatestFrameScheduler<{ clientX: number; clientY: number }>(
+        (callback) => window.requestAnimationFrame(callback),
+        (handle) => window.cancelAnimationFrame(handle),
+    ));
+    const dragFrameContextRef = useRef<DragFrameContext | null>(null);
     const nodeDraggingRef = useRef(false);
     const activePointerIdRef = useRef<number | null>(null);
     const alignmentContextRef = useRef<CanvasAlignmentContext | null>(null);
@@ -97,30 +131,23 @@ export function useCanvasPointer({
         initialSelectedNodes: [],
     });
 
-    /** 拖拽帧只算「节点新位置 + 受影响连线的 d」，交给 live-drag 直接写 DOM，不触发 React 渲染。 */
+    const refreshDragFrameContext = useCallback(() => {
+        const context = dragFrameContextRef.current;
+        if (context && (context.nodes !== nodesRef.current || context.connections !== connectionsRef.current)) {
+            dragFrameContextRef.current = createDragFrameContext(context.movedIds, nodesRef.current, connectionsRef.current);
+        }
+        return dragFrameContextRef.current;
+    }, [connectionsRef, nodesRef]);
+
     const buildDragFrame = useCallback((positions: Map<string, Position>) => {
+        const context = refreshDragFrameContext();
         const paths = new Map<string, ReturnType<typeof connectionAnchors>>();
-        const needed = new Set<string>();
-        const touching: CanvasConnection[] = [];
-        for (const connection of connectionsRef.current) {
-            if (!positions.has(connection.fromNodeId) && !positions.has(connection.toNodeId)) continue;
-            touching.push(connection);
-            needed.add(connection.fromNodeId);
-            needed.add(connection.toNodeId);
-        }
-        if (!touching.length) return { positions, paths };
-        const allNodes = indexCanvasNodes(nodesRef.current);
-        const touchedNodes = new Map<string, CanvasNodeData>();
-        for (const id of needed) {
-            const node = allNodes.get(id);
-            if (node) touchedNodes.set(id, node);
-        }
-        const lanes = mutualConnectionLanes(connectionsRef.current, allNodes);
-        for (const connection of touching) {
-            const from = touchedNodes.get(connection.fromNodeId);
-            const to = touchedNodes.get(connection.toNodeId);
+        if (!context) return { positions, paths };
+        for (const connection of context.touching) {
+            const from = context.touchedNodes.get(connection.fromNodeId);
+            const to = context.touchedNodes.get(connection.toNodeId);
             if (!from || !to) continue;
-            const lane = from.metadata?.remixRole === "plan" || (connection.kind === "context" && connection.data.source === "ai") ? 0 : lanes.get(connection.id) ?? 0;
+            const lane = from.metadata?.remixRole === "plan" || (connection.kind === "context" && connection.data.source === "ai") ? 0 : context.lanes.get(connection.id) ?? 0;
             paths.set(connection.id, connectionAnchors(
                 { position: positions.get(from.id) ?? from.position, width: from.width, height: from.height },
                 { position: positions.get(to.id) ?? to.position, width: to.width, height: to.height },
@@ -128,7 +155,7 @@ export function useCanvasPointer({
             ));
         }
         return { positions, paths };
-    }, [connectionsRef, nodesRef]);
+    }, [refreshDragFrameContext]);
 
     const setConnecting = useCallback((next: ConnectionHandle | null) => {
         connectingParamsRef.current = next;
@@ -274,23 +301,23 @@ export function useCanvasPointer({
             };
             activePointerIdRef.current = event.pointerId;
             const nodeById = indexCanvasNodes(currentNodes);
+            const initialPositions = dragRef.current.initialSelectedNodes;
+            const movedIds = new Set(initialPositions.map((item) => item.id));
             alignmentContextRef.current = createCanvasAlignmentContext(
                 currentNodes.filter((node) => !isHiddenBatchChild(node, nodeById)),
                 dragIds,
             );
+            dragFrameContextRef.current = createDragFrameContext(movedIds, currentNodes, connectionsRef.current);
             historyPausedRef.current = true;
             nodeDraggingRef.current = true;
             setIsNodeDragging(true);
             setAlignmentGuides({});
         },
-        [closeOverlay, historyPausedRef, nodesRef, selectedNodeIdsRef, selectMany, setAgentReferenceNodeClick, setContextMenu, setHoveredNodeId, setSelectedConnectionId, setToolbarNodeId],
+        [closeOverlay, connectionsRef, historyPausedRef, nodesRef, selectedNodeIdsRef, selectMany, setAgentReferenceNodeClick, setContextMenu, setHoveredNodeId, setSelectedConnectionId, setToolbarNodeId],
     );
 
     const finishNodeDrag = useCallback((clientX?: number, clientY?: number) => {
-        if (rafRef.current) {
-            cancelAnimationFrame(rafRef.current);
-            rafRef.current = null;
-        }
+        dragFrameScheduler.cancel();
         activePointerIdRef.current = null;
         if (!dragRef.current.isDraggingNode) {
             setDropTargetGroupId(null);
@@ -316,13 +343,14 @@ export function useCanvasPointer({
         setIsNodeDragging(false);
         if (dragRef.current.hasMoved && clientX != null && clientY != null) {
             const movedIds = new Set(initialPositions.map((item) => item.id));
+            const positions = new Map(initialPositions.map((item) => [item.id, { x: item.x + dx, y: item.y + dy }]));
             clearLiveDrag();
             setNodes((prev) => {
                 const moved = prev.map((node) => {
-                    const initial = initialPositions.find((item) => item.id === node.id);
-                    return initial ? { ...node, position: { x: initial.x + dx, y: initial.y + dy } } : node;
+                    const position = positions.get(node.id);
+                    return position ? { ...node, position } : node;
                 });
-                const targetGroup = findGroupDropTarget(movedIds, moved);
+                const targetGroup = findGroupDropTarget(movedIds, moved, positions);
                 if (targetGroup) return snapNodesIntoGroup(movedIds, moved, targetGroup);
                 return moved.map((node) => {
                     if (!movedIds.has(node.id) || node.type === "group") return node;
@@ -345,52 +373,40 @@ export function useCanvasPointer({
         dragRef.current.clickedGroupId = null;
         dragRef.current.initialSelectedNodes = [];
         alignmentContextRef.current = null;
+        dragFrameContextRef.current = null;
         setDropTargetGroupId(null);
         setAlignmentGuides({});
         if (wasClick && clickedNodeId) onNodeClicked(clickedNodeId);
-    }, [buildDragFrame, historyPausedRef, nodeDraggingRef, onNodeClicked, setNodes, viewportRef]);
+    }, [buildDragFrame, dragFrameScheduler, historyPausedRef, nodeDraggingRef, onNodeClicked, setNodes, viewportRef]);
 
     const handleGlobalPointerMove = useCallback(
         (event: PointerEvent) => {
             if (activePointerIdRef.current != null && event.pointerId !== activePointerIdRef.current) return;
-            const currentViewport = viewportRef.current;
-
             if (dragRef.current.isDraggingNode) {
-                const rawOffset = {
-                    x: (event.clientX - dragRef.current.startX) / currentViewport.k,
-                    y: (event.clientY - dragRef.current.startY) / currentViewport.k,
-                };
-                const initialPositions = dragRef.current.initialSelectedNodes;
                 if (Math.abs(event.clientX - dragRef.current.startX) > 3 || Math.abs(event.clientY - dragRef.current.startY) > 3) {
                     dragRef.current.hasMoved = true;
                 }
-
-                const aligned = calculateCanvasAlignment(
-                    alignmentContextRef.current,
-                    rawOffset,
-                    7 / currentViewport.k,
-                );
-                const { x: dx, y: dy } = aligned.offset;
-                const nextGuides = dragRef.current.hasMoved ? aligned.guides : {};
-                const movedIds = new Set(initialPositions.map((item) => item.id));
-                const positions = new Map<string, Position>();
-                initialPositions.forEach((item) => positions.set(item.id, { x: item.x + dx, y: item.y + dy }));
-                const previewNodes = nodesRef.current.map((node) => {
-                    const point = positions.get(node.id);
-                    return point ? { ...node, position: point } : node;
-                });
-                setDropTargetGroupId(findGroupDropTarget(movedIds, previewNodes)?.id || null);
-
-                if (rafRef.current) cancelAnimationFrame(rafRef.current);
-                rafRef.current = requestAnimationFrame(() => {
+                dragFrameScheduler.schedule({ clientX: event.clientX, clientY: event.clientY }, ({ clientX, clientY }) => {
+                    if (!dragRef.current.isDraggingNode) return;
+                    const frameViewport = viewportRef.current;
+                    const rawOffset = {
+                        x: (clientX - dragRef.current.startX) / frameViewport.k,
+                        y: (clientY - dragRef.current.startY) / frameViewport.k,
+                    };
+                    const initialPositions = dragRef.current.initialSelectedNodes;
+                    const aligned = calculateCanvasAlignment(alignmentContextRef.current, rawOffset, 7 / frameViewport.k);
+                    const positions = new Map<string, Position>();
+                    initialPositions.forEach((item) => positions.set(item.id, { x: item.x + aligned.offset.x, y: item.y + aligned.offset.y }));
+                    const context = refreshDragFrameContext();
+                    const targetGroup = context ? findGroupDropTarget(context.movedIds, context.nodes, positions, context.dropTargets) : null;
+                    setDropTargetGroupId((current) => current === (targetGroup?.id || null) ? current : targetGroup?.id || null);
                     setAlignmentGuides((current) =>
-                        current.vertical === nextGuides.vertical && current.horizontal === nextGuides.horizontal
+                        current.vertical === aligned.guides.vertical && current.horizontal === aligned.guides.horizontal
                             ? current
-                            : nextGuides,
+                            : dragRef.current.hasMoved ? aligned.guides : {},
                     );
                     const frame = buildDragFrame(positions);
                     applyLiveDrag(frame.positions, frame.paths);
-                    rafRef.current = null;
                 });
                 return;
             }
@@ -439,7 +455,7 @@ export function useCanvasPointer({
                 setMouseWorld(screenToCanvas(event.clientX, event.clientY));
             }
         },
-        [buildDragFrame, getConnectionDropTarget, nodesRef, screenToCanvas, selectMany, selectedNodeIdsRef, viewportRef],
+        [buildDragFrame, dragFrameScheduler, getConnectionDropTarget, nodesRef, refreshDragFrameContext, screenToCanvas, selectMany, selectedNodeIdsRef, viewportRef],
     );
 
     const handleGlobalPointerUp = useCallback((event: PointerEvent) => {
@@ -522,8 +538,9 @@ export function useCanvasPointer({
             window.removeEventListener("pointerdown", handlePointerDown);
             window.removeEventListener("pointercancel", cancelPointerGesture);
             window.removeEventListener("blur", cancelPointerGesture);
+            dragFrameScheduler.cancel();
         };
-    }, [cancelPointerInteraction, finishNodeDrag, handleGlobalPointerMove, handleGlobalPointerUp, setConnecting]);
+    }, [cancelPointerInteraction, dragFrameScheduler, finishNodeDrag, handleGlobalPointerMove, handleGlobalPointerUp, setConnecting]);
 
     return {
         connectingParams,

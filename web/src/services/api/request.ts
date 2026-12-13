@@ -44,16 +44,22 @@ export function serializeApiParams(params?: ApiParams) {
     return queryParams;
 }
 
-export async function apiGet<T>(url: string, params?: ApiParams, token?: string) {
+/** 默认超时：后端或网络挂起时尽快失败，让加载链路能降级到本地数据。 */
+export const API_REQUEST_TIMEOUT_MS = 30_000;
+/** 大项目保存/同步这类长请求使用的超时。 */
+export const API_LONG_REQUEST_TIMEOUT_MS = 120_000;
+
+export async function apiGet<T>(url: string, params?: ApiParams, token?: string, timeout = API_REQUEST_TIMEOUT_MS) {
     return apiRequest<T>({
         url,
         method: "GET",
         params: params || undefined,
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        timeout,
     });
 }
 
-export async function apiPost<T>(url: string, body?: unknown, token?: string) {
+export async function apiPost<T>(url: string, body?: unknown, token?: string, timeout = API_REQUEST_TIMEOUT_MS) {
     return apiRequest<T>({
         url,
         method: "POST",
@@ -62,18 +68,20 @@ export async function apiPost<T>(url: string, body?: unknown, token?: string) {
             "Content-Type": "application/json",
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        timeout,
     });
 }
 
-export async function apiDelete<T>(url: string, token?: string) {
+export async function apiDelete<T>(url: string, token?: string, timeout = API_REQUEST_TIMEOUT_MS) {
     return apiRequest<T>({
         url,
         method: "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        timeout,
     });
 }
 
-async function apiRequest<T>(config: { url: string; method: "GET" | "POST" | "DELETE"; params?: ApiParams; data?: unknown; headers?: Record<string, string> }) {
+async function apiRequest<T>(config: { url: string; method: "GET" | "POST" | "DELETE"; params?: ApiParams; data?: unknown; headers?: Record<string, string>; timeout: number }) {
     let response;
     try {
         response = await axios.request<ApiResponse<T>>({
@@ -83,10 +91,12 @@ async function apiRequest<T>(config: { url: string; method: "GET" | "POST" | "DE
             paramsSerializer: { serialize: (params) => serializeApiParams(params as ApiParams).toString() },
             data: config.data,
             headers: config.headers,
+            timeout: config.timeout,
             validateStatus: () => true,
         });
-    } catch {
-        throw apiError("接口连接失败，请确认后端服务已启动", 0);
+    } catch (error) {
+        const timedOut = axios.isAxiosError(error) && (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT");
+        throw apiError(timedOut ? "请求超时，请稍后重试" : "接口连接失败，请确认后端服务已启动", 0);
     }
 
     // 放在响应体校验之前：401 也可能来自网关且不带 JSON 体，同样要触发会话失效。

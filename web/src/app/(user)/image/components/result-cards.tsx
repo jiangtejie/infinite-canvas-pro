@@ -46,6 +46,9 @@ export function ResultImageCard({
     onCopyPrompt,
     onEdit,
     onReuseConfig,
+    onContinue,
+    onAdopt,
+    onMaskEdit,
     onDownload,
     onSaveAsset,
     syncing,
@@ -57,6 +60,9 @@ export function ResultImageCard({
     onCopyPrompt: (text: string) => void | Promise<void>;
     onEdit: (image: GeneratedImage, index: number) => void;
     onReuseConfig: (result: GenerationResult) => void;
+    onContinue: () => void;
+    onAdopt: () => void;
+    onMaskEdit: () => void;
     onDownload: (image: GeneratedImage, index: number) => void;
     onSaveAsset: (image: GeneratedImage, index: number, prompt: string) => void;
     syncing: boolean;
@@ -64,6 +70,9 @@ export function ResultImageCard({
 }) {
     const previewUrl = useImagePreviewUrl(`image-result:${image.id}`, image.storageKey || image.dataUrl, image.dataUrl);
     const moreItems = [
+        { key: "adopt", label: "采用此图" },
+        { key: "mask", label: "局部重绘" },
+        { key: "reference", icon: <ImagePlus className="size-3.5" />, label: "作为参考图" },
         { key: "reuse", icon: <SlidersHorizontal className="size-3.5" />, label: "复用配置" },
         ...(image.storageKey?.startsWith("server:") ? [] : [{ key: "sync", icon: <CloudUpload className="size-3.5" />, label: "同步到云端", disabled: syncing }]),
         { key: "asset", icon: <FolderPlus className="size-3.5" />, label: "保存到我的素材" },
@@ -84,8 +93,8 @@ export function ResultImageCard({
             }
             actions={
                 <>
-                    <TaskActionButton icon={<ImagePlus className="size-3.5" />} onClick={() => void onEdit(image, index)}>
-                        作为参考图
+                    <TaskActionButton onClick={onContinue}>
+                        继续修改
                     </TaskActionButton>
                     <Dropdown
                         trigger={["click"]}
@@ -93,7 +102,10 @@ export function ResultImageCard({
                         menu={{
                             items: moreItems,
                             onClick: ({ key }) => {
-                                if (key === "reuse") onReuseConfig(result);
+                                if (key === "adopt") onAdopt();
+                                else if (key === "mask") onMaskEdit();
+                                else if (key === "reference") onEdit(image, index);
+                                else if (key === "reuse") onReuseConfig(result);
                                 else if (key === "sync") onSync(image);
                                 else if (key === "asset") void onSaveAsset(image, index, result.prompt);
                                 else if (key === "download") onDownload(image, index);

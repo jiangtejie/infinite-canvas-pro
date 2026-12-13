@@ -55,7 +55,8 @@ type UploadImageOptions = {
     token?: string;
 };
 
-const store = localforage.createInstance({ name: "infinite-canvas", storeName: "image_files" });
+export const imageStore = localforage.createInstance({ name: "infinite-canvas", storeName: "image_files" });
+const store = imageStore;
 const previewStore = accountScopedStore("image_previews");
 const objectUrls = new Map<string, string>();
 const previewUrls = new Map<string, { source: string; url: string }>();

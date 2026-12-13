@@ -55,7 +55,8 @@ export type SeriesPromptDraft = {
     id: string;
     title: string;
     prompt: string;
-    status: "draft" | "running" | "success" | "failed";
+    status: "draft" | "running" | "success" | "failed" | "unknown";
+    taskId?: string;
     error?: string;
     resultIds?: string[];
 };
@@ -121,6 +122,8 @@ export type WorkflowTask = {
     images: WorkflowRunResult[];
     error?: string;
     failedCount?: number;
+    seriesDraftId?: string;
+    seriesWorkflowId?: string;
     seriesTitle?: string;
     seriesIndex?: number;
 };
@@ -167,7 +170,7 @@ export type ImageHistoryLog = {
     workflowId: string;
     workflowName: string;
     workflowInputs: Record<string, unknown>;
-    task?: CanvasImageTask;
+    task?: CanvasImageTask & { seriesDraftId?: string; seriesWorkflowId?: string };
     lastPolledAt?: number;
 };
 

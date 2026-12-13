@@ -168,7 +168,7 @@ export async function resolveMediaUrl(storageKey?: string, fallback = "") {
             if (serverMediaUrlRequests.get(id) === request) serverMediaUrlRequests.delete(id);
         }
     }
-    return fallback;
+    return fallback.startsWith("blob:") ? "" : fallback;
 }
 
 function forgetServerMediaUrl(id: string) {

@@ -39,7 +39,7 @@ export function ResultsPanelShell({ className = "", title, count, pendingCount, 
 export function ResultsEmptyState({ icon, title, description, examples, onUseExample }: { icon: ReactNode; title: string; description: string; examples: string[]; onUseExample: (prompt: string) => void }) {
     return (
         <EmptyState
-            className="min-h-[320px] lg:min-h-[520px]"
+            className="relative isolate min-h-[320px] overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_50%_42%,var(--brand-soft),transparent_65%)] before:absolute before:inset-0 before:-z-10 before:bg-[radial-gradient(circle,var(--grid-dot)_1px,transparent_1px)] before:[background-size:20px_20px] before:[mask-image:radial-gradient(ellipse,transparent_28%,black_65%,transparent_78%)] lg:min-h-[520px]"
             icon={icon}
             title={title}
             description={description}

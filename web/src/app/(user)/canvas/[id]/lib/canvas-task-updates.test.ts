@@ -175,8 +175,8 @@ test("覆盖图片任务时清除旧未知标记和结果字段，保留复刻�
         status: "error", content: "blob:old", storageKey: "old", imageTaskResultId: "old-task", taskBackend: "workflow", durationMs: 100,
         imageTaskUnknown: true, errorDetails: "上游状态未知", remixRunId: "run-1", remixRole: "image", prompt: "复刻提示词",
     }, true);
-    assert.equal(metadata.content, undefined);
-    assert.equal(metadata.storageKey, "");
+    assert.equal(metadata.content, "blob:old");
+    assert.equal(metadata.storageKey, "old");
     assert.equal(metadata.imageTaskResultId, undefined);
     assert.equal(metadata.taskBackend, undefined);
     assert.equal(metadata.durationMs, undefined);

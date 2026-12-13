@@ -1,7 +1,9 @@
 "use client";
 
 import { ClipboardPaste, FolderPlus, Upload } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { listCanvasHistory } from "../canvas/utils/generation-history";
 import dynamic from "next/dynamic";
 import { App, Button } from "antd";
 import { nanoid } from "nanoid";
@@ -55,6 +57,14 @@ const KlingV26WorkbenchPanel = dynamic(
     { ssr: false, loading: () => <LoadingState className="min-h-[420px] rounded-lg border border-border bg-card" label="正在加载 Kling 工作台..." /> },
 );
 export default function VideoPage() {
+    const owner = useUserStore((state) => state.user?.id || "guest");
+    return <Suspense fallback={null}><VideoWorkbench key={owner} /></Suspense>;
+}
+
+function VideoWorkbench() {
+    const params = useSearchParams();
+    const reuse = params.get("reuse");
+    const canvasHistory = params.get("canvasHistory");
     useScreenLoadTiming("视频工作台");
     const { message } = App.useApp();
     const confirm = useConfirm();
@@ -660,7 +670,7 @@ export default function VideoPage() {
         void submitGenerationSnapshot(snapshot);
     }, [buildRequestSnapshot, message, submitGenerationSnapshot, videoConfig]);
 
-    const applyVideoGenerationConfig = useCallback((config: GenerationLog["config"], fallbackModel: string, task: GenerationLog["task"], providerWorkflowRef: WorkflowRef | undefined, taskCountValue?: number) => {
+    const applyVideoGenerationConfig = useCallback((config: Partial<GenerationLog["config"]>, fallbackModel: string, task: GenerationLog["task"], providerWorkflowRef: WorkflowRef | undefined, taskCountValue?: number) => {
         updateConfig("videoWorkflowRef", providerWorkflowRef);
         const nextModel = config.videoModel || fallbackModel;
         const nextChannelId = resolveVideoChannelId(effectiveConfig, nextModel, videoTaskChannelId(task), config.videoChannelId, config.activeChannelId);
@@ -869,18 +879,39 @@ export default function VideoPage() {
         pollPendingLogsOnceRef.current = pollPendingLogsOnce;
     });
 
-    const previewGenerationLog = useCallback(async (log: GenerationLog) => {
-        if (!(await confirmDraftOverwrite(log.id))) return;
+    const previewGenerationLog = useCallback(async (item: GenerationLog | Awaited<ReturnType<typeof listCanvasHistory>>[number], active = () => true) => {
+        const log = "config" in item ? item : null;
+        if (!(await confirmDraftOverwrite(log?.id)) || !active()) return;
         setPreviewLog(log);
-        setPrompt(log.prompt);
-        setNegativePrompt(log.config.videoNegativePrompt || "");
-        setReferences(log.references || []);
-        setFirstFrame(log.firstFrame || null);
-        setLastFrame(log.lastFrame || null);
-        setVideoReferences(log.videoReferences || []);
-        setAudioReferences(log.audioReferences || []);
-        applyVideoGenerationConfig(log.config, log.model, log.task, log.providerWorkflowRef, log.taskCount);
+        setDraftLineage(null);
+        setPrompt(item.prompt);
+        setNegativePrompt(log?.config.videoNegativePrompt || "");
+        setReferences(log?.references || []);
+        setFirstFrame(log?.firstFrame || null);
+        setLastFrame(log?.lastFrame || null);
+        setVideoReferences(log?.videoReferences || []);
+        setAudioReferences(log?.audioReferences || []);
+        if ("config" in item) applyVideoGenerationConfig(item.config, item.model, item.task, item.providerWorkflowRef, item.taskCount);
+        else applyVideoGenerationConfig({ size: item.size, videoSeconds: item.duration && item.duration > 0 ? String(item.duration) : undefined }, item.model, undefined, undefined, 1);
     }, [applyVideoGenerationConfig, confirmDraftOverwrite]);
+
+    const previewRef = useRef(previewGenerationLog);
+    useLayoutEffect(() => { previewRef.current = previewGenerationLog; });
+    useEffect(() => {
+        if (!isUserReady || !draftReady || (token && !userId) || (!reuse && !canvasHistory)) return;
+        let cancelled = false;
+        const active = () => !cancelled && useUserStore.getState().token === token && (useUserStore.getState().user?.id || "") === userId;
+        const restore = async () => {
+            const item = reuse
+                ? (await historySyncRef.current)?.find((log) => log.id === reuse)
+                : (await listCanvasHistory(userId || "guest")).find((log) => log.kind === "video" && log.id === canvasHistory);
+            if (!active()) return;
+            if (!item) return message.warning("当前账号下未找到该视频历史");
+            await previewRef.current(item, active);
+        };
+        void restore().catch(() => { if (active()) message.error("视频历史回填失败"); });
+        return () => { cancelled = true; };
+    }, [isUserReady, draftReady, token, userId, reuse, canvasHistory, message]);
 
     const retryGenerationLog = useCallback((log: GenerationLog) => {
         const retryChannelId = videoTaskChannelId(log.task);

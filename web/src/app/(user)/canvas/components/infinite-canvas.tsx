@@ -8,6 +8,7 @@ import type { ViewportTransform } from "../types";
 import { CANVAS_Z } from "../[id]/lib/canvas-layer";
 import { useCanvasUiStore } from "../stores/use-canvas-ui-store";
 import type { CanvasAlignmentGuides } from "../utils/canvas-alignment";
+import { canvasGridOffset } from "../utils/canvas-grid";
 
 /** 静态噪点纹理：消除大色块的平面塑料感，固定不随画布平移。 */
 const GRAIN_TEXTURE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
@@ -164,8 +165,9 @@ export function InfiniteCanvas({ containerRef, viewport, viewportRef, subscribeV
 
     const worldRef = useRef<HTMLDivElement>(null);
     const gridRef = useRef<HTMLDivElement>(null);
+    const gridStyleRef = useRef("");
 
-    // 视口是唯一每帧变化的量：世界层与网格直接写 style，避免整棵树跟着重渲染。
+    // 视口是唯一每帧变化的量：世界层与网格直接写 transform，避免整棵树跟着重渲染。
     const applyViewport = useCallback((next: ViewportTransform) => {
         const world = worldRef.current;
         if (world) {
@@ -174,14 +176,21 @@ export function InfiniteCanvas({ containerRef, viewport, viewportRef, subscribeV
         }
         const grid = gridRef.current;
         if (grid) {
-            const size = 48 * next.k;
+            const offset = canvasGridOffset(next);
+            grid.style.transform = `translate3d(${offset.x}px, ${offset.y}px, 0)`;
             const dot = next.k < 0.12 ? 0.8 : 1.15;
-            grid.style.backgroundImage = backgroundMode === "dots"
-                ? `radial-gradient(circle, ${theme.canvas.dot} ${dot}px, transparent ${dot + 0.2}px)`
-                : `linear-gradient(${theme.canvas.line} 1px, transparent 1px), linear-gradient(90deg, ${theme.canvas.line} 1px, transparent 1px)`;
-            grid.style.backgroundSize = `${size}px ${size}px`;
-            grid.style.backgroundPosition = `${next.x % size}px ${next.y % size}px`;
-            grid.style.opacity = String(theme.canvas.gridOpacity * Math.min(1, Math.max(0, (next.k - 0.1) / 0.25)));
+            const gridStyle = [backgroundMode, theme.canvas.dot, theme.canvas.line, dot, 48 * next.k, theme.canvas.gridOpacity * Math.min(1, Math.max(0, (next.k - 0.1) / 0.25))].join("|");
+            if (gridStyleRef.current !== gridStyle) {
+                gridStyleRef.current = gridStyle;
+                grid.style.backgroundImage = backgroundMode === "dots"
+                    ? `radial-gradient(circle, ${theme.canvas.dot} ${dot}px, transparent ${dot + 0.2}px)`
+                    : `linear-gradient(${theme.canvas.line} 1px, transparent 1px), linear-gradient(90deg, ${theme.canvas.line} 1px, transparent 1px)`;
+                grid.style.backgroundSize = `${48 * next.k}px ${48 * next.k}px`;
+                grid.style.opacity = String(theme.canvas.gridOpacity * Math.min(1, Math.max(0, (next.k - 0.1) / 0.25)));
+            }
+        } else {
+            // 空白背景会卸载网格层；重挂载时必须重写样式，否则缓存会跳过新节点。
+            gridStyleRef.current = "";
         }
     }, [backgroundMode, theme]);
 
@@ -282,12 +291,25 @@ export function InfiniteCanvas({ containerRef, viewport, viewportRef, subscribeV
     };
 
     useEffect(() => {
+        // 松手时先落最后一帧，避免惯性/结束位置少走一截；也保证 viewportRef 与指针同步。
+        const flushPanFrame = () => {
+            if (frameRef.current) {
+                cancelAnimationFrame(frameRef.current);
+                frameRef.current = null;
+            }
+            if (nextViewportRef.current) {
+                onViewportChange(nextViewportRef.current);
+                nextViewportRef.current = null;
+            }
+        };
+
         const handlePointerMove = (event: PointerEvent) => {
             if (!panState.current.isPanning) return;
             if (event.buttons === 0) {
                 panState.current.isPanning = false;
                 setIsPanning(false);
                 document.body.style.cursor = "";
+                flushPanFrame();
                 return;
             }
             const dx = event.clientX - panState.current.startX;
@@ -323,6 +345,7 @@ export function InfiniteCanvas({ containerRef, viewport, viewportRef, subscribeV
             panState.current.isPanning = false;
             setIsPanning(false);
             document.body.style.cursor = "";
+            flushPanFrame();
             if (!shouldGlide) return;
             const samples = panSamplesRef.current;
             if (samples.length < 2) return;
@@ -338,11 +361,6 @@ export function InfiniteCanvas({ containerRef, viewport, viewportRef, subscribeV
             const cap = Math.min(1, 3 / speed);
             vx *= cap;
             vy *= cap;
-            if (frameRef.current) {
-                cancelAnimationFrame(frameRef.current);
-                frameRef.current = null;
-            }
-            nextViewportRef.current = null;
             startMotion({ kind: "pan", vx, vy, last: viewportRef.current }, onViewportChange);
         };
 
@@ -459,7 +477,7 @@ export function InfiniteCanvas({ containerRef, viewport, viewportRef, subscribeV
             onDragOver={(event) => event.preventDefault()}
             onDrop={onDrop}
         >
-            {backgroundMode === "blank" ? null : <div ref={gridRef} className="canvas-grid-layer pointer-events-none absolute inset-0" />}
+            {backgroundMode === "blank" ? null : <div ref={gridRef} className="canvas-grid-layer pointer-events-none absolute" style={{ inset: -240, backgroundPosition: "240px 240px" }} />}
             <div
                 className="pointer-events-none absolute inset-0"
                 style={{ backgroundImage: `radial-gradient(85% 70% at 50% 38%, ${theme.canvas.ambient}, transparent 72%), radial-gradient(120% 95% at 50% 42%, transparent 55%, ${theme.canvas.vignette} 100%)` }}

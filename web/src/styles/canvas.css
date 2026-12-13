@@ -164,6 +164,39 @@
     animation: canvas-processing-flow 2s ease-in-out infinite;
 }
 
+/* 音频节点生成中：横向声波条，宽扁节点不再和圆形处理场抢空间 */
+.canvas-audio-wave {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: min(72%, 220px);
+    height: 30px;
+    filter: drop-shadow(0 0 12px color-mix(in oklch, var(--processing-accent) 26%, transparent));
+}
+
+.canvas-audio-wave-bar {
+    flex: 1;
+    min-width: 1px;
+    max-width: 5px;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--processing-accent) 78%, var(--processing-panel));
+    transform-origin: center;
+    animation: canvas-audio-wave 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes canvas-audio-wave {
+    from {
+        opacity: 0.55;
+        transform: scaleY(0.55);
+    }
+
+    to {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+}
+
 @keyframes canvas-processing-breathe {
     50% {
         opacity: 0.58;
@@ -213,7 +246,8 @@
     .canvas-processing-aurora,
     .canvas-processing-pulse,
     .canvas-processing-orbit,
-    .canvas-processing-flow {
+    .canvas-processing-flow,
+    .canvas-audio-wave-bar {
         animation: none;
     }
 }

@@ -1,6 +1,6 @@
 import type { CanvasProject } from "@/app/(user)/canvas/stores/use-canvas-store";
 import type { CanvasProjectDomain } from "@/app/(user)/canvas/types";
-import { apiGet, apiPost } from "@/services/api/request";
+import { apiGet, apiPost, API_LONG_REQUEST_TIMEOUT_MS } from "@/services/api/request";
 import { useUserStore } from "@/stores/use-user-store";
 
 export type CanvasProjectSummary = {
@@ -34,6 +34,7 @@ export async function saveCanvasProject(
         "/api/v1/canvas/projects",
         { data: project },
         token,
+        API_LONG_REQUEST_TIMEOUT_MS,
     );
 }
 
@@ -45,6 +46,7 @@ export async function syncCanvasProjects(
         "/api/v1/canvas/projects/sync",
         { projects },
         token,
+        API_LONG_REQUEST_TIMEOUT_MS,
     );
 }
 

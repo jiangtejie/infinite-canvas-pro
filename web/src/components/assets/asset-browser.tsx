@@ -54,7 +54,7 @@ export function AssetBrowserCard({ item, index, onOpen, actions }: { item: Asset
                 ) : item.videoUrl ? (
                     <video src={item.videoUrl + "#t=0.1"} muted playsInline preload="metadata" className="size-full object-cover" />
                 ) : (
-                    <span className="flex size-full items-center justify-center bg-muted/60 p-5 text-center text-xs leading-6 text-muted-foreground">{item.summary || "暂无封面"}</span>
+                    <span className="flex size-full items-center bg-[radial-gradient(ellipse_at_bottom,color-mix(in_srgb,var(--kind)_14%,transparent),transparent_80%)] px-6 py-9 text-sm leading-6 text-foreground/80"><span className="line-clamp-3 break-all">{item.summary || item.title}</span></span>
                 )}
                 {hasVisual ? (
                     <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[color-mix(in_oklch,var(--brand-contrast)_65%,transparent)] to-transparent opacity-80" />
@@ -97,7 +97,7 @@ export function AssetKindFilter({ value, onChange }: { value: AssetFilterKind; o
 export function AssetBrowserEmpty({ onClear, className }: { onClear: () => void; className?: string }) {
     return (
         <EmptyState
-            className={cn("rounded-xl border border-dashed border-border bg-card/40 !py-14 sm:!py-20", className)}
+            className={cn("rounded-xl border border-border bg-[radial-gradient(ellipse_at_bottom,var(--brand-soft),transparent_72%)] !py-14 sm:!py-20", className)}
             title="没有找到素材"
             description="调整类型、分类、标签或搜索关键词后再试。"
             action={<Button onClick={onClear}>清空筛选</Button>}

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { Modal, theme as antdTheme } from "antd";
-import { ChevronRight, Image as ImageIcon, Maximize2, Music2, Pause, Play, Plus, RefreshCw, Star, TriangleAlert, Video } from "lucide-react";
+import { ChevronRight, Image as ImageIcon, Maximize2, Music2, Pause, Play, Plus, RefreshCw, Star, TriangleAlert, Unplug, Video } from "lucide-react";
 
 import { canvasThemes } from "@/lib/canvas-theme";
 import { pickImageSource } from "@/lib/image-thumbnail";
@@ -217,7 +217,8 @@ export const CanvasNode = React.memo(function CanvasNode({
     const isBatchRoot = isCanvasImageNodeType(data.type) && Boolean(data.metadata?.isBatchRoot) && batchCount > 1;
     const isBatchChild = isCanvasImageNodeType(data.type) && Boolean(data.metadata?.batchRootId);
     const isActive = isConnectionTarget || isSelected || isFocusRelated;
-    const imageBorderColor = isActive ? theme.canvas.selectionStroke : isRelated && !isBatchChild ? theme.node.muted : "transparent";
+    const relatedStroke = `color-mix(in srgb, ${theme.canvas.selectionStroke} 58%, transparent)`;
+    const imageBorderColor = isActive ? theme.canvas.selectionStroke : isRelated && !isBatchChild ? relatedStroke : "transparent";
     const rootRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const titleInputRef = useRef<HTMLInputElement>(null);
@@ -500,10 +501,9 @@ export const CanvasNode = React.memo(function CanvasNode({
                 className={`relative h-full w-full overflow-visible border ${isGroup ? "rounded-xl" : "rounded-2xl border-2"}`}
                 style={{
                     background: isGroup ? theme.node.panel : hasImageContent || hasVideoContent || isEmptyMedia ? "transparent" : theme.node.fill,
-                    borderColor: isGroup ? isGroupDropTarget || isActive ? theme.canvas.selectionStroke : theme.node.stroke : hasImageContent ? imageBorderColor : isActive ? theme.canvas.selectionStroke : isRelated ? theme.node.muted : theme.node.stroke,
-                    boxShadow: isGroupDropTarget ? `0 0 0 2px ${theme.canvas.selectionSoft}` : isGroup && isSelected ? `0 0 0 1px ${theme.canvas.selectionSoft}` : isActive ? `0 0 0 1px ${theme.canvas.selectionSoft}, 0 0 24px ${theme.canvas.selectionStroke}2b` : isRelated && !isBatchChild ? `0 0 0 1px ${theme.node.muted}55, ${theme.shadow.nodeRelated}` : hovered && !isGroup && !isBatchChild ? theme.shadow.nodeHover : undefined,
-                    transform: hovered && !isGroup ? "translateY(-2px)" : undefined,
-                    transition: "box-shadow 200ms ease, transform 200ms ease",
+                    borderColor: isGroup ? isGroupDropTarget || isActive ? theme.canvas.selectionStroke : theme.node.stroke : hasImageContent ? imageBorderColor : isActive ? theme.canvas.selectionStroke : isRelated ? relatedStroke : theme.node.stroke,
+                    boxShadow: isGroupDropTarget ? `0 0 0 2px ${theme.canvas.selectionSoft}` : isGroup && isSelected ? `0 0 0 1px ${theme.canvas.selectionSoft}` : isActive ? `0 0 0 3px ${theme.canvas.selectionSoft}, 0 0 14px color-mix(in srgb, ${theme.canvas.selectionStroke} 12%, transparent)` : isRelated && !isBatchChild ? `0 0 0 1px ${theme.canvas.selectionSoft}, ${theme.shadow.nodeRelated}` : hovered && !isGroup && !isBatchChild ? theme.shadow.nodeHover : undefined,
+                    transition: "box-shadow 160ms ease, border-color 160ms ease",
                 }}
                 onPointerDown={(event) => onDragStart(event, data.id)}
                 onDoubleClick={(event) => {
@@ -707,8 +707,14 @@ function LoadingContent({ node, theme, now }: Pick<NodeContentRendererProps, "no
         return <ProcessingContent icon={<Video className="size-7" strokeWidth={1.6} />} eyebrow="VIDEO / RENDERING" label={stopLabel || "正在生成视频"} progress={progress} elapsedMs={elapsedMs} theme={theme} />;
     }
 
+    if (node.type === CanvasNodeType.Audio) {
+        return <AudioProcessingContent label={stopLabel || "正在生成音频"} progress={progress} elapsedMs={elapsedMs} theme={theme} />;
+    }
+
     return <ProcessingContent icon={<ImageIcon className="size-7" strokeWidth={1.6} />} eyebrow="IMAGE / RENDERING" label={stopLabel || "正在生成图片"} progress={progress} elapsedMs={elapsedMs} theme={theme} />;
 }
+
+type ProcessingTheme = Pick<(typeof canvasThemes)[keyof typeof canvasThemes], "node" | "canvas">;
 
 function ProcessingContent({ icon, eyebrow, label, progress, elapsedMs, theme }: {
     icon: ReactNode;
@@ -716,7 +722,7 @@ function ProcessingContent({ icon, eyebrow, label, progress, elapsedMs, theme }:
     label: string;
     progress: number;
     elapsedMs: number;
-    theme: Pick<(typeof canvasThemes)[keyof typeof canvasThemes], "node" | "canvas">;
+    theme: ProcessingTheme;
 }) {
     return (
         <div
@@ -735,16 +741,42 @@ function ProcessingContent({ icon, eyebrow, label, progress, elapsedMs, theme }:
                 <span className="font-mono text-[9px] tracking-[0.24em] text-muted-foreground/60 uppercase">{eyebrow}</span>
                 <span className="mt-1.5 text-sm font-semibold tracking-tight" style={{ color: theme.node.text }}>{label}</span>
             </div>
-            <div className="relative z-10 mt-4 flex w-[min(240px,72%)] items-center gap-2.5">
-                <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: theme.node.muted }}>{formatDuration(elapsedMs)}</span>
-                <span className="relative h-0.5 flex-1 overflow-hidden rounded-full" style={{ background: `color-mix(in srgb, ${theme.node.stroke} 72%, transparent)` }}>
-                    <span
-                        className={`block h-full rounded-full ${progress > 0 ? "" : "canvas-processing-flow"}`}
-                        style={{ width: progress > 0 ? `${progress}%` : "34%", background: theme.node.activeStroke, boxShadow: `0 0 10px ${theme.node.activeStroke}` }}
-                    />
-                </span>
-                <span className="w-7 shrink-0 text-right font-mono text-[10px] tabular-nums" style={{ color: theme.node.muted }}>{progress > 0 ? `${progress}%` : "…"}</span>
+            <ProcessingProgress progress={progress} elapsedMs={elapsedMs} theme={theme} />
+        </div>
+    );
+}
+
+const AUDIO_WAVE_BARS = [34, 52, 76, 100, 82, 58, 38, 62, 88, 72, 46, 30, 44, 68, 92, 78, 54, 36, 56, 84, 96, 70, 48, 32, 58, 80, 64, 42];
+
+function AudioProcessingContent({ label, progress, elapsedMs, theme }: { label: string; progress: number; elapsedMs: number; theme: ProcessingTheme }) {
+    return (
+        <div
+            className="canvas-processing relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[inherit] px-5 py-4"
+            style={{ color: theme.node.text, "--processing-accent": theme.node.activeStroke, "--processing-soft": theme.canvas.selectionSoft, "--processing-panel": theme.node.panel } as React.CSSProperties}
+        >
+            <span aria-hidden className="canvas-processing-aurora" />
+            <div aria-hidden className="canvas-audio-wave relative z-10">
+                {AUDIO_WAVE_BARS.map((height, index) => (
+                    <span key={index} className="canvas-audio-wave-bar" style={{ height: `${height}%`, animationDelay: `${index * -0.09}s` }} />
+                ))}
             </div>
+            <div className="relative z-10 mt-3 max-w-full truncate text-sm font-medium tracking-wide" role="status">{label}</div>
+            <ProcessingProgress progress={progress} elapsedMs={elapsedMs} theme={theme} />
+        </div>
+    );
+}
+
+function ProcessingProgress({ progress, elapsedMs, theme }: { progress: number; elapsedMs: number; theme: ProcessingTheme }) {
+    return (
+        <div className="relative z-10 mt-4 flex w-[min(240px,72%)] items-center gap-2.5">
+            <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: theme.node.muted }}>{formatDuration(elapsedMs)}</span>
+            <span className="relative h-0.5 flex-1 overflow-hidden rounded-full" style={{ background: `color-mix(in srgb, ${theme.node.stroke} 72%, transparent)` }}>
+                <span
+                    className={`block h-full rounded-full ${progress > 0 ? "" : "canvas-processing-flow"}`}
+                    style={{ width: progress > 0 ? `${progress}%` : "34%", background: theme.node.activeStroke, boxShadow: `0 0 10px ${theme.node.activeStroke}` }}
+                />
+            </span>
+            <span className="w-7 shrink-0 text-right font-mono text-[10px] tabular-nums" style={{ color: theme.node.muted }}>{progress > 0 ? `${progress}%` : "…"}</span>
         </div>
     );
 }
@@ -755,15 +787,27 @@ function ErrorContent({ node, theme, onRetry }: Pick<NodeContentRendererProps, "
     const detailsButtonRef = useRef<HTMLButtonElement>(null);
     const errorDetails = node.metadata?.errorDetails || "未提供错误详情";
     const summary = errorDetails.replace(/\s+/g, " ").trim();
+    const compact = node.type === CanvasNodeType.Audio;
 
     return (
-        <div className="flex w-full max-w-[260px] flex-col items-center gap-3 px-5 text-center">
-            <GlassBadge tone={token.colorError}>
-                <TriangleAlert className="size-7" strokeWidth={1.6} />
-            </GlassBadge>
-            <div className="text-sm font-medium" style={{ color: token.colorError }}>生成失败</div>
-            <div className="line-clamp-2 w-full break-all text-xs leading-5" style={{ color: theme.node.muted }}>
-                {summary.length > 80 ? `${summary.slice(0, 80)}…` : summary}
+        <div role={compact ? "alert" : undefined} className={compact ? "flex w-full max-w-[280px] flex-col items-center gap-2.5 px-4 text-center" : "flex w-full max-w-[260px] flex-col items-center gap-3 px-5 text-center"}>
+            {compact ? (
+                <div className="flex items-center gap-2">
+                    <span className="flex size-7 items-center justify-center rounded-full border" style={{ borderColor: `color-mix(in srgb, ${token.colorError} 32%, transparent)`, background: `color-mix(in srgb, ${token.colorError} 12%, transparent)`, color: token.colorError }}>
+                        <TriangleAlert className="size-4" strokeWidth={1.8} />
+                    </span>
+                    <span className="text-sm font-medium" style={{ color: token.colorError }}>生成失败</span>
+                </div>
+            ) : (
+                <>
+                    <GlassBadge tone={token.colorError}>
+                        <TriangleAlert className="size-7" strokeWidth={1.6} />
+                    </GlassBadge>
+                    <div className="text-sm font-medium" style={{ color: token.colorError }}>生成失败</div>
+                </>
+            )}
+            <div className={compact ? "line-clamp-2 w-full text-xs leading-5 [overflow-wrap:anywhere]" : "line-clamp-2 w-full break-all text-xs leading-5"} style={{ color: theme.node.muted }}>
+                {compact || summary.length <= 80 ? summary : `${summary.slice(0, 80)}…`}
             </div>
             <div className="flex items-center gap-2" onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
                 <button
@@ -883,6 +927,8 @@ function ImageNodeContent(props: NodeContentRendererProps) {
             </BatchFrame>
         );
     }
+    // 有 storageKey 说明曾经存过媒体，现在内容为空即已失效，而不是从未生成。
+    if (!props.node.metadata?.content && !props.isBatchRoot && props.node.metadata?.storageKey) return <InvalidMediaContent kind="image" />;
     if (!props.node.metadata?.content) return <EmptyImageContent {...props} />;
 
     return (
@@ -962,7 +1008,7 @@ function GlassBadge({ children, ring = false, tone }: { children: ReactNode; rin
 }
 
 /** 空媒体节点：取景角标 + 玻璃图标牌，所有层都跟着节点圆角裁切。 */
-function EmptyMediaContent({ icon, label }: { icon: ReactNode; label: string }) {
+function EmptyMediaContent({ icon, label, hint }: { icon: ReactNode; label: string; hint?: string }) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const tickColor = `color-mix(in srgb, ${theme.node.muted} 55%, transparent)`;
     return (
@@ -980,7 +1026,27 @@ function EmptyMediaContent({ icon, label }: { icon: ReactNode; label: string }) 
                 style={{ background: `radial-gradient(circle, color-mix(in srgb, ${theme.node.panel} 60%, transparent) 0%, transparent 68%)` }}
             />
             <GlassBadge>{icon}</GlassBadge>
-            <span className="relative text-xs font-medium tracking-[0.14em]" style={{ color: `color-mix(in srgb, ${theme.node.text} 74%, transparent)` }}>{label}</span>
+            <div className="relative flex flex-col items-center gap-1.5">
+                <span className="text-xs font-medium tracking-[0.14em]" style={{ color: `color-mix(in srgb, ${theme.node.text} 74%, transparent)` }}>{label}</span>
+                {hint ? <span className="text-[11px] leading-4" style={{ color: `color-mix(in srgb, ${theme.node.text} 48%, transparent)` }}>{hint}</span> : null}
+            </div>
+        </div>
+    );
+}
+
+/** 媒体文件失效（本地媒体被清理、远端链接过期）时的占位，和生成失败区分。 */
+function InvalidMediaContent({ kind }: { kind: "image" | "video" | "audio" }) {
+    const theme = canvasThemes[useThemeStore((state) => state.theme)];
+    const label = kind === "image" ? "图片已失效" : kind === "video" ? "视频已失效" : "音频已失效";
+    return (
+        <div
+            className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit]"
+            style={{
+                background: `linear-gradient(160deg, color-mix(in srgb, ${theme.node.panel} 88%, transparent), color-mix(in srgb, ${theme.canvas.background} 62%, transparent))`,
+                boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${theme.node.muted} 20%, transparent)`,
+            }}
+        >
+            <EmptyMediaContent icon={<Unplug className="size-7" strokeWidth={1.6} />} label={label} hint="重新上传或重新生成" />
         </div>
     );
 }
@@ -1001,6 +1067,7 @@ function VideoNodeContent({ node, scale, theme, isSelected, onViewImage, onResiz
     const [isPlaying, setIsPlaying] = useState(false);
     const [mediaDurationMs, setMediaDurationMs] = useState(0);
     const [videoTime, setVideoTime] = useState(0);
+    const [loadFailed, setLoadFailed] = useState(false);
     const videoDuration = mediaDurationMs / 1000;
     const togglePlayback = () => {
         const video = videoRef.current;
@@ -1013,7 +1080,12 @@ function VideoNodeContent({ node, scale, theme, isSelected, onViewImage, onResiz
         if (isSelected) videoRef.current?.focus({ preventScroll: true });
         else if (document.activeElement === videoRef.current) videoRef.current?.blur();
     }, [isSelected, node.metadata?.content]);
-    if (!node.metadata?.content) return <EmptyMediaContent icon={<Video className="size-7" strokeWidth={1.6} />} label="空视频节点" />;
+    useEffect(() => { setLoadFailed(false); }, [node.metadata?.content]);
+    if (!node.metadata?.content) {
+        if (node.metadata?.storageKey) return <InvalidMediaContent kind="video" />;
+        return <EmptyMediaContent icon={<Video className="size-7" strokeWidth={1.6} />} label="空视频节点" />;
+    }
+    if (loadFailed) return <InvalidMediaContent kind="video" />;
     // 远景不挂真实 <video>：解码器数量有限，屏幕上不足 96px 时只保留占位。
     if (!isSelected && Math.max(node.width, node.height) * scale < 96)
         return (
@@ -1031,7 +1103,7 @@ function VideoNodeContent({ node, scale, theme, isSelected, onViewImage, onResiz
     };
     return (
         <div className="relative h-full w-full overflow-hidden rounded-[18px] bg-black">
-            <video ref={videoRef} src={node.metadata.content} tabIndex={-1} playsInline className="h-full w-full object-contain outline-none" onLoadStart={() => { setVideoTime(0); setMediaDurationMs(0); }} onLoadedMetadata={(event) => { const video = event.currentTarget; setMediaDurationMs(Number.isFinite(video.duration) ? video.duration * 1000 : 0); if (video.currentSrc === video.src) onResize(node.id, video.videoWidth, video.videoHeight, undefined, node); }} onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)} onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)} onKeyDown={(event) => { if (isSelected && event.code === "Space") { event.preventDefault(); event.stopPropagation(); togglePlayback(); } }} />
+            <video ref={videoRef} src={node.metadata.content} tabIndex={-1} playsInline className="h-full w-full object-contain outline-none" onError={() => setLoadFailed(true)} onLoadStart={() => { setVideoTime(0); setMediaDurationMs(0); }} onLoadedMetadata={(event) => { const video = event.currentTarget; setMediaDurationMs(Number.isFinite(video.duration) ? video.duration * 1000 : 0); if (video.currentSrc === video.src) onResize(node.id, video.videoWidth, video.videoHeight, undefined, node); }} onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)} onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)} onKeyDown={(event) => { if (isSelected && event.code === "Space") { event.preventDefault(); event.stopPropagation(); togglePlayback(); } }} />
             {mediaDurationMs > 0 ? <span className="pointer-events-none absolute left-2 top-2 z-20 flex h-7 items-center justify-center rounded-md px-2 text-[11px] font-medium opacity-70 backdrop-blur" style={controlStyle}>{new Date(mediaDurationMs).toISOString().slice(mediaDurationMs >= 3_600_000 ? 11 : 14, 19)}</span> : null}
             <button type="button" title={isPlaying ? "暂停" : "播放"} aria-label={isPlaying ? "暂停" : "播放"} className={`${controlClassName} left-2`} style={controlStyle} onClick={(event) => { event.stopPropagation(); togglePlayback(); }} onPointerDown={keepVideoFocus} onMouseDown={keepVideoFocus} onDoubleClick={(event) => event.stopPropagation()}>
                 {isPlaying ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
@@ -1064,7 +1136,13 @@ function VideoNodeContent({ node, scale, theme, isSelected, onViewImage, onResiz
 }
 
 function AudioNodeContent({ node, theme }: NodeContentRendererProps) {
-    if (!node.metadata?.content) return <EmptyMediaContent icon={<Music2 className="size-7" strokeWidth={1.6} />} label="空音频节点" />;
+    const [loadFailed, setLoadFailed] = useState(false);
+    useEffect(() => { setLoadFailed(false); }, [node.metadata?.content]);
+    if (!node.metadata?.content) {
+        if (node.metadata?.storageKey) return <InvalidMediaContent kind="audio" />;
+        return <EmptyMediaContent icon={<Music2 className="size-7" strokeWidth={1.6} />} label="空音频节点" />;
+    }
+    if (loadFailed) return <InvalidMediaContent kind="audio" />;
     return (
         <div className="thin-scrollbar flex h-full w-full flex-col overflow-y-auto px-4" onWheel={stopCanvasZoomWheel} style={{ background: theme.node.fill, color: theme.node.text }}>
             <div className="m-auto flex w-full flex-col gap-3">
@@ -1072,7 +1150,7 @@ function AudioNodeContent({ node, theme }: NodeContentRendererProps) {
                     <Music2 className="size-4 shrink-0" />
                     <span className="truncate">{node.title || "音频"}</span>
                 </div>
-                <audio src={node.metadata.content} controls className="w-full" data-canvas-no-zoom onPointerDown={(event) => event.stopPropagation()} />
+                <audio src={node.metadata.content} controls className="w-full" data-canvas-no-zoom onError={() => setLoadFailed(true)} onPointerDown={(event) => event.stopPropagation()} />
             </div>
         </div>
     );
@@ -1129,6 +1207,22 @@ function ImageContent({
         scale,
     });
 
+    // 缩略图/预览失效时先回退原图，都加载失败才显示失效占位。
+    const [imageState, setImageState] = useState<"ok" | "fallback" | "failed">("ok");
+    const imageRef = useRef<HTMLImageElement>(null);
+    useEffect(() => { setImageState("ok"); }, [imageSource]);
+    // onError 可能因为元素已处于失败态（HMR、缓存）不再触发，按 complete 兜底补判。
+    useEffect(() => {
+        const image = imageRef.current;
+        if (!image || imageState === "failed") return;
+        if (image.complete && image.naturalWidth === 0) {
+            setImageState(imageSource !== content && content ? "fallback" : "failed");
+        }
+    });
+    const usingFallback = imageState === "fallback" && Boolean(content) && imageSource !== content;
+    const resolvedSource = usingFallback ? content : imageSource;
+    if (imageState === "failed") return <InvalidMediaContent kind="image" />;
+
     return (
         <BatchFrame batchCount={isBatchRoot ? batchCount : 0} batchExpanded={batchExpanded} batchOpening={batchOpening} batchRecovering={batchRecovering} onToggleBatch={onToggleBatch}>
             <div className="h-full w-full overflow-hidden rounded-3xl">
@@ -1137,14 +1231,16 @@ function ImageContent({
                     <div className="h-full w-full rounded-3xl" style={{ background: theme.node.fill }} />
                 ) : (
                     <img
-                        src={imageSource}
+                        ref={imageRef}
+                        src={resolvedSource}
                         alt={node.title}
                         decoding="async"
                         draggable={false}
                         onLoad={(event) => {
                             const image = event.currentTarget;
-                            if (imageSource === content && image.currentSrc === image.src) onResize?.(node.id, image.naturalWidth, image.naturalHeight, undefined, node);
+                            if (resolvedSource === content && image.currentSrc === image.src) onResize?.(node.id, image.naturalWidth, image.naturalHeight, undefined, node);
                         }}
+                        onError={() => setImageState(imageSource !== content && content ? "fallback" : "failed")}
                         onDragStart={(event) => event.preventDefault()}
                         className={`pointer-events-none block h-full w-full select-none ${node.metadata?.freeResize ? "object-fill" : "object-contain"}`}
                     />

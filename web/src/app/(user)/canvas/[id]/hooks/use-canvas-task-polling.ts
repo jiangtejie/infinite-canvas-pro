@@ -74,7 +74,7 @@ export function useCanvasTaskPolling({ projectLoaded, nodesRef, effectiveConfig,
                         pollingVideoNodeIdsRef.current.delete(node.id);
                     });
             });
-            const imageTargets = nodesRef.current.filter((node) => isCanvasImageNodeType(node.type) && node.metadata?.status === NODE_STATUS_LOADING && !node.metadata.content && node.metadata.imageTaskId);
+            const imageTargets = nodesRef.current.filter((node) => isCanvasImageNodeType(node.type) && node.metadata?.status === NODE_STATUS_LOADING && (!node.metadata.content || node.metadata.remixRole === "image") && node.metadata.imageTaskId);
             imageTargets.forEach((node) => {
                 if (pollingImageNodeIdsRef.current.has(node.id) || !node.metadata?.imageTaskId) return;
                 const workflowToken = node.metadata.workflowRef ? useUserStore.getState().token : "";
@@ -121,6 +121,7 @@ export function useCanvasTaskPolling({ projectLoaded, nodesRef, effectiveConfig,
                 void pollCanvasImageTaskStatus(pending.id, controller.signal)
                     .then((task) => {
                         if (controller.signal.aborted) return;
+                        rememberNodeTask(node.id, pending.id, task);
                         setNodes((prev) => applyFilmAssetImageTaskUpdate(prev, node.id, task));
                     })
                     .catch(() => undefined)

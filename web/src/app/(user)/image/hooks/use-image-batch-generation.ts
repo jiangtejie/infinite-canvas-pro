@@ -35,8 +35,10 @@ type UseImageBatchGenerationOptions = {
 export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, setNow, activeResultCategoryId, runGenerationTask, usesBackendImageTasks, notify }: UseImageBatchGenerationOptions) {
     // 本地直连任务的 AbortController：按结果 id 隔离，停止单个不影响其它并发任务。
     const localControllersRef = useRef(new Map<string, AbortController>());
-    const createPersistentImageTask = useCallback(async (pendingLog: GenerationLog, snapshot: RequestSnapshot, index: number, taskCount: number, workflowToken: string) => {
-        const active = () => !snapshot.workflowRef || useUserStore.getState().token === workflowToken;
+    const createPersistentImageTask = useCallback(async (pendingLog: GenerationLog, snapshot: RequestSnapshot, index: number, taskCount: number, workflowToken: string, active: () => boolean) => {
+        if (!active()) throw new Error("登录状态已变化");
+        const controller = new AbortController();
+        const unsubscribe = useUserStore.subscribe(() => { if (!active()) controller.abort(); });
         try {
             let task: CanvasImageTask;
             if (snapshot.workflowRef) {
@@ -55,7 +57,7 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
                     source: "image-workbench",
                     sourceId: pendingLog.id,
                     clientTaskId: imageLogTaskId(pendingLog),
-                });
+                }, controller.signal);
                 if (!active()) throw new Error("登录状态已变化");
                 task = { id: created.id, status: created.status, progress: created.progress, source: "workflow", source_id: pendingLog.id };
             } else {
@@ -63,7 +65,7 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
                     { ...snapshot.requestConfig, seedIndex: index, seedCount: taskCount, count: "1" },
                     snapshot.text,
                     snapshot.references,
-                    { source: "image-workbench", sourceId: pendingLog.id, clientTaskId: imageLogTaskId(pendingLog) },
+                    { source: "image-workbench", sourceId: pendingLog.id, clientTaskId: imageLogTaskId(pendingLog), signal: controller.signal },
                 );
             }
             const nextLog = { ...pendingLog, task, lastPolledAt: Date.now() };
@@ -78,12 +80,14 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
             if (!active()) throw error;
             setResults((value) => updateResultByLogId(value, pendingLog.id, { status: "failed", error: nextLog.errors[0], errorDetail: nextLog.errorDetails?.[0], durationMs: nextLog.durationMs, lastPolledAt: nextLog.lastPolledAt }));
             throw error;
+        } finally {
+            unsubscribe();
         }
     }, [saveLog, setResults]);
 
     const submitPersistentGenerationBatch = useCallback(async (snapshot: RequestSnapshot) => {
-        const workflowToken = snapshot.workflowRef ? useUserStore.getState().token : "";
-        const active = () => !snapshot.workflowRef || useUserStore.getState().token === workflowToken;
+        const { token: workflowToken, user } = useUserStore.getState();
+        const active = () => useUserStore.getState().token === workflowToken && useUserStore.getState().user?.id === user?.id;
         setPreviewLog(null);
         const taskCount = Math.max(1, Number(snapshot.displayConfig.count) || 1);
         const pendingLogs = Array.from({ length: taskCount }, () => {
@@ -96,6 +100,7 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
                 model: snapshot.displayConfig.imageModel || snapshot.displayConfig.model,
                 config: { ...snapshot.displayConfig, count: "1" },
                 references: snapshot.references,
+                revision: snapshot.revision,
                 durationMs: 0,
                 successCount: 0,
                 failCount: 0,
@@ -111,7 +116,7 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
         });
         setResults((value) => mergePendingLogResults(value, pendingLogs));
         setNow(Date.now());
-        const settled = await Promise.allSettled(pendingLogs.map((log, index) => createPersistentImageTask(log, snapshot, index, taskCount, workflowToken)));
+        const settled = await Promise.allSettled(pendingLogs.map((log, index) => createPersistentImageTask(log, snapshot, index, taskCount, workflowToken, active)));
         if (!active()) return;
         const createdCount = settled.filter((item) => item.status === "fulfilled").length;
         if (createdCount) notify.success(`已创建 ${createdCount} 个图片任务`);
@@ -126,6 +131,8 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
         setPreviewLog(null);
         const taskCount = Math.max(1, Number(snapshot.displayConfig.count) || 1);
         const taskIds = Array.from({ length: taskCount }, () => nanoid());
+        const { token, user } = useUserStore.getState();
+        const active = () => useUserStore.getState().token === token && useUserStore.getState().user?.id === user?.id;
         const pendingTasks = taskIds.map((id) => createPendingResult(id, snapshot));
         const controllers = new Map<string, AbortController>();
         pendingTasks.forEach((result) => {
@@ -136,6 +143,9 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
         setResults((value) => [...pendingTasks, ...value]);
         setNow(Date.now());
 
+        const unsubscribe = useUserStore.subscribe(() => {
+            if (!active()) controllers.forEach((controller) => controller.abort());
+        });
         await Promise.allSettled(taskIds.map(async (id, index) => {
             const controller = controllers.get(id)!;
             const taskStartedAt = performance.now();
@@ -144,6 +154,7 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
                     ...snapshot,
                     requestConfig: { ...snapshot.requestConfig, seedIndex: index, seedCount: taskCount },
                 }, controller.signal);
+                if (!active()) return;
                 const durableImage = { ...image, storageKey: image.storageKey || "" };
                 setResults((value) => updateResult(value, id, { image: durableImage }));
                 await saveLog(buildLog({
@@ -151,6 +162,7 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
                     model: snapshot.displayConfig.imageModel || snapshot.displayConfig.model,
                     config: { ...snapshot.displayConfig, count: "1" },
                     references: snapshot.references,
+                    revision: snapshot.revision,
                     durationMs: performance.now() - taskStartedAt,
                     successCount: 1,
                     failCount: 0,
@@ -160,8 +172,9 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
                     errorDetails: [],
                     categoryIds: activeResultCategoryId ? [activeResultCategoryId] : [],
                 }));
-                notify.success("图片已生成");
+                if (active()) notify.success("图片已生成");
             } catch (error) {
+                if (!active()) return;
                 if (controller.signal.aborted) {
                     const durationMs = performance.now() - taskStartedAt;
                     await saveLog(buildLog({
@@ -170,6 +183,7 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
                         model: snapshot.displayConfig.imageModel || snapshot.displayConfig.model,
                         config: { ...snapshot.displayConfig, count: "1" },
                         references: snapshot.references,
+                        revision: snapshot.revision,
                         durationMs,
                         successCount: 0,
                         failCount: 0,
@@ -189,6 +203,7 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
                     model: snapshot.displayConfig.imageModel || snapshot.displayConfig.model,
                     config: { ...snapshot.displayConfig, count: "1" },
                     references: snapshot.references,
+                    revision: snapshot.revision,
                     durationMs: performance.now() - taskStartedAt,
                     successCount: 0,
                     failCount: 1,
@@ -205,6 +220,7 @@ export function useImageBatchGeneration({ saveLog, setResults, setPreviewLog, se
                 setResults((value) => value.filter((item) => item.id !== id || item.status === "stopped"));
             }
         }));
+        unsubscribe();
     }, [activeResultCategoryId, notify, runGenerationTask, saveLog, setNow, setPreviewLog, setResults, submitPersistentGenerationBatch, usesBackendImageTasks]);
 
     const stopLocalGeneration = useCallback((resultId: string) => {

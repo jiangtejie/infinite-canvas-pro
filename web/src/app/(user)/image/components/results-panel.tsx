@@ -48,6 +48,8 @@ export function ResultsPanel({
     onReuseConfig,
     onCopyPrompt,
     onEdit,
+    onContinue,
+    onAdopt,
     onMaskEdit,
     onDownload,
     onSaveAsset,
@@ -85,7 +87,9 @@ export function ResultsPanel({
     onReuseConfig: (result: GenerationResult) => void;
     onCopyPrompt: (text: string) => void | Promise<void>;
     onEdit: (image: GeneratedImage, index: number) => void;
-    onMaskEdit: (log: GenerationLog, image: GeneratedImage) => void;
+    onContinue: (image: GeneratedImage) => void;
+    onAdopt: (image: GeneratedImage) => void;
+    onMaskEdit: (log: Pick<GenerationLog, "config" | "model" | "task" | "revision">, image: GeneratedImage) => void;
     onDownload: (image: GeneratedImage, index: number) => void;
     onSaveAsset: (image: GeneratedImage, index: number, prompt: string) => void;
     syncingImageIds: string[];
@@ -142,6 +146,9 @@ export function ResultsPanel({
                     onCopyPrompt={onCopyPrompt}
                     onEdit={onEdit}
                     onReuseConfig={onReuseConfig}
+                    onContinue={() => result.image && onContinue(result.image)}
+                    onAdopt={() => result.image && onAdopt(result.image)}
+                    onMaskEdit={() => result.image && onMaskEdit(result, result.image)}
                     onDownload={onDownload}
                     onSaveAsset={onSaveAsset}
                     syncing={syncingImageIds.includes(result.image.id)}
@@ -249,6 +256,8 @@ export function ResultsPanel({
                                 onRetry={() => onRetryLog(log)}
                                 onCopyPrompt={onCopyPrompt}
                                 onEdit={onEdit}
+                                onContinue={onContinue}
+                                onAdopt={onAdopt}
                                 onMaskEdit={(image) => onMaskEdit(log, image)}
                                 onDownload={onDownload}
                                 onSaveAsset={onSaveAsset}

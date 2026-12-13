@@ -17,6 +17,12 @@ test("fullscreen dialog provides a programmatic focus target", () => {
     assert.match(markup, /role="dialog" aria-modal="true" aria-label="分镜预览" tabindex="-1"/);
 });
 
+test("video preview groups playback controls separately from image tools", () => {
+    const markup = renderToStaticMarkup(<FullscreenPreview isVideo src="/media/orb.mp4" alt="视频" onDownload={() => {}} onClose={() => {}} />);
+    assert.ok(markup.includes('aria-label="播放控制"'));
+    assert.ok(!markup.includes('aria-label="图片工具"'));
+});
+
 test("fullscreen navigation buttons expose their actions", () => {
     const markup = renderToStaticMarkup(
         <FullscreenPreview
@@ -31,6 +37,7 @@ test("fullscreen navigation buttons expose their actions", () => {
         />,
     );
 
+    assert.ok(markup.includes('aria-label="图片工具"'));
     assert.ok(markup.includes('aria-label="上一项"'));
     assert.ok(markup.includes('aria-label="下一项"'));
 });

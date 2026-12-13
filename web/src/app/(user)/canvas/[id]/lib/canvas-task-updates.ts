@@ -17,7 +17,7 @@ export type CanvasTaskMediaSize = { mediaSize?: { content: string; width: number
 export function prepareCanvasImageTaskMetadata(metadata: CanvasNodeMetadata, overwriteExisting: boolean): CanvasNodeMetadata {
     return {
         ...metadata,
-        ...(overwriteExisting ? { content: undefined, storageKey: "", imageTaskResultId: undefined, taskBackend: undefined, durationMs: undefined, imageTaskUnknown: undefined } : {}),
+        ...(overwriteExisting ? { ...(metadata.remixRole === "image" ? {} : { content: undefined, storageKey: "" }), imageTaskResultId: undefined, taskBackend: undefined, durationMs: undefined, imageTaskUnknown: undefined } : {}),
         errorDetails: undefined,
     };
 }

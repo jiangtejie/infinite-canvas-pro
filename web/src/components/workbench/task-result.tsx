@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Button, Modal, Tag, Typography, type ButtonProps } from "antd";
-import { AlertCircle, Ban, ChevronDown, ChevronUp, Copy, LoaderCircle } from "lucide-react";
+import { AlertCircle, Ban, ChevronDown, ChevronUp, Copy, Sparkles } from "lucide-react";
 
 import { formatDuration } from "@/lib/image-utils";
 import { cn } from "@/lib/utils";
@@ -50,25 +50,22 @@ export function TaskProgressState({ status, elapsedMs, progress, stoppingError =
     return (
         <>
             <div aria-hidden className="absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(circle, color-mix(in oklch, var(--foreground) 12%, transparent) 1.4px, transparent 1.6px)", backgroundSize: "16px 16px" }} />
-            {!stopped ? (
+            {status === "pending" && safeProgress === null ? (
                 <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px overflow-hidden">
                     <span className="pending-sweep block h-full w-1/3 bg-gradient-to-r from-transparent via-brand to-transparent" />
                 </div>
             ) : null}
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-                {stopped ? <span className="flex size-9 items-center justify-center rounded-xl bg-muted"><Ban className="size-4" aria-hidden /></span> : <LoaderCircle className="size-6 animate-spin" aria-hidden />}
+                {status === "pending" ? <Sparkles className="size-6 text-brand-ink" aria-hidden /> : stoppingError && !stopped ? <AlertCircle className="size-6 text-destructive" aria-hidden /> : <Ban className="size-6" aria-hidden />}
                 <span role="status" aria-live="polite">{label}</span>
                 <span className="rounded-full bg-background/80 px-2 py-1 text-xs text-muted-foreground shadow-sm">{formatDuration(Math.max(0, elapsedMs))}</span>
                 {action}
             </div>
             {safeProgress !== null && !stopped ? (
                 <div className="absolute inset-x-4 bottom-4 z-10 flex flex-col gap-1">
-                    <div className="flex items-center justify-between text-[10px] font-medium text-muted-foreground">
-                        <span>当前创作进度</span>
-                        <span>{safeProgress}%</span>
-                    </div>
+                    {status === "stopping" && <span className="text-right text-xs text-muted-foreground">{safeProgress}%</span>}
                     <div role="progressbar" aria-label="生成进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={safeProgress} className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full bg-brand shadow-[0_0_8px_-2px_var(--brand)] transition-[width] duration-300" style={{ width: `${safeProgress}%` }} />
+                        <div className="h-full rounded-full bg-brand shadow-[0_0_8px_-2px_var(--brand)] motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${safeProgress}%` }} />
                     </div>
                 </div>
             ) : null}

@@ -251,10 +251,47 @@ export function extractJSONText(content: string) {
 }
 
 /** 草稿只持久化可恢复字段：id/标题/提示词；运行状态与结果引用不落盘。 */
-export type PersistedSeriesDraft = Pick<SeriesPromptDraft, "id" | "title" | "prompt">;
+export type PersistedSeriesDraft = SeriesPromptDraft;
 
 export function serializeSeriesDraft(draft: SeriesPromptDraft): PersistedSeriesDraft {
-    return { id: draft.id, title: draft.title, prompt: draft.prompt };
+    return { ...draft };
+}
+
+export class SeriesQueue {
+    private jobs = new Map<string, { workflow: string; task: string; limit: number; start?: () => void }>();
+
+    busy(id: string) { return this.jobs.has(id); }
+
+    recover(workflow: string, id: string, task: string) {
+        if (!this.busy(id)) this.jobs.set(id, { workflow, task, limit: 1 });
+    }
+
+    enqueue(workflow: string, id: string, task: string, limit: number, start: () => void) {
+        if (this.busy(id)) return;
+        this.jobs.set(id, { workflow, task, limit, start });
+        this.drain(workflow);
+    }
+
+    finish(id: string, task: string) {
+        const job = this.jobs.get(id);
+        if (!job || job.task !== task || job.start) return false;
+        this.jobs.delete(id);
+        this.drain(job.workflow);
+        return true;
+    }
+
+    private drain(workflow: string) {
+        const jobs = [...this.jobs.values()].filter(job => job.workflow === workflow);
+        let active = jobs.filter(job => !job.start).length;
+        for (const job of jobs) {
+            if (!job.start) continue;
+            if (active >= job.limit) break;
+            const start = job.start;
+            job.start = undefined;
+            active++;
+            start();
+        }
+    }
 }
 
 export function seriesDraftStorageKey(workflowId: string, ownerId: string) {
@@ -266,9 +303,10 @@ export function normalizeSeriesDraft(draft: Partial<SeriesPromptDraft>): SeriesP
         id: draft.id || nanoid(),
         title: draft.title || "未命名",
         prompt: draft.prompt || "",
-        // 运行中/结果状态不持久化，恢复后统一回到待审核草稿。
-        status: "draft",
-        resultIds: [],
+        status: draft.status || "draft",
+        ...(draft.taskId ? { taskId: draft.taskId } : {}),
+        ...(draft.error ? { error: draft.error } : {}),
+        resultIds: draft.resultIds || [],
     };
 }
 

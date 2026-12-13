@@ -4,7 +4,22 @@ import test from "node:test";
 import { defaultConfig, type AiConfig } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
 
+import { parseJsonResponse } from "./client";
 import { requestImages } from "./request";
+
+test("Gemini 图片接口空响应会返回带状态的诊断", async () => {
+    await assert.rejects(
+        () => parseJsonResponse(new Response("", { status: 200, headers: { "Content-Type": "application/json" } }), "Gemini 图片接口"),
+        /Gemini 图片接口返回空响应.*HTTP 200/,
+    );
+});
+
+test("Gemini 图片接口截断 JSON 会保留响应长度和原始错误", async () => {
+    await assert.rejects(
+        () => parseJsonResponse(new Response("{", { status: 200, headers: { "Content-Type": "application/json" } }), "Gemini 图片接口"),
+        /Gemini 图片接口返回的 JSON 无效.*HTTP 200.*1 字节/,
+    );
+});
 
 test("TeamoRouter 4K Upscale 的编辑请求走 JSON image，而不是 multipart", async () => {
     const model = "gpt-image-2.6-sunburst-4k-upscale";

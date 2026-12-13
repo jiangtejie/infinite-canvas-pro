@@ -4,6 +4,8 @@ import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction 
 
 import { listCanvasImageTasks } from "@/services/api/image";
 import { fetchImageGenerationLogs, saveImageGenerationLogs } from "@/services/api/generation-logs";
+import { currentAccountId } from "@/lib/account-storage";
+import { useUserStore } from "@/stores/use-user-store";
 import type { AiConfig } from "@/stores/use-config-store";
 
 import type { GenerationCategory, GenerationLog, GenerationResult } from "../history";
@@ -23,7 +25,10 @@ type UseImageHistorySyncOptions = {
  * 图片历史：账号远端与本地合并，以及后端未完成任务的恢复。
  */
 export function useImageHistorySync({ token, logsRef, accountHistorySyncEnabledRef, imageTaskConfig, setCategories, setLogs, setResults }: UseImageHistorySyncOptions) {
+    const accountId = currentAccountId();
+    const active = useCallback(() => currentAccountId() === accountId && useUserStore.getState().token === token, [accountId, token]);
     const loadAccountImageHistory = useCallback(async () => {
+        if (!active()) return undefined;
         try {
             accountHistorySyncEnabledRef.current = true;
             const localLogs = await readStoredLogs();
@@ -31,14 +36,16 @@ export function useImageHistorySync({ token, logsRef, accountHistorySyncEnabledR
             const remoteLogs = await fetchImageGenerationLogs<GenerationLog>(token);
             const mergedLogs = await mergeGenerationLogs(remoteLogs, localLogs);
             const categorized = withWorkflowLogCategories(mergedLogs, storedCategories);
-            await replaceStoredImageHistory(categorized.logs, categorized.categories);
+            if (!active()) return undefined;
+            await replaceStoredImageHistory(categorized.logs, categorized.categories, active);
+            if (!active()) return undefined;
             setCategories(categorized.categories);
             setLogs(categorized.logs);
             return categorized.logs;
         } catch {
             return undefined;
         }
-    }, [accountHistorySyncEnabledRef, setCategories, setLogs, token]);
+    }, [active, accountHistorySyncEnabledRef, setCategories, setLogs, token]);
 
     const persistImageHistory = useCallback(async (nextLogs: GenerationLog[], _nextCategories: GenerationCategory[]) => {
         if (!token || !accountHistorySyncEnabledRef.current) return;
@@ -49,23 +56,26 @@ export function useImageHistorySync({ token, logsRef, accountHistorySyncEnabledR
 
     const syncBackendImageTasks = useCallback(async (baseLogs?: GenerationLog[]) => {
         const currentConfig = imageTaskConfig();
-        if (!token) return baseLogs || logsRef.current;
+        if (!active() || !token) return baseLogs || logsRef.current;
         try {
             const tasks = await listCanvasImageTasks(currentConfig, ["image-workbench", "workflow"]);
+            if (!active()) return [];
             const recoverableTasks = tasks.filter(isRecoverableImageTask);
             if (!recoverableTasks.length) return baseLogs || logsRef.current;
             const currentLogs = baseLogs || (await readStoredLogs());
+            if (!active()) return [];
             const mergedLogs = mergeBackendImageTasks(currentLogs, recoverableTasks, currentConfig);
             const taskIds = new Set(recoverableTasks.flatMap(imageTaskIdentityKeys));
             const recoveredLogs = mergedLogs.filter((log) => imageLogIdentityKeys(log).some((key) => taskIds.has(key)));
             await Promise.all(recoveredLogs.map((log) => logStore.setItem(log.id, serializeLog(log))));
+            if (!active()) return [];
             setLogs(mergedLogs);
             setResults((value) => mergePendingLogResults(value, recoveredLogs));
             return mergedLogs;
         } catch {
             return baseLogs || logsRef.current;
         }
-    }, [imageTaskConfig, logsRef, setLogs, setResults, token]);
+    }, [active, imageTaskConfig, logsRef, setLogs, setResults, token]);
 
     return { loadAccountImageHistory, persistImageHistory, syncBackendImageTasks };
 }

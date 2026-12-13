@@ -17,9 +17,13 @@ test("task progress state exposes progress and stop-confirmation states", () => 
     assert.ok(progress.includes('role="progressbar"'));
     assert.ok(progress.includes('aria-valuenow="37"'));
     assert.ok(progress.includes("width:37%"));
+    assert.equal(progress.split("37%</span>").length - 1, 1);
+    assert.ok(!progress.includes("pending-sweep"));
+    assert.ok(renderToStaticMarkup(<TaskProgressState status="pending" elapsedMs={0} />).includes("pending-sweep"));
 
     const stopping = renderToStaticMarkup(<TaskProgressState status="stopping" stoppingError elapsedMs={12000} />);
     assert.ok(stopping.includes("停止未确认"));
+    assert.ok(!stopping.includes("pending-sweep"));
     const stopped = renderToStaticMarkup(<TaskProgressState status="stopped" elapsedMs={12000} />);
     assert.ok(stopped.includes("已停止"));
     assert.ok(!stopped.includes("已停止生成"));

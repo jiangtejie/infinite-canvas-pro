@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Modal, Select } from "antd";
-import { Eraser, Focus, Home, Images, Menu, Plus, Redo2, RotateCcw, Trash2, Undo2, Upload } from "lucide-react";
+import { Eraser, Focus, Home, Images, Menu, PenLine, Plus, Redo2, RotateCcw, Trash2, Undo2, Upload } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 
 import { DesktopWindowControls } from "@/components/layout/desktop-window-controls";
 import { UserStatusActions } from "@/components/layout/user-status-actions";
@@ -153,7 +154,7 @@ export function CanvasTopBar({
                             type="button"
                             data-canvas-topbar-menu
                             className="grid size-9 place-items-center rounded-full transition hover:bg-[var(--canvas-topbar-hover)] [@media(pointer:coarse)]:size-10"
-                            style={{ color: theme.node.text, background: menuOpen ? theme.toolbar.activeBg : undefined }}
+                            style={{ color: theme.node.text, background: menuOpen ? theme.toolbar.activeBg : undefined, boxShadow: menuOpen ? `inset 0 0 0 1px color-mix(in srgb, ${theme.node.activeStroke} 30%, transparent)` : undefined }}
                             aria-label="打开画布菜单"
                             aria-haspopup="menu"
                             aria-expanded={menuOpen}
@@ -161,30 +162,52 @@ export function CanvasTopBar({
                         >
                             <Menu className="size-5" />
                         </button>
+                        <AnimatePresence>
                         {menuOpen ? (
-                            <div
+                            <motion.div
+                                key="canvas-menu"
                                 ref={menuRef}
                                 data-canvas-topbar-menu
                                 role="menu"
                                 aria-label="画布菜单"
-                                className="absolute left-0 top-[calc(100%+8px)] w-60 rounded-2xl border p-1.5 shadow-2xl"
-                                style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text, backdropFilter: "blur(14px)", zIndex: CANVAS_Z.menu, "--canvas-menu-hover": theme.toolbar.itemHover } as React.CSSProperties}
+                                className="absolute left-0 top-[calc(100%+8px)] w-64 rounded-2xl border p-1.5 shadow-2xl"
+                                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                style={{
+                                    background: theme.toolbar.panel,
+                                    backgroundImage: theme.toolbar.sheen,
+                                    borderColor: theme.toolbar.border,
+                                    color: theme.node.text,
+                                    boxShadow: theme.shadow.float,
+                                    backdropFilter: "blur(18px) saturate(140%)",
+                                    WebkitBackdropFilter: "blur(18px) saturate(140%)",
+                                    transformOrigin: "top left",
+                                    zIndex: CANVAS_Z.menu,
+                                    "--canvas-menu-hover": theme.toolbar.itemHover,
+                                    "--canvas-menu-icon-border": `color-mix(in srgb, ${theme.toolbar.border} 70%, transparent)`,
+                                    "--canvas-menu-icon-bg": `color-mix(in srgb, ${theme.toolbar.itemHover} 45%, transparent)`,
+                                    "--canvas-menu-danger-wash": `color-mix(in srgb, ${canvasStatusColors.error} 9%, transparent)`,
+                                    "--canvas-menu-danger-border": `color-mix(in srgb, ${canvasStatusColors.error} 28%, transparent)`,
+                                } as React.CSSProperties}
                                 onKeyDown={menuNavigation.handleKeyDown}
                             >
+                                <span aria-hidden className="pointer-events-none absolute inset-x-4 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, color-mix(in srgb, ${theme.node.activeStroke} 45%, transparent), transparent)` }} />
+                                <CanvasMenuGroupLabel>导航</CanvasMenuGroupLabel>
                                 <CanvasMenuItem icon={<Home className="size-4" />} label="主页" onClick={() => runMenuAction(onHome)} />
                                 <CanvasMenuItem icon={<Images className="size-4" />} label={filmMode ? "影视项目" : "我的画布"} onClick={() => runMenuAction(onProjects)} />
-                                <CanvasMenuDivider theme={theme} />
+                                <CanvasMenuGroupLabel>内容</CanvasMenuGroupLabel>
                                 <CanvasMenuItem icon={<Plus className="size-4" />} label={filmMode ? "新建影视画布" : "新建画布"} onClick={() => runMenuAction(onCreateProject)} />
-                                <CanvasMenuItem icon={<Eraser className="size-4" />} label="清空画布内容" danger onClick={() => runMenuAction(onClear)} />
-                                <CanvasMenuDivider theme={theme} />
-                                <CanvasMenuItem icon={<Trash2 className="size-4" />} label={filmMode ? "删除当前影视画布" : "删除当前画布"} danger onClick={() => runMenuAction(onDeleteProject)} />
-                                <CanvasMenuDivider theme={theme} />
                                 <CanvasMenuItem icon={<Upload className="size-4" />} label="导入素材" onClick={() => runMenuAction(onImportImage)} />
-                                <CanvasMenuDivider theme={theme} />
+                                <CanvasMenuItem icon={<Eraser className="size-4" />} label="清空画布内容" danger onClick={() => runMenuAction(onClear)} />
+                                <CanvasMenuItem icon={<Trash2 className="size-4" />} label={filmMode ? "删除当前影视画布" : "删除当前画布"} danger onClick={() => runMenuAction(onDeleteProject)} />
+                                <CanvasMenuGroupLabel>历史</CanvasMenuGroupLabel>
                                 <CanvasMenuItem icon={<Undo2 className="size-4" />} label="撤销" shortcut={`${modifierKey} Z`} disabled={!canUndo} onClick={() => runMenuAction(onUndo)} />
                                 <CanvasMenuItem icon={<Redo2 className="size-4" />} label="重做" shortcut={`${modifierKey} Shift Z / ${modifierKey} Y`} disabled={!canRedo} onClick={() => runMenuAction(onRedo)} />
-                            </div>
+                            </motion.div>
                         ) : null}
+                        </AnimatePresence>
                     </div>
 
                     <div ref={titleRef} className="flex min-w-0 items-center gap-2">
@@ -208,7 +231,7 @@ export function CanvasTopBar({
                         ) : (
                             <button
                                 type="button"
-                                className="min-w-0 max-w-[280px] truncate border-b border-dashed border-transparent text-left text-lg font-semibold tracking-normal transition hover:border-current max-sm:text-sm"
+                                className="group/title flex min-w-0 max-w-[280px] items-center gap-1.5 rounded-md text-left text-lg font-semibold tracking-normal transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:text-sm"
                                 onClick={onStartTitleEditing}
                                 onKeyDown={(event) => {
                                     if (event.key === "F2") { event.preventDefault(); onStartTitleEditing(); }
@@ -216,7 +239,8 @@ export function CanvasTopBar({
                                 aria-label={`重命名画布：${title}`}
                                 title="点击修改画布名称；聚焦后也可按 Enter 或 F2"
                             >
-                                {title}
+                                <span className="truncate">{title}</span>
+                                <PenLine className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover/title:opacity-50 group-focus-visible/title:opacity-50" aria-hidden />
                             </button>
                         )}
                     </div>
@@ -318,8 +342,8 @@ export function CanvasTopBar({
     );
 }
 
-function CanvasMenuDivider({ theme }: { theme: (typeof canvasThemes)[keyof typeof canvasThemes] }) {
-    return <div className="my-1 h-px" style={{ background: theme.toolbar.border }} />;
+function CanvasMenuGroupLabel({ children }: { children: React.ReactNode }) {
+    return <div className="px-2.5 pb-1 pt-2 text-[10px] font-medium tracking-[0.2em] text-muted-foreground/55 first-of-type:pt-1">{children}</div>;
 }
 
 function CanvasMenuItem({ icon, label, shortcut, danger = false, disabled = false, onClick }: { icon?: React.ReactNode; label: string; shortcut?: string; danger?: boolean; disabled?: boolean; onClick: () => void }) {
@@ -329,13 +353,15 @@ function CanvasMenuItem({ icon, label, shortcut, danger = false, disabled = fals
             role="menuitem"
             data-canvas-menu-item
             disabled={disabled}
-            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors enabled:hover:bg-[var(--canvas-menu-hover)] focus-visible:bg-[var(--canvas-menu-hover)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+            className={`group/item flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm transition-colors enabled:active:scale-[0.995] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${danger ? "enabled:hover:bg-[var(--canvas-menu-danger-wash)] focus-visible:bg-[var(--canvas-menu-danger-wash)]" : "enabled:hover:bg-[var(--canvas-menu-hover)] focus-visible:bg-[var(--canvas-menu-hover)]"}`}
             style={{ color: danger ? canvasStatusColors.error : undefined }}
             onClick={onClick}
         >
-            <span className="grid size-4 shrink-0 place-items-center opacity-70">{icon}</span>
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg border opacity-80 transition-opacity group-hover/item:opacity-100" style={danger ? { borderColor: "var(--canvas-menu-danger-border)", background: "var(--canvas-menu-danger-wash)" } : { borderColor: "var(--canvas-menu-icon-border)", background: "var(--canvas-menu-icon-bg)" }}>
+                {icon}
+            </span>
             <span className="min-w-0 flex-1 truncate">{label}</span>
-            {shortcut ? <kbd className="shrink-0 text-[11px] opacity-50">{shortcut}</kbd> : null}
+            {shortcut ? <kbd className="shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[10px] leading-none opacity-55" style={{ borderColor: "var(--canvas-menu-icon-border)" }}>{shortcut}</kbd> : null}
         </button>
     );
 }

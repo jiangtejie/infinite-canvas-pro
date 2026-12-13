@@ -2,7 +2,6 @@
 
 import { LockOutlined, UserOutlined } from "@ant-design/icons";
 import { App, Button, Form, Input, Segmented } from "antd";
-import { Check } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
@@ -67,37 +66,22 @@ function LoginContent() {
     };
 
     return (
-        <main className="flex h-full min-h-0 items-center justify-center overflow-y-auto bg-transparent px-4 py-8 sm:px-6 sm:py-12">
-            <div className="relative grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-border bg-card/60 shadow-[0_40px_90px_-60px_rgba(0,0,0,0.8)] backdrop-blur-xl lg:grid-cols-[1.08fr_1fr]">
+        <main className="flex h-full min-h-0 flex-col items-center overflow-y-auto bg-[radial-gradient(ellipse_at_30%_40%,var(--brand-soft),transparent_65%)] px-4 py-6 sm:px-6 sm:py-10">
+            <div className="relative my-auto grid w-full max-w-[480px] shrink-0 overflow-hidden rounded-3xl border border-border bg-card/80 shadow-[0_40px_90px_-60px_var(--foreground)] backdrop-blur-xl lg:max-w-[980px] lg:grid-cols-[1.08fr_1fr]">
                 <aside className="dark relative isolate hidden flex-col justify-between overflow-hidden border-r border-border/70 bg-background p-10 lg:flex">
                     <NeuralField className="absolute inset-0 h-full w-full opacity-[.65] [mask-image:linear-gradient(90deg,transparent_0%,#000_24%,#000_86%,transparent_100%)]" origin={{ x: 0.82, y: 0.52 }} />
                     <div aria-hidden className="stage-halo pointer-events-none absolute -left-16 top-1/4 size-[360px] rounded-full bg-[radial-gradient(circle,var(--brand-soft),transparent_70%)] blur-2xl" />
                     <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_oklch,var(--background)_82%,transparent)_38%,transparent_72%)]" />
-                    <div className="relative">
-                        <span className="eyebrow">矩灵画布 / STUDIO</span>
-                        <h2 className="mt-7 bg-gradient-to-br from-foreground via-silver to-brand bg-clip-text text-[2.6rem] font-semibold leading-[1.06] tracking-[-0.045em] text-transparent">
-                            登录，
-                            <br />
-                            让灵感继续。
-                        </h2>
-                        <p className="mt-5 max-w-[19rem] text-sm leading-7 text-muted-foreground">画布、素材与工作流在账号内同步；未登录时也可以先在本地创作。</p>
-                    </div>
-                    <ul className="relative mt-10 space-y-3 text-sm text-muted-foreground">
-                        {["画布与生成记录自动保存", "素材跨设备同步", "工作流模板一次编排、反复复用"].map((item) => (
-                            <li key={item} className="flex items-center gap-2.5">
-                                <span className="grid size-4 shrink-0 place-items-center rounded-[2px] bg-brand text-[var(--brand-contrast)]">
-                                    <Check className="size-3" strokeWidth={3} />
-                                </span>
-                                {item}
-                            </li>
-                        ))}
-                    </ul>
-                    <p className="relative mt-10 font-mono text-[10px] tracking-[0.22em] text-muted-foreground/50 uppercase">AI CREATION WORKSPACE</p>
+                    <span className="eyebrow relative flex items-center gap-3 before:h-px before:w-8 before:bg-brand/60">矩灵画布</span>
+                    <h2 className="home-hero-title relative bg-gradient-to-br from-foreground via-silver to-brand bg-clip-text text-[2.8rem] font-semibold leading-[1.45] text-transparent">
+                        把灵感<br />变成画面
+                    </h2>
+                    <p className="relative text-sm leading-6 text-muted-foreground">登录后，跨设备继续编辑画布与素材。</p>
                 </aside>
 
                 <section className="relative p-6 sm:p-9">
                     <div className="mb-7 flex items-center gap-2.5">
-                        <span className="grid size-8 place-items-center rounded-[3px] bg-brand">
+                        <span className="grid size-8 place-items-center rounded-lg bg-brand">
                             <span
                                 className="size-[18px] bg-[var(--brand-contrast)]"
                                 style={{ mask: "url(/logo.svg) center / contain no-repeat", WebkitMask: "url(/logo.svg) center / contain no-repeat" }}

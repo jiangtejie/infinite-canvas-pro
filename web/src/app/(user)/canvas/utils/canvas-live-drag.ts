@@ -6,6 +6,37 @@ const connectionElements = new Map<string, SVGGElement>();
 const livePositions = new Map<string, LivePosition>();
 const liveSizes = new Map<string, { width: number; height: number }>();
 
+type LatestFrameScheduler<T> = {
+    schedule: (value: T, process: (value: T) => void) => void;
+    cancel: () => void;
+};
+
+export function createLatestFrameScheduler<T>(
+    requestFrame: (callback: () => void) => number,
+    cancelFrame: (handle: number) => void,
+): LatestFrameScheduler<T> {
+    let frame: number | null = null;
+    let latest: { value: T; process: (value: T) => void } | null = null;
+
+    return {
+        schedule(value, process) {
+            latest = { value, process };
+            if (frame != null) return;
+            frame = requestFrame(() => {
+                frame = null;
+                const current = latest;
+                latest = null;
+                if (current) current.process(current.value);
+            });
+        },
+        cancel() {
+            if (frame != null) cancelFrame(frame);
+            frame = null;
+            latest = null;
+        },
+    };
+}
+
 export function registerCanvasNodeElement(id: string, element: HTMLElement | null) {
     if (element) nodeElements.set(id, element);
     else nodeElements.delete(id);

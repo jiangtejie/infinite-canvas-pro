@@ -11,6 +11,7 @@ import { parseWorkflowRef } from "@/lib/workflow-channel";
 import { ImageRequestError } from "@/services/api/image";
 import { deleteUnusedImagePreviews } from "@/services/image-storage";
 import { nanoid } from "nanoid";
+import type { ImageRevision } from "./workspace";
 
 import { createErrorDetail, errorMessage, formatLogTime, isClientTaskId, isCompletedTaskStatus, isFailedTaskStatus, isRecoverableTask, mergeNormalizedLogs, normalizeLogsSafely, parseTaskTimestampValue, readStoredValues, resolveChannelId, sortByNewest, taskChannelId, uniqueStrings, updateResult, updateResultsByMatch } from "@/lib/generation-history";
 export { errorMessage, uniqueStrings, updateResult };
@@ -50,6 +51,7 @@ export type GenerationResult = {
     task?: CanvasImageTask;
     progress?: number;
     lastPolledAt?: number;
+    revision?: ImageRevision;
 };
 
 export type GenerationLog = {
@@ -80,10 +82,11 @@ export type GenerationLog = {
     providerWorkflowRef?: WorkflowRef;
     task?: CanvasImageTask;
     lastPolledAt?: number;
+    revision?: ImageRevision;
 };
 
 export type GenerationLogConfig = Pick<AiConfig, "channelMode" | "model" | "imageModel" | "activeChannelId" | "imageChannelId" | "quality" | "size" | "count" | "apiMode" | "streamImages" | "streamPartialImages" | "responseFormatB64Json">;
-export type RequestSnapshot = { text: string; requestConfig: SeedableImageConfig; displayConfig: GenerationLogConfig; references: ReferenceImage[]; workflowRef?: WorkflowRef };
+export type RequestSnapshot = { text: string; requestConfig: SeedableImageConfig; displayConfig: GenerationLogConfig; references: ReferenceImage[]; workflowRef?: WorkflowRef; revision?: ImageRevision };
 export type GenerationCategory = { id: string; name: string; createdAt: number };
 export type ResultViewMode = "all" | "category";
 export const CATEGORY_STORE_KEY = "infinite-canvas:image_generation_categories";
@@ -99,6 +102,7 @@ export function createPendingResult(id: string, snapshot: RequestSnapshot): Gene
         model: snapshot.displayConfig.imageModel || snapshot.displayConfig.model,
         config: snapshot.displayConfig,
         references: snapshot.references,
+        revision: snapshot.revision,
     };
 }
 
@@ -124,7 +128,7 @@ export function isDisposableReferenceFile(reference: ReferenceImage) {
 
 export function disposableLogStorageKeys(deletedLogs: GenerationLog[], remainingLogs: GenerationLog[]) {
     const deletedKeys = new Set(deletedLogs.flatMap(generationLogStorageKeys));
-    const retainedKeys = new Set(remainingLogs.flatMap(generationLogStorageKeys));
+    const retainedKeys = new Set(remainingLogs.flatMap((log) => [...generationLogStorageKeys(log), ...log.references.map((image) => image.storageKey)]));
     return [...deletedKeys].filter((key) => !retainedKeys.has(key));
 }
 
@@ -211,6 +215,7 @@ export function mergeLogIdentityData(primary: GenerationLog, duplicate: Generati
         errors: primary.errors.length ? primary.errors : duplicate.errors,
         errorDetails: primary.errorDetails?.length ? primary.errorDetails : duplicate.errorDetails,
         providerWorkflowRef: primary.providerWorkflowRef || duplicate.providerWorkflowRef,
+        revision: primary.revision || duplicate.revision,
     };
 }
 
@@ -270,6 +275,7 @@ export function createResultFromImageLog(log: GenerationLog, status: GenerationR
         model: log.model,
         config: log.config,
         references: log.references,
+        revision: log.revision,
         workflowId: log.workflowId,
         workflowName: log.workflowName,
         workflowInputs: log.workflowInputs,
@@ -415,11 +421,13 @@ export async function readStoredCategories() {
     }
 }
 
-export async function replaceStoredImageHistory(logs: GenerationLog[], categories: GenerationCategory[]) {
-    if (typeof window === "undefined") return;
-    await logStore.clear();
-    await Promise.all(logs.map((log) => logStore.setItem(log.id, serializeLog(log))));
-    await categoryStore.setItem(CATEGORY_STORE_KEY, categories);
+export async function replaceStoredImageHistory(logs: GenerationLog[], categories: GenerationCategory[], active = () => true) {
+    if (typeof window === "undefined" || !active()) return;
+    const keys = await logStore.keys();
+    if (!active()) return;
+    const keep = new Set(logs.map((log) => log.id));
+    await Promise.all([...keys.filter((key) => !keep.has(key)).map((key) => logStore.removeItem(key)), ...logs.map((log) => logStore.setItem(log.id, serializeLog(log))), categoryStore.setItem(CATEGORY_STORE_KEY, categories)]);
+    if (!active()) return;
     await deleteUnusedImagePreviews(
         "image-result:",
         new Set(logs.flatMap((log) => log.images.map((image) => `image-result:${image.id}`))),
@@ -477,6 +485,8 @@ export function shouldPreserveLocalImageLogDuringRemoteMerge(log: GenerationLog,
 export async function mergeGenerationLogs(remoteLogs: GenerationLog[], localLogs: GenerationLog[]) {
     const normalizedRemote = await Promise.all(remoteLogs.map(normalizeLog));
     const normalizedLocal = await Promise.all(localLogs.map(normalizeLog));
+    const revisions = new Map(normalizedLocal.flatMap((log) => log.revision ? imageLogIdentityKeys(log).map((key) => [key, log.revision!] as const) : []));
+    for (const log of normalizedRemote) log.revision ||= imageLogIdentityKeys(log).map((key) => revisions.get(key)).find(Boolean);
     return mergeNormalizedLogs(normalizedRemote, normalizedLocal, imageLogIdentityKeys, shouldPreserveLocalImageLogDuringRemoteMerge, dedupeGenerationLogs);
 }
 
@@ -539,6 +549,7 @@ export async function normalizeLog(log: Partial<GenerationLog>): Promise<Generat
         providerWorkflowRef: log.providerWorkflowRef,
         task: log.task,
         lastPolledAt: log.lastPolledAt,
+        revision: log.revision,
     };
 }
 
@@ -635,6 +646,7 @@ export function buildLog({
     providerWorkflowRef,
     task,
     lastPolledAt,
+    revision,
     createdAt,
     time,
 }: {
@@ -657,6 +669,7 @@ export function buildLog({
     providerWorkflowRef?: WorkflowRef;
     task?: CanvasImageTask;
     lastPolledAt?: number;
+    revision?: ImageRevision;
     createdAt?: number;
     time?: string;
 }): GenerationLog {
@@ -689,5 +702,6 @@ export function buildLog({
         providerWorkflowRef,
         task,
         lastPolledAt,
+        revision,
     };
 }

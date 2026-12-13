@@ -330,18 +330,20 @@ export function configureScriptAccount(nextAccountId: string) {
 export async function hydrateScriptIndex(id: string) {
     if (id !== accountId) await configureScriptAccount(id);
     const index = await localforage.getItem<{ items: ScriptProjectSummary[] }>(indexKey(id));
+    const current = () => id === accountId && id === (useUserStore.getState().user?.id || "guest");
+    if (!current()) return;
     const token = useUserStore.getState().token;
     if (token && id !== "guest") {
         try {
             const remote = await api.listScriptProjects(token);
+            if (!current()) return;
             const items = [...remote.items];
             for (const local of index?.items ?? []) if (!items.some((item) => item.id === local.id)) items.push(local);
             await localforage.setItem(indexKey(id), { items });
-            useScriptStore.setState({ summaries: items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
+            if (current()) useScriptStore.setState({ summaries: items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
             return;
         } catch {
-            useScriptStore.setState({ summaries: index?.items ?? [] });
-            return;
+            if (!current()) return;
         }
     }
     useScriptStore.setState({ summaries: index?.items ?? [] });

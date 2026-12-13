@@ -488,7 +488,7 @@ export function CanvasAssistantPanel({
                 transition={{ duration: resizingActive ? 0 : PANEL_MOTION_SECONDS, ease: [0.22, 1, 0.36, 1] }}
                 style={{
                     width,
-                    background: `linear-gradient(155deg, color-mix(in srgb, ${theme.node.panel} ${colorTheme === "dark" ? "84%" : "80%"}, transparent) 0%, color-mix(in srgb, ${theme.node.panel} ${colorTheme === "dark" ? "66%" : "60%"}, transparent) 46%, color-mix(in srgb, ${theme.toolbar.activeBg} ${colorTheme === "dark" ? "44%" : "40%"}, transparent) 100%)`,
+                    background: `linear-gradient(155deg, ${theme.node.panel}, color-mix(in srgb, ${theme.node.panel} 88%, transparent) 52%, color-mix(in srgb, ${theme.node.panel} 90%, ${theme.toolbar.activeBg}))`,
                     borderColor: `color-mix(in srgb, ${theme.node.stroke} 85%, transparent)`,
                     color: theme.node.text,
                     backdropFilter: "blur(24px) saturate(155%)",

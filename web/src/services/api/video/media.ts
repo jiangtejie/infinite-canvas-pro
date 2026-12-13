@@ -6,7 +6,7 @@ import { channelIdForActiveModel, localChannelForActiveModel, type AiConfig } fr
 import { aiApiUrl, aiHeaders, usesAccountProxy } from "../ai-request";
 import { withRequestTimeout } from "@/services/request-timeout";
 
-import { isCompletedVideoStatus, isFailedVideoStatus } from "./response";
+import { isCompletedVideoStatus, isFailedVideoStatus, videoPayloadErrorMessage } from "./response";
 import { VideoRequestError } from "./types";
 import type { VideoResponse } from "./types";
 
@@ -41,27 +41,36 @@ export async function cacheProtectedVideo(config: AiConfig, model: string, task:
     const needsContentURL = /\/videos\/[^/?]+\/content(?:[?#]|$)/.test(contentRequest ? new URL(url).pathname : url);
     if (!isCompletedVideoStatus(task.status) || task.storageKey || (!needsTaskContent && !needsContentURL)) return task;
     const taskId = task.task_id || task.id || task.video_id || "";
-    const variant = isTeamoVideoConfig(requestConfig) ? "&variant=video" : "";
-    const response: Response = contentResponse ?? await withRequestTimeout(VIDEO_CONTENT_TIMEOUT_MS, contentRequest?.signal ?? undefined, async (signal) => {
-        const contentUrl = contentRequest ? url : `${aiApiUrl(requestConfig, `/videos/${encodeURIComponent(taskId)}/content`)}?model=${encodeURIComponent(model)}${variant}`;
-        let fetched: Response | null = null;
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-            fetched = await fetch(contentUrl, { ...(contentRequest || { headers: aiHeaders(requestConfig) }), signal });
-            if (fetched.status === 409 && isTeamoVideoConfig(requestConfig) && attempt < 2) {
-                await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
-                continue;
+    const blob = contentResponse
+        ? await readVideoContent(contentResponse, task)
+        : await withRequestTimeout(VIDEO_CONTENT_TIMEOUT_MS, contentRequest?.signal ?? undefined, async (signal) => {
+            const variant = isTeamoVideoConfig(requestConfig) ? "&variant=video" : "";
+            const contentUrl = contentRequest ? url : `${aiApiUrl(requestConfig, `/videos/${encodeURIComponent(taskId)}/content`)}?model=${encodeURIComponent(model)}${variant}`;
+            for (let attempt = 0; attempt < 3; attempt += 1) {
+                const response = await fetch(contentUrl, { ...(contentRequest || { headers: aiHeaders(requestConfig) }), signal });
+                if (response.status === 409 && isTeamoVideoConfig(requestConfig) && attempt < 2) {
+                    await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+                    continue;
+                }
+                return readVideoContent(response, task);
             }
-            break;
-        }
-        if (!fetched) throw new VideoRequestError("视频内容下载失败：409", task);
-        return fetched;
-    });
-    if (!response.ok) throw new VideoRequestError(`视频内容下载失败：${response.status}`, task);
-    const blob = await response.blob();
+            throw new VideoRequestError("视频内容仍在处理中，请稍后重试", task);
+        });
     const translatedContent = task.parameter_translation && !url;
-    if ((contentRequest || translatedContent) && (!blob.size || /json|^text\//i.test(blob.type))) throw new VideoRequestError("视频内容接口没有返回媒体文件", task);
     const media = await uploadMediaFile((contentRequest || translatedContent) && !blob.type.startsWith("video/") ? new Blob([blob], { type: "video/mp4" }) : blob, "generated-video", `video-content:${videoSyncKey(config, task)}`);
     return { ...task, url: media.url, video_url: media.url, storageKey: media.storageKey };
+}
+
+async function readVideoContent(response: Response, task: VideoResponse) {
+    if (!response.ok) throw new VideoRequestError(`视频内容下载失败：${response.status}`, task);
+    const blob = await response.blob();
+    const invalidContent = "视频内容接口没有返回媒体文件";
+    if (blob.type.includes("json")) {
+        const payload: unknown = await blob.text().then((text) => JSON.parse(text)).catch(() => null);
+        throw new VideoRequestError(videoPayloadErrorMessage(payload) || invalidContent, payload ?? task);
+    }
+    if (!blob.size || blob.type.startsWith("text/")) throw new VideoRequestError(invalidContent, task);
+    return blob;
 }
 
 export async function cacheProtectedGeminiVideo(config: AiConfig, model: string, task: VideoResponse) {

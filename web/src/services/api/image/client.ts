@@ -32,6 +32,19 @@ function timeoutError(timeoutSeconds: number) {
     return `请求超时：超过 ${timeoutSeconds} 秒仍未完成，请稍后重试。`;
 }
 
+export async function parseJsonResponse(response: Response, label: string) {
+    const text = await response.text();
+    const contentType = response.headers.get("Content-Type") || "未声明";
+    if (!text.trim()) {
+        throw new Error(`${label}返回空响应（HTTP ${response.status}，Content-Type ${contentType}）`);
+    }
+    try {
+        return JSON.parse(text) as unknown;
+    } catch (error) {
+        throw new Error(`${label}返回的 JSON 无效（HTTP ${response.status}，Content-Type ${contentType}，${new TextEncoder().encode(text).length} 字节）：${error instanceof Error ? error.message : String(error)}`);
+    }
+}
+
 export async function withTimeout<T>(timeoutSeconds: number, externalSignal: AbortSignal | undefined, run: (signal: AbortSignal) => Promise<T>) {
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), timeoutSeconds * 1000);

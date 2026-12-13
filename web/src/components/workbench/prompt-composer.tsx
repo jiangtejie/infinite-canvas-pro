@@ -7,7 +7,7 @@ import { BookOpen, ChevronDown, ClipboardPaste, FolderPlus, PanelLeft, SlidersHo
 export function WorkbenchSection({ title, count, children, collapsible = false, defaultOpen = true }: { title: string; count?: number; children: ReactNode; collapsible?: boolean; defaultOpen?: boolean }) {
     const [open, setOpen] = useState(defaultOpen);
     return (
-        <section className="border-b border-border/60 pb-4 last:border-0 last:pb-0">
+        <section className="border-b border-border/50 pb-3 last:border-0 last:pb-0 focus-within:border-brand/50 focus-within:[&>div:first-child_span:first-child]:text-brand-ink">
             <div className="flex items-center gap-2 pb-2.5">
                 {collapsible ? (
                     <button type="button" className="group/section flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md text-left outline-none focus-visible:text-foreground" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
@@ -75,7 +75,7 @@ export function WorkbenchPromptSection({ prompt, placeholder, onPromptChange, on
                 onChange={(event) => onPromptChange(event.target.value)}
                 rows={5}
                 placeholder={placeholder}
-                className="!rounded-xl !border-border/60 !bg-muted/15 !px-3 !py-2.5 !text-[13px] !leading-6 transition-colors focus:!border-brand/45"
+                className="!rounded-xl !border-border/60 !bg-muted/15 !px-3 !py-2.5 !text-sm !leading-6 transition-colors focus:!border-brand-ink/60 focus:!bg-card focus:!shadow-[0_0_0_3px_var(--brand-soft)]"
             />
         </WorkbenchSection>
     );
@@ -110,7 +110,7 @@ export function BottomPromptComposer({ prompt, placeholder, onPromptChange, canG
                             onChange={(event) => onPromptChange(event.target.value)}
                             placeholder={placeholder}
                             autoSize={{ minRows: 2, maxRows: 4 }}
-                            className="!rounded-xl !border-border/60 !bg-muted/15 !px-3 !py-2.5 !text-[13px] !leading-6 transition-colors focus:!border-brand/45"
+                            className="!rounded-xl !border-border/60 !bg-muted/15 !px-3 !py-2.5 !text-sm !leading-6 transition-colors focus:!border-brand-ink/60 focus:!bg-card focus:!shadow-[0_0_0_3px_var(--brand-soft)]"
                             onPressEnter={(event) => {
                                 if (!event.shiftKey && canGenerate) onGenerate();
                             }}

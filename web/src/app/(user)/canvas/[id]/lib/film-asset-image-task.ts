@@ -1,4 +1,7 @@
 import { nanoid } from "nanoid";
+import { currentAccountId } from "@/lib/account-storage";
+import { useCanvasStore } from "../../stores/use-canvas-store";
+import { recordCanvasTask } from "../../utils/generation-history";
 
 import type { FilmAsset, FilmAssetKind, FilmImageRef } from "@/lib/film/types";
 import type { ReferenceImage } from "@/types/image";
@@ -73,6 +76,8 @@ export async function runFilmAssetImageTask(options: {
     onTaskStarted?: (task: CanvasImageTask) => void;
 }): Promise<FilmAssetImageTaskResult> {
     const imageConfig = { ...options.config, count: "1", size: options.size } as SeedableImageConfig;
+    const owner = currentAccountId();
+    const projectTitle = useCanvasStore.getState().projects.find(item => item.id === options.projectId)?.title || "未命名画布";
     const task = await createCanvasImageTask(imageConfig, options.prompt, options.references, {
         signal: options.signal,
         nodeId: options.nodeId,
@@ -90,6 +95,7 @@ export async function runFilmAssetImageTask(options: {
         if (canvasTaskFailed(current.status)) throw new Error(current.error?.message || "资产参考图生成失败");
         const url = canvasImageTaskURLs(current)[0];
         if (!url) throw new Error("接口没有返回资产参考图");
+        if (owner === currentAccountId() && !options.signal.aborted) void recordCanvasTask(owner, { kind: "image", projectId: options.projectId, projectTitle, prompt: options.prompt, model: imageConfig.imageModel || imageConfig.model, size: options.size }, current).catch(() => undefined);
         return {
             url,
             storageKey: current.storageKey,

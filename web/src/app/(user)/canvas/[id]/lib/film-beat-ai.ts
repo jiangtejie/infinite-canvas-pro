@@ -1,4 +1,7 @@
 import { nanoid } from "nanoid";
+import { currentAccountId } from "@/lib/account-storage";
+import { useCanvasStore } from "../../stores/use-canvas-store";
+import { recordCanvasTask } from "../../utils/generation-history";
 
 import type { AiConfig } from "@/stores/use-config-store";
 import { requestCanvasAgentTurn } from "@/services/api/canvas-agent";
@@ -36,6 +39,8 @@ export async function runFilmBeatPreviewTask(options: {
     onTaskStarted?: (task: CanvasImageTask) => void;
 }): Promise<{ url: string; storageKey?: string; model?: string }> {
     const imageConfig = { ...options.config, count: "1", size: "1:1" } as SeedableImageConfig;
+    const owner = currentAccountId();
+    const projectTitle = useCanvasStore.getState().projects.find(item => item.id === options.projectId)?.title || "未命名画布";
     const started = await createCanvasImageTask(imageConfig, options.prompt, options.references ?? [], {
         signal: options.signal,
         nodeId: options.nodeId,
@@ -51,5 +56,6 @@ export async function runFilmBeatPreviewTask(options: {
     if (canvasTaskFailed(current.status)) throw new Error(current.error?.message || "九宫格预览生成失败");
     const url = canvasImageTaskURLs(current)[0];
     if (!url) throw new Error("接口没有返回九宫格预览");
+    if (owner === currentAccountId() && !options.signal.aborted) void recordCanvasTask(owner, { kind: "image", projectId: options.projectId, projectTitle, prompt: options.prompt, model: imageConfig.imageModel || imageConfig.model, size: imageConfig.size }, current).catch(() => undefined);
     return { url, storageKey: current.storageKey, model: imageConfig.imageModel || imageConfig.model };
 }

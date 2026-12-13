@@ -55,22 +55,30 @@ async function persistMedia(media: RemixImageMedia, ownerId: string): Promise<Re
     requireOwner(ownerId);
     const { content, storageKey, width, height, bytes, mimeType } = media;
     const ref = { storageKey, width, height, bytes, mimeType };
-    if (durableUrl(content)) return { ...ref, content };
+    const inline = content && /^(blob:|data:image\/)/i.test(content);
     if (storageKey) {
         const restored = storageKey.startsWith("server:")
-            ? await resolveMediaUrl(storageKey).catch(() => "")
-            : await getMediaBlob(storageKey).catch(() => null);
+            ? await resolveImageUrl(storageKey, !inline && durableUrl(content) ? content : "").catch(() => "")
+            : await getImageBlob(storageKey).catch(() => null);
         requireOwner(ownerId);
-        if (restored) return ref;
+        if (restored) return { ...ref, content: !inline && durableUrl(content) ? content : undefined };
     }
-    if (content?.startsWith("blob:")) {
+    if (!inline && durableUrl(content)) return { width, height, bytes, mimeType, content };
+    if (inline) {
         const response = await fetch(content);
         if (response.ok) {
             const blob = await response.blob();
             if (blob.type.startsWith("image/")) {
-                const data = await readFileAsDataUrl(new File([blob], "handoff", { type: blob.type }));
+                const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+                const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+                const key = `image:remix:${blob.type}:${hash}`;
                 requireOwner(ownerId);
-                return { width, height, bytes, mimeType, content: data };
+                if (!await getImageBlob(key).catch(() => null)) {
+                    requireOwner(ownerId);
+                    await setImageBlob(key, blob);
+                }
+                requireOwner(ownerId);
+                return { width, height, bytes: blob.size, mimeType: blob.type, storageKey: key };
             }
         }
     }

@@ -69,7 +69,6 @@ export default function ComicLibraryPage() {
         <main className="min-h-0 flex-1 overflow-y-auto bg-transparent text-foreground">
             <div className="page-shell flex flex-col gap-7 py-10 sm:py-12">
                 <PageHeader
-                    eyebrow="创作工作台"
                     title="角色与场景库"
                     description="漫画项目里点「存入库」的角色和场景会汇总到这里，可在任意项目设定里导入；导入和存入都是独立副本，删除库条目不影响项目。"
                     meta={<><span className="chip chip-brand">{characters.length} 个角色</span><span className="chip">{locations.length} 个场景</span></>}

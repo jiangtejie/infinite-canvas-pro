@@ -25,8 +25,8 @@ export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGenerate,
             role="menu"
             aria-label="节点操作"
             tabIndex={-1}
-            className="fixed min-w-44 overflow-hidden rounded-2xl border py-1 shadow-2xl"
-            style={{ left: menu.x, top: menu.y, background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text, zIndex: CANVAS_Z.contextMenu, "--canvas-menu-hover": theme.toolbar.itemHover } as CSSProperties}
+            className="fixed min-w-44 overflow-hidden rounded-xl border p-1 backdrop-blur-lg"
+            style={{ left: menu.x, top: menu.y, background: theme.toolbar.panel, backgroundImage: theme.toolbar.sheen, boxShadow: theme.shadow.float, borderColor: theme.toolbar.border, color: theme.node.text, zIndex: CANVAS_Z.contextMenu, "--canvas-menu-hover": theme.toolbar.itemHover, "--canvas-menu-focus": theme.canvas.selectionStroke } as CSSProperties}
             onPointerDown={(event) => event.stopPropagation()}
             onKeyDown={menuNavigation.handleKeyDown}
         >
@@ -51,7 +51,7 @@ function MenuButton({ icon, label, onClick, danger = false }: { icon: ReactNode;
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
 
     return (
-        <button type="button" role="menuitem" data-menu-item tabIndex={-1} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--canvas-menu-hover)] focus-visible:bg-[var(--canvas-menu-hover)]" style={{ color: danger ? canvasStatusColors.error : theme.node.text }} onClick={onClick}>
+        <button type="button" role="menuitem" data-menu-item tabIndex={-1} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-[var(--canvas-menu-hover)] focus-visible:bg-[var(--canvas-menu-hover)] focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-[var(--canvas-menu-focus)]" style={{ color: danger ? canvasStatusColors.error : theme.node.text }} onClick={onClick}>
             {icon}
             <span>{label}</span>
         </button>

@@ -40,7 +40,7 @@ type UseCanvasBatchGenerationOptions = {
     handleGenerateNode: (nodeId: string, mode: CanvasNodeGenerationMode, prompt: string, options?: CanvasGenerateNodeOptions) => Promise<void>;
     handleStopNode: (nodeId: string) => Promise<void>;
     message: CanvasBatchMessage;
-    reviewBatch: (nodeIds: string[], credits: number) => Promise<boolean | null>;
+    reviewBatch: (nodeIds: string[]) => Promise<boolean | null>;
     onBatchProgress?: (nodeIds: string[], progress: Omit<RemixBatchProgress, "id" | "runId">) => void;
 };
 
@@ -158,7 +158,7 @@ export function useCanvasBatchGeneration({
         runningRef.current = true;
         let confirmed = false;
         try {
-            const remixReview = await reviewBatch(targets, credits);
+            const remixReview = await reviewBatch(targets);
             confirmed = remixReview === null ? await confirm({
                 title: `${label}（${targets.length} 张）`,
                 description: `${serverQueued ? "将全部提交到云端队列生成，关闭页面后仍会继续" : "将按顺序逐张生成图片"}，图片模型：${imageModel}；${credits > 0 ? `预计消耗 ${credits.toLocaleString()} 力点；` : ""}生成过程中可随时停止，已完成的结果会保留。`,

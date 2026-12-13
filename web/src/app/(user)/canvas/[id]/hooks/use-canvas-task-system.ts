@@ -11,6 +11,7 @@ import { useCanvasTaskRunner } from "./use-canvas-task-runner";
 import type { CanvasNodeTaskRun } from "./use-canvas-tasks";
 
 type CanvasTaskSystemOptions = {
+    projectId: string;
     projectLoaded: boolean;
     nodesRef: MutableRefObject<CanvasNodeData[]>;
     nodeTaskRunsRef: MutableRefObject<Map<string, CanvasNodeTaskRun>>;
@@ -26,14 +27,14 @@ type CanvasTaskSystemOptions = {
 /**
  * 画布任务系统门面：注册表、提交、停止、轮询与轮询 ref 统一在这里组合。
  */
-export function useCanvasTaskSystem({ projectLoaded, nodesRef, nodeTaskRunsRef, historyRef, lastHistoryRef, setNodes, setConnections, effectiveConfig, isAiConfigReady, onError }: CanvasTaskSystemOptions) {
+export function useCanvasTaskSystem({ projectId, projectLoaded, nodesRef, nodeTaskRunsRef, historyRef, lastHistoryRef, setNodes, setConnections, effectiveConfig, isAiConfigReady, onError }: CanvasTaskSystemOptions) {
     const [runningNodeId, setRunningNodeId] = useState<string | null>(null);
     const runningRequestRef = useRef<symbol | null>(null);
     const pollingVideoNodeIdsRef = useRef(new Map<string, AbortController>());
     const pollingImageNodeIdsRef = useRef(new Map<string, AbortController>());
     const pollingAudioNodeIdsRef = useRef(new Map<string, AbortController>());
 
-    const { rememberNodeTask, submitNodeTask, isNodeTaskActive } = useCanvasTaskRunner({ nodeTaskRunsRef, setNodes });
+    const { rememberNodeTask, submitNodeTask, isNodeTaskActive } = useCanvasTaskRunner({ projectId, nodesRef, nodeTaskRunsRef, setNodes });
     const { handleStopNode } = useCanvasTaskControl({ nodeTaskRunsRef, nodesRef, historyRef, lastHistoryRef, setNodes, pollingImageNodeIdsRef, pollingVideoNodeIdsRef, pollingAudioNodeIdsRef, onError });
     useCanvasTaskPolling({ projectLoaded, nodesRef, effectiveConfig, handleStopNode, isAiConfigReady, rememberNodeTask, isNodeTaskActive, setNodes, setConnections, pollingVideoNodeIdsRef, pollingImageNodeIdsRef, pollingAudioNodeIdsRef });
 
