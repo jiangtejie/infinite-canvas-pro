@@ -10,6 +10,13 @@ export type RemixSetupMemory = {
     skills: RemixSkillSelection[];
 };
 
+type ProjectBrand = import("./stores/use-canvas-store").CanvasProject["projectBrand"];
+
+export function projectRemixMemory(memory: RemixSetupMemory, brand?: ProjectBrand): RemixSetupMemory {
+    if (!brand) return memory;
+    return { ...memory, mode: "marketing", goal: undefined, selection: { ...brand, scope: "brand" } };
+}
+
 const MEMORY_KEY = "infinite-canvas:remix_setup";
 export const REMIX_DEFAULT_GOALS = {
     content: "保留原作的结构与传播逻辑，原创重制",

@@ -5,8 +5,8 @@ import { CanvasNodeType, type CanvasConnection, type CanvasNodeData, type Canvas
 import type { RemixInput, RemixRun } from "../../remix-types";
 import { REMIX_CORE_VERSION } from "../../remix-policy";
 import { buildSourceMaterialPlan, sourceMaterialSignature } from "./canvas-source-plan";
-import { applySourceRemixPlan, assertRemixRunStructure, collectSourceMaterialNodes, planSourceRemix } from "./canvas-source-remix";
-import { buildDefaultPublishDraft, collectPublishInputs, extractPublishTags, findSourcePublishNode, getPublishNodePlacement, isPublishDraftDirty, planPublishNodeConnections, planSourcePublishNode, publishDraftSignature, publishQrExpired, reconcileSourcePublishNodes, reorderPublishImageIds } from "./canvas-publish";
+import { remixApprovalKey, remixFinalKey, applySourceRemixPlan, assertRemixRunStructure, collectSourceMaterialNodes, planSourceRemix } from "./canvas-source-remix";
+import { publishRemixReviewKey, buildDefaultPublishDraft, collectPublishInputs, extractPublishTags, findSourcePublishNode, getPublishNodePlacement, isPublishDraftDirty, planPublishNodeConnections, planSourcePublishNode, publishDraftSignature, publishQrExpired, reconcileSourcePublishNodes, reorderPublishImageIds } from "./canvas-publish";
 
 const node = (id: string, type: CanvasNodeType, metadata: CanvasNodeData["metadata"] = {}): CanvasNodeData => ({
     id,
@@ -38,15 +38,35 @@ function remixPublishFixture() {
         schemaVersion: 1, sourcePattern: { type: "攻略清单", preserve: ["第三人称"] }, copy: { title: "复刻标题", body: "复刻正文", tags: ["攻略"] },
         marketingPlacement: { mode: "content", reason: "保留原结构", cta: "" }, factsUsed: [], visual: { sharedAnchors: ["统一视觉"], images: input.sourceImages.map((image) => ({ sourceImageId: image.nodeId, role: "攻略卡片", prompt: "生成清晰攻略卡片", referenceAssetIds: [] })) },
     });
-    assertRemixRunStructure(applied.nodes, applied.connections, run.id);
+    const current = assertRemixRunStructure(applied.nodes, applied.connections, run.id);
+    current.approvedKey = remixApprovalKey(current);
     return {
-        run,
+        run: current,
         nodes: applied.nodes.map((item) => item.metadata?.remixRole === "image" ? { ...item, metadata: { ...item.metadata, status: "success" as const, content: "blob:generated" } } : item),
         connections: applied.connections,
         imageId: scaffold.imageNodeIds[0],
         copyId: scaffold.copyNodeId,
     };
 }
+
+test("原创无需素材源，整组定稿后才创建并复用发布节点", () => {
+    const { run } = remixPublishFixture();
+    run.input = { ...run.input, sourceNodeId: "", sourceSignature: "original:launch", sourceText: "", sourceImages: [], original: { goal: "新品首发", count: 1 } };
+    const scaffold = planSourceRemix({ run, nodes: [], connections: [] });
+    run.plan!.visual.images[0].sourceImageId = "";
+    const { nodes, connections } = applySourceRemixPlan(scaffold.nodes, scaffold.connections, run.id, run.plan!);
+    const current = assertRemixRunStructure(nodes, connections, run.id);
+    current.approvedKey = remixApprovalKey(current);
+    Object.assign(nodes.find(item => item.id === scaffold.imageNodeIds[0])!.metadata!, { status: "success", content: "blob:original" });
+    assert.equal(reconcileSourcePublishNodes(nodes, connections).nodes.length, nodes.length);
+    current.finalKey = remixFinalKey(current, nodes);
+    assert.ok(current.finalKey);
+    const result = reconcileSourcePublishNodes(nodes, connections);
+    const created = result.nodes.find(item => item.type === CanvasNodeType.Publish)!;
+    assert.equal(created.metadata?.remixSourceId, undefined);
+    assert.equal(publishRemixReviewKey(created, result.nodes, result.connections), current.finalKey);
+    assert.equal(reconcileSourcePublishNodes(result.nodes, result.connections).nodes, result.nodes);
+});
 
 const publish = node("publish", CanvasNodeType.Publish);
 const text = node("text", CanvasNodeType.Text, { content: "夏日海边穿搭分享\n#穿搭 #海边 #夏日" });
@@ -147,8 +167,30 @@ test("publish node placement sits right of the remix bounding box", () => {
     assert.equal(getPublishNodePlacement([], []), null);
 });
 
+test("定稿后仅当前图文可发布，换图、改文案、状态未知及断开连接均失效", () => {
+    const { run, nodes, connections, imageId, copyId } = remixPublishFixture();
+    run.finalKey = remixFinalKey(run, nodes);
+    const next = reconcileSourcePublishNodes(nodes, connections);
+    const target = next.nodes.find(n => n.type === CanvasNodeType.Publish)!;
+    assert.ok(target && run.finalKey);
+    assert.equal(publishRemixReviewKey(target, next.nodes, next.connections), run.finalKey);
+    for (const [id, patch] of [[imageId, { content: "blob:changed" }], [copyId, { content: "修改后" }], [imageId, { imageTaskUnknown: true }]] as const) {
+        const edited = next.nodes.map(n => n.id === id ? { ...n, metadata: { ...n.metadata, ...patch } } : n);
+        assert.equal(publishRemixReviewKey(target, edited, next.connections), null);
+    }
+    assert.equal(publishRemixReviewKey(target, next.nodes, connections), null);
+    assert.equal(publishRemixReviewKey(publish, nodes, connections), undefined);
+});
+
+test("配图完成未定稿不创建发布节点", () => {
+    const { nodes, connections } = remixPublishFixture();
+    assert.equal(reconcileSourcePublishNodes(nodes, connections).nodes, nodes);
+});
+
 test("发布节点补齐成功配图连接，保留已有二维码和草稿快照", () => {
     const fixture = remixPublishFixture();
+    fixture.run.finalKey = remixFinalKey(fixture.run, fixture.nodes);
+    assert.ok(fixture.run.finalKey);
     const nodes = [
         ...fixture.nodes,
         { ...publishNode, metadata: { ...publishNode.metadata, publishSourceId: "run-1", publishRecord: { id: "old" } as never, publishDraftSnapshot: { title: "old" } as never } },

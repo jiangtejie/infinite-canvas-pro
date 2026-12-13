@@ -8,6 +8,8 @@ import {
     createMarketingOffering,
     createMarketingWorkspace,
     marketingSelectionAssetIds,
+    marketingCandidates,
+    matchedSelection,
     marketingSnapshotKey,
     summarizeMarketingWorkspace,
     type MarketingImageAsset,
@@ -90,6 +92,37 @@ function marketingFixture() {
 }
 
 const NOW = Date.parse("2026-11-24T12:00:00+08:00");
+
+test("匹配候选限当前品牌和门店可售商品，拒绝越界引用及错误格式", () => {
+    const { workspace, brand, location, offering, unavailable, assets } = marketingFixture();
+    workspace.offerings.push(createMarketingOffering(workspace.id, "other", { name: "其他品牌" }));
+    const base = { workspaceId: workspace.id, scope: "brand" as const, brandId: brand.id };
+    assert.deepEqual(marketingCandidates(workspace, base, assets, NOW).products.map(p => p.id), [offering.id, unavailable.id]);
+    const selection = { ...base, scope: "location" as const, locationId: location.id };
+    const candidates = marketingCandidates(workspace, selection, assets, NOW);
+    assert.deepEqual(candidates.products.map(p => p.id), [offering.id]);
+    assert.doesNotMatch(JSON.stringify(candidates), /旧活动|八折|server:|其他品牌/);
+    const many = Array.from({ length: 11 }, () => createMarketingOffering(workspace.id, brand.id));
+    workspace.offerings.push(...many);
+    assert.throws(() => matchedSelection(workspace, base, { offeringIds: many.map(p => p.id), factIds: [], assetIds: [] }, NOW));
+    const answer = { offeringIds: [offering.id], factIds: ["listing-fact"], assetIds: ["asset-product"] };
+    const matched = matchedSelection(workspace, selection, answer, NOW);
+    assert.deepEqual(compileMarketingSnapshot(workspace, matched, assets, NOW).facts.map(f => f.id), answer.factIds);
+    for (const bad of [null, {}, { ...answer, offeringIds: [] }, { ...answer, offeringIds: [unavailable.id] }, { ...answer, assetIds: ["fake"] }, { ...answer, factIds: ["expired-fact"] }]) {
+        assert.throws(() => matchedSelection(workspace, selection, bad, NOW));
+    }
+});
+
+test("本次引用可清空图片，只保留选中事实，快照复核不会重新引入", () => {
+    const { workspace, brand } = marketingFixture();
+    const selection = { workspaceId: workspace.id, scope: "brand" as const, brandId: brand.id, factIds: ["brand-fact"], assetIds: [] };
+    assert.deepEqual(marketingSelectionAssetIds(workspace, selection), []);
+    const snapshot = compileMarketingSnapshot(workspace, selection, [], NOW);
+    assert.deepEqual(snapshot.facts.map(f => f.id), ["brand-fact"]);
+    assert.deepEqual(snapshot.assets, []);
+    assert.deepEqual(compileMarketingSnapshot(workspace, snapshot.selection, [], NOW), snapshot);
+    assert.throws(() => compileMarketingSnapshot(workspace, { ...selection, factIds: ["unknown"] }, [], NOW));
+});
 
 test("企业和品牌范围不要求门店或商品", () => {
     const { workspace, assets } = marketingFixture();

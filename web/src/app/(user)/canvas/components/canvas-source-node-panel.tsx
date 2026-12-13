@@ -52,8 +52,8 @@ export function CanvasSourceNodePanel({ node, parsing, parseEnabled, onParse, on
     return (
         <div
             data-canvas-no-zoom
-            className="thin-scrollbar max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border p-3 shadow-2xl backdrop-blur"
-            style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text }}
+            className="thin-scrollbar max-h-[min(70vh,560px)] overflow-y-auto rounded-xl border p-3 backdrop-blur-lg"
+            style={{ background: theme.toolbar.panel, backgroundImage: theme.toolbar.sheen, boxShadow: theme.shadow.panel, borderColor: theme.toolbar.border, color: theme.node.text }}
             onMouseDown={stopPointer}
             onPointerDown={stopPointer}
             onWheel={stopPointer}

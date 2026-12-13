@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useParams } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, GripVertical, LoaderCircle, Plus, Send, X } from "lucide-react";
+import { remixWorkId } from "@/lib/remix-works";
 import { App, Button, Input, Modal, QRCode, Select, Tag, theme as antdTheme } from "antd";
 
 import { canvasStatusColors } from "@/app/(user)/canvas/lib/canvas-palette";
@@ -40,6 +42,7 @@ import { errorMessage } from "@/lib/utils";
 export type CanvasPublishNodePanelProps = {
     node: CanvasNodeData;
     inputs: CanvasPublishInputs;
+    remixReviewKey?: string | null;
     /** 画布缩放较低时切换为单列堆叠，避免双列在反缩放后过窄。 */
     compact?: boolean;
     onChange: (patch: Partial<CanvasNodeMetadata>) => void;
@@ -50,7 +53,10 @@ export type CanvasPublishNodePanelProps = {
  * 发布节点面板：直接编辑要发布的标题/正文/话题与图片（已选图可排序/移除，未选图折叠添加），
  * 转存图片、预检并生成抖音扫码发布二维码。
  */
-export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange, onClose }: CanvasPublishNodePanelProps) {
+export function CanvasPublishNodePanel({ node, inputs, remixReviewKey, compact = false, onChange, onClose }: CanvasPublishNodePanelProps) {
+    const confirmDraft = useConfirm();
+    const remixPending = remixReviewKey === null;
+    const staleVersion = remixReviewKey !== undefined && node.metadata?.publishRemixKey !== remixReviewKey;
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const { token } = antdTheme.useToken();
     const { message } = App.useApp();
@@ -67,7 +73,7 @@ export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange
     const [publishedUrl, setPublishedUrl] = useState(node.metadata?.publishRecord?.publishedUrl || "");
     const [now, setNow] = useState(() => Date.now());
     const uploadCacheRef = useRef(new Map<string, PublishMedia>());
-    const record = node.metadata?.publishRecord;
+    const record = remixPending || staleVersion ? undefined : node.metadata?.publishRecord;
     const recordId = record?.id || "";
     const recordPublishedUrl = record?.publishedUrl || "";
     const qrExpiresAt = record?.status === "confirmed" ? "" : record?.expiresAt || "";
@@ -91,7 +97,14 @@ export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange
     const unavailableText = channelsError || (channels && !channelReady ? publishChannelReasonText(channel?.reason) : "");
     const expired = record ? record.status !== "confirmed" && publishQrExpired(record, now) : false;
     const draftSnapshot = node.metadata?.publishDraftSnapshot;
-    const draftDirty = isPublishDraftDirty(record, { title: draftTitle, body: draftBody, tags: draftTags, imageNodeIds: draftImageNodeIds }, draftSnapshot);
+    const currentDraft = { title: draftTitle, body: draftBody, tags: draftTags, imageNodeIds: draftImageNodeIds };
+    const draftDirty = isPublishDraftDirty(record, currentDraft, draftSnapshot);
+    const reviewSnapshot = remixReviewKey === undefined ? undefined : JSON.stringify([node.id, remixReviewKey, currentDraft, selectedImageIds, defaultDraft]);
+    const latestReview = useRef(reviewSnapshot);
+    useLayoutEffect(() => {
+        latestReview.current = reviewSnapshot;
+        return () => { latestReview.current = undefined; };
+    }, [reviewSnapshot]);
     const hideQr = Boolean(record && draftDirty && record.status !== "confirmed");
     const stopPointer = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
@@ -163,7 +176,7 @@ export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange
     };
 
     const generate = async () => {
-        if (busy) return;
+        if (busy || remixPending) return;
         if (!channelReady) {
             message.warning(unavailableText || "发布渠道暂不可用");
             return;
@@ -177,17 +190,52 @@ export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange
             message.warning("请至少勾选一张图片");
             return;
         }
-        onChange({ publishStatus: "generating", publishError: undefined });
-        setIssues([]);
+        const checkReview = () => {
+            if (latestReview.current !== reviewSnapshot) throw new Error("定稿版本或发布草稿已变化，请重新确认后生成二维码");
+        };
         try {
+            if (remixReviewKey !== undefined && (selectedImageIds.length !== draftImageNodeIds.length || JSON.stringify(currentDraft) !== JSON.stringify(defaultDraft))) {
+                const accepted = await confirmDraft({
+                    title: "确认发布内容",
+                    stacked: true,
+                    width: "min(560px, calc(100vw - 48px))",
+                    description: (
+                        <div className="max-h-[55vh] space-y-2 overflow-y-auto break-words">
+                            <div>草稿与定稿不同，请核对以下内容后再上传。</div>
+                            <div>标题：{title}</div>
+                            <div className="whitespace-pre-wrap">正文：{draftBody || "无"}</div>
+                            <div>标签：{draftTags.map((tag) => `#${tag}`).join(" ") || "无"}</div>
+                            <div>图片顺序（共 {orderedImages.length} 张）</div>
+                            <div className="grid grid-cols-4 gap-2">
+                                {orderedImages.map((item, index) => (
+                                    <div key={item.nodeId}>
+                                        <img src={item.image.dataUrl} alt={item.title} className="h-20 w-full rounded object-contain" />
+                                        <div className="truncate">{index + 1}. {item.title}</div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ),
+                    confirmText: "确认并上传",
+                    cancelText: "返回编辑",
+                });
+                if (!accepted) return;
+                checkReview();
+            }
+            onChange({ publishStatus: "generating", publishError: undefined });
+            setIssues([]);
             const images: PublishImageInput[] = [];
             for (const [index, item] of orderedImages.entries()) {
                 setUploading({ current: index + 1, total: orderedImages.length });
                 images.push(await uploadOneImage(item, index));
+                checkReview();
             }
             setUploading(null);
-            const input = { title, body: draftBody, tags: draftTags, images, source: "canvas", sourceId: projectId, nodeId: node.id };
+            const sourceId = remixReviewKey ? await remixWorkId(projectId, remixReviewKey) : projectId;
+            checkReview();
+            const input = { title, body: draftBody, tags: draftTags, images, source: remixReviewKey ? "work" : "canvas", sourceId, nodeId: node.id };
             const preflightResult = await preflightPublish(input);
+            checkReview();
             setIssues(preflightResult.preflight.issues);
             if (!preflightResult.preflight.passed) {
                 const firstError = preflightResult.preflight.issues.find((issue) => issue.level === "error")?.message || "发布内容未通过预检";
@@ -196,7 +244,9 @@ export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange
                 return;
             }
             const created = await createPublishRecord(input);
+            checkReview();
             onChange({
+                ...(remixReviewKey !== undefined ? { publishRemixKey: remixReviewKey } : {}),
                 publishDraft: { title, body: draftBody, tags: draftTags, imageNodeIds: selectedImageIds },
                 publishDraftSnapshot: { title, body: draftBody, tags: draftTags, imageNodeIds: selectedImageIds },
                 publishStatus: "idle",
@@ -232,8 +282,8 @@ export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange
     return (
         <div
             data-canvas-no-zoom
-            className="thin-scrollbar max-h-[min(76vh,680px)] w-full overflow-y-auto rounded-2xl border p-4 shadow-2xl backdrop-blur"
-            style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text }}
+            className="thin-scrollbar max-h-[min(76vh,680px)] w-full overflow-y-auto rounded-2xl border p-4 backdrop-blur-lg"
+            style={{ background: theme.toolbar.panel, backgroundImage: theme.toolbar.sheen, boxShadow: theme.shadow.panel, borderColor: theme.toolbar.border, color: theme.node.text }}
             onMouseDown={stopPointer}
             onPointerDown={stopPointer}
             onWheel={stopPointer}
@@ -320,7 +370,9 @@ export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange
                             </div>
                         ) : (
                             <div className="space-y-1.5">
-                                <p className="m-0 text-[10px] leading-4" style={{ color: theme.node.placeholder }}>按图片顺序转存并预检。</p>
+                                <p className="m-0 text-[10px] leading-4" style={{ color: remixPending || node.metadata?.publishRecord ? token.colorWarning : theme.node.placeholder }}>
+                                    {remixPending ? "请先确认整组定稿，再生成二维码。" : node.metadata?.publishRecord ? "定稿版本已变化，请重新生成二维码。" : "按图片顺序转存并预检。"}
+                                </p>
                                 {node.metadata?.publishError ? (
                                     <div className="flex items-start gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] leading-4" style={{ borderColor: theme.node.stroke, color: token.colorError }}>
                                         <CircleAlert className="mt-0.5 size-3 shrink-0" />
@@ -328,7 +380,7 @@ export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange
                                     </div>
                                 ) : null}
                                 {issues.length ? <IssueList issues={issues} /> : null}
-                                <Button type="primary" className="!w-full" loading={generating || uploadBusy} disabled={!channelReady || generating || uploadBusy || confirming || !orderedImages.length} onPointerDown={stopPointer} onMouseDown={stopPointer} onClick={() => void generate()}>
+                                <Button type="primary" className="!w-full" loading={generating || uploadBusy} disabled={remixPending || !channelReady || busy || !orderedImages.length} onPointerDown={stopPointer} onMouseDown={stopPointer} onClick={() => void generate()}>
                                     {generating && !uploadBusy ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
                                     生成二维码
                                 </Button>
@@ -445,7 +497,7 @@ export function CanvasPublishNodePanel({ node, inputs, compact = false, onChange
             <Modal open={qrOpen} onCancel={() => setQrOpen(false)} footer={null} centered width={520} title="抖音扫码发布" destroyOnHidden>
                 <div className="flex flex-col items-center gap-3 py-2">
                     {record && !draftDirty ? <QRCode value={record.qrText} size={400} bordered={false} bgColor="#ffffff" color="#111111" /> : (
-                        <p className="m-0 py-10 text-center text-sm" style={{ color: theme.node.muted }}>内容已修改，当前二维码是旧内容，请重新生成。</p>
+                        <p className="m-0 py-10 text-center text-sm" style={{ color: theme.node.muted }}>{remixPending ? "请先确认整组定稿，再生成二维码。" : "内容已修改，当前二维码是旧内容，请重新生成。"}</p>
                     )}
                     {record && !draftDirty ? <p className="m-0 text-center text-sm text-muted-foreground">抖音 App 扫码 → 编辑页 → 确认发布</p> : null}
                     {record?.mock ? <p className="m-0 text-center text-xs text-amber-500">当前为 MOCK 模式，二维码不会真正打开抖音发布页。</p> : null}

@@ -5,7 +5,8 @@ import { ClipboardCheck, Ellipsis, Eye, RefreshCw, Send, Sparkles } from "lucide
 
 import { canvasThemes } from "@/lib/canvas-theme";
 import { useThemeStore } from "@/stores/use-theme-store";
-import { getRemixRunAction } from "../[id]/lib/canvas-remix-actions";
+import { isRemixFinalized, remixFinalKey } from "../[id]/lib/canvas-source-remix";
+import { getRemixRunAction, remixImageReady, remixPlanApproved } from "../[id]/lib/canvas-remix-actions";
 import type { RemixRun } from "../remix-types";
 import { REMIX_PLACEMENTS } from "../remix-types";
 import { canvasStatusColors } from "../lib/canvas-palette";
@@ -14,6 +15,7 @@ import type { CanvasNodeData } from "../types";
 type CanvasRemixPlanNodeCardProps = {
     node: CanvasNodeData;
     images: CanvasNodeData[];
+    nodes?: CanvasNodeData[];
     isLatest: boolean;
     onOpen: () => void;
     onGenerate: () => void;
@@ -26,7 +28,7 @@ type CanvasRemixPlanNodeCardProps = {
  * 复刻策划节点：把运行状态、文案摘要、配图进度和常用动作放进卡片，
  * 完整策划仍双击打开面板查看。
  */
-export function CanvasRemixPlanNodeCard({ node, images, isLatest, onOpen, onGenerate, onReplan, onPublish, hasPublishNode }: CanvasRemixPlanNodeCardProps) {
+export function CanvasRemixPlanNodeCard({ node, images, nodes = [node, ...images], isLatest, onOpen, onGenerate, onReplan, onPublish, hasPublishNode }: CanvasRemixPlanNodeCardProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const run = node.metadata?.remixRun;
     const stopPointer = (event: { stopPropagation: () => void }) => event.stopPropagation();
@@ -34,15 +36,19 @@ export function CanvasRemixPlanNodeCard({ node, images, isLatest, onOpen, onGene
         return <div className="flex h-full w-full items-center justify-center p-4 text-sm" style={{ color: theme.node.muted }}>复刻运行记录缺失</div>;
     }
     const plan = run.plan;
+    const { inspiration, direction } = run.input.settings;
+    const method = run.input.original ? "原创营销" : inspiration ? "创意借鉴" : "严格复刻";
+    const summary = [direction?.title, inspiration?.aspects.join("、")].filter(Boolean).join(" · ");
     const running = images.some((image) => !image.metadata?.imageTaskUnknown && (image.metadata?.status === "loading" || image.metadata?.status === "stopping"));
-    const completed = images.filter((image) => image.metadata?.status === "success" || image.metadata?.content).length;
-    const status = planStatus(run, images, node, running, completed);
+    const completed = images.filter(remixImageReady).length;
+    const status = planStatus(run, nodes, node, running, completed);
     const statusColor = status.color;
     if (!isLatest) {
         return (
             <div className="flex h-full w-full flex-col gap-2 overflow-hidden p-3.5 text-left" style={{ color: theme.node.text }}>
                 <div className="flex items-center gap-2 text-[10px]">
-                    <span className="rounded-full px-2 py-0.5 font-medium" style={{ background: theme.toolbar.itemHover, color: theme.node.muted }}>历史版本</span>
+                    <span className="rounded-full px-2 py-0.5 font-medium" style={{ background: theme.toolbar.itemHover, color: theme.node.muted }}>历史版本 · {method}</span>
+                    {summary && <span className="truncate" title={summary}>{summary}</span>}
                     <span className="ml-auto tabular-nums" style={{ color: theme.node.placeholder }}>{formatRunTime(run.createdAt)}</span>
                 </div>
                 <div className="line-clamp-2 text-sm font-medium leading-5">{plan?.copy.title || (run.error ? "策划失败" : "正在生成组级策划…")}</div>
@@ -53,8 +59,9 @@ export function CanvasRemixPlanNodeCard({ node, images, isLatest, onOpen, onGene
             </div>
         );
     }
-    const action = getRemixRunAction(run, images, hasPublishNode);
+    const action = getRemixRunAction(run, nodes, hasPublishNode);
     const actionIcon = {
+        finalize: <ClipboardCheck className="size-3.5" />,
         review: <ClipboardCheck className="size-3.5" />,
         generate: <Sparkles className="size-3.5" />,
         retry: <Sparkles className="size-3.5" />,
@@ -62,8 +69,8 @@ export function CanvasRemixPlanNodeCard({ node, images, isLatest, onOpen, onGene
         publish: <Send className="size-3.5" />,
         replan: <RefreshCw className="size-3.5" />,
     }[action.kind];
-    const canReplan = !running && node.metadata?.status !== "loading";
-    const modeLabel = run.input.settings.mode === "content" ? "内容复刻" : REMIX_PLACEMENTS[run.input.settings.placement];
+    const canReplan = !running && run.batch?.status !== "running" && node.metadata?.status !== "loading";
+    const modeLabel = run.input.settings.mode === "marketing" ? `${method} · ${REMIX_PLACEMENTS[run.input.settings.placement]}` : method;
     const marketing = run.input.marketing;
     const target = marketing ? [marketing.workspace.name, marketing.brand?.name, marketing.location?.name, ...marketing.offerings.map((item) => item.name)].filter(Boolean).join(" / ") : "";
 
@@ -79,6 +86,7 @@ export function CanvasRemixPlanNodeCard({ node, images, isLatest, onOpen, onGene
 
             <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[10px]" style={{ color: theme.node.muted }}>
                 <span className="rounded px-1.5 py-0.5" style={{ background: theme.toolbar.itemHover }}>{modeLabel}</span>
+                {summary && <span className="truncate" title={summary}>{summary}</span>}
                 {target ? <span className="truncate">{target}</span> : null}
                 {plan?.copy.tags.length ? <span className="truncate">{plan.copy.tags.map((tag) => `#${tag}`).join(" ")}</span> : null}
             </div>
@@ -97,6 +105,7 @@ export function CanvasRemixPlanNodeCard({ node, images, isLatest, onOpen, onGene
                     size="small"
                     type={action.kind === "view" ? "default" : "primary"}
                     icon={actionIcon}
+                    disabled={action.kind === "replan" && !canReplan}
                     onPointerDown={stopPointer}
                     onMouseDown={stopPointer}
                     onClick={(event) => {
@@ -107,7 +116,7 @@ export function CanvasRemixPlanNodeCard({ node, images, isLatest, onOpen, onGene
                         else onOpen();
                     }}
                 >
-                    {action.label}
+                    {action.kind === "finalize" ? "审核成品" : action.label}
                 </Button>
                 <Dropdown
                     trigger={["click"]}
@@ -121,7 +130,7 @@ export function CanvasRemixPlanNodeCard({ node, images, isLatest, onOpen, onGene
                 >
                     <Button
                         size="small"
-                        aria-label="更多复刻操作"
+                        aria-label={run.input.original ? "更多原创操作" : "更多复刻操作"}
                         icon={<Ellipsis className="size-4" />}
                         onPointerDown={stopPointer}
                         onMouseDown={stopPointer}
@@ -138,10 +147,11 @@ function planStatus(run: RemixRun, images: CanvasNodeData[], node: CanvasNodeDat
     if (node.metadata?.status === "loading") return { label: "策划中", color: canvasStatusColors.loading };
     if (run.error) return { label: "策划失败", color: canvasStatusColors.error };
     if (!run.plan) return { label: "准备中", color: canvasStatusColors.loading };
-    if (running) return { label: "配图生成中", color: canvasStatusColors.loading };
-    if (images.length && completed === images.length) return { label: "已完成", color: canvasStatusColors.success };
-    if (completed) return { label: "部分完成", color: canvasStatusColors.loading };
-    return { label: run.approvedKey ? "已审阅" : "待审阅", color: run.approvedKey ? canvasStatusColors.success : canvasStatusColors.loading };
+    if (running || run.batch?.status === "running") return { label: "配图生成中", color: canvasStatusColors.loading };
+    if (!remixPlanApproved(run) || node.metadata?.status !== "success") return { label: "待策划审核", color: canvasStatusColors.loading };
+    if (isRemixFinalized(run, images)) return { label: "已定稿", color: canvasStatusColors.success };
+    if (remixFinalKey(run, images)) return { label: "待成品审核", color: canvasStatusColors.loading };
+    return { label: completed ? "成品未齐" : "策划已通过", color: canvasStatusColors.loading };
 }
 
 function formatRunTime(value: string) {

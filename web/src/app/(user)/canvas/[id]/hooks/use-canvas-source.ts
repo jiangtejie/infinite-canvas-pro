@@ -2,12 +2,33 @@
 
 import { useCallback, useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
 
-import { parseContentSource } from "@/services/api/content";
+import { parseContentSource, type ContentSource } from "@/services/api/content";
 import { fitSourceNodeSize } from "../../utils/canvas-node-size";
 import type { CanvasConnection, CanvasNodeData, CanvasNodeMetadata } from "../../types";
 import { sourceNodeHasMaterial } from "../lib/canvas-node-meta";
 import { planSourceMaterialSync, pruneSourceDerivedNodes } from "../lib/canvas-source-plan";
 import { errorMessage } from "@/lib/utils";
+
+export function parsedSourceMetadata(value: string, source: ContentSource, warnings: string[]): CanvasNodeMetadata {
+    return {
+        sourceInput: value,
+        sourcePlatform: source.platform || "douyin",
+        sourceStatus: "success",
+        sourceParsing: false,
+        sourceError: undefined,
+        sourceId: source.sourceId,
+        sourceKind: source.kind,
+        sourceTitle: source.title,
+        sourceText: source.text,
+        sourceTags: source.tags,
+        sourceAuthor: source.author?.trim() || "",
+        sourceStats: source.stats ?? null,
+        sourceImages: source.images,
+        sourceVideoUrl: source.videoUrl,
+        sourceCoverUrl: source.coverUrl,
+        sourceWarnings: warnings,
+    };
+}
 
 export type CanvasSourceActionResult = { ok: boolean; reason?: string; removed?: number; blocked?: number; blockedNodeIds?: string[]; needsSync?: boolean; updated?: boolean };
 
@@ -74,7 +95,6 @@ export function useCanvasSource({ nodesRef, connectionsRef, setNodes, setConnect
             if (requestId !== parseRequestRef.current) return { ok: false };
             parseControllerRef.current = null;
             parseSnapshotRef.current = null;
-            const author = source.author?.trim() || "";
             const previousSize = { width: node.width, height: node.height };
             const previewUrl = source.images.find((image) => image.url)?.url || source.coverUrl;
             setNodes((prev) =>
@@ -84,22 +104,7 @@ export function useCanvasSource({ nodesRef, connectionsRef, setNodes, setConnect
                         ...item,
                         metadata: {
                             ...item.metadata,
-                            sourceInput: value,
-                            sourcePlatform: source.platform || "douyin",
-                            sourceStatus: "success",
-                            sourceParsing: false,
-                            sourceError: undefined,
-                            sourceId: source.sourceId,
-                            sourceKind: source.kind,
-                            sourceTitle: source.title,
-                            sourceText: source.text,
-                            sourceTags: source.tags,
-                            sourceAuthor: author,
-                            sourceStats: source.stats ?? null,
-                            sourceImages: source.images,
-                            sourceVideoUrl: source.videoUrl,
-                            sourceCoverUrl: source.coverUrl,
-                            sourceWarnings: warnings,
+                            ...parsedSourceMetadata(value, source, warnings),
                             sourceExpanded: item.metadata?.sourceExpanded === true,
                         },
                     };

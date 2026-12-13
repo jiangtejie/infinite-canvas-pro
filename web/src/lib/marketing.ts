@@ -10,7 +10,7 @@ export type MarketingListing = { workspaceId: string; locationId: string; offeri
 export type MarketingWorkspace = MarketingDetails & { id: string; ownerUserId: string; name: string; industry: string; revision: number; createdAt: string; updatedAt: string; brands: MarketingBrand[]; locations: MarketingLocation[]; offerings: MarketingOffering[]; listings: MarketingListing[] };
 export type MarketingWorkspaceSummary = Pick<MarketingWorkspace, "id" | "ownerUserId" | "name" | "industry" | "revision" | "createdAt" | "updatedAt">;
 export type MarketingScope = "workspace" | "brand" | "location" | "offering";
-export type MarketingSelection = { workspaceId: string; scope: MarketingScope; brandId?: string; locationId?: string; offeringIds?: string[] };
+export type MarketingSelection = { workspaceId: string; scope: MarketingScope; brandId?: string; locationId?: string; offeringIds?: string[]; factIds?: string[]; assetIds?: string[] };
 export type MarketingAssetSnapshot = { assetId: string; role: string; title: string; storageKey: string; width: number; height: number; mimeType: string };
 export type MarketingSnapshotFact = MarketingFact & { scope: "workspace" | "brand" | "location" | "offering" | "listing"; entityId: string; subject: string };
 export type MarketingSnapshot = {
@@ -108,7 +108,38 @@ export function resolveMarketingSelection(workspace: MarketingWorkspace, selecti
 }
 
 export function marketingSelectionAssetIds(workspace: MarketingWorkspace, selection: MarketingSelection) {
-    return [...new Set(resolveMarketingSelection(workspace, selection).details.flatMap((detail) => detail.value.assets.map((asset) => asset.assetId)))];
+    const ids = [...new Set(resolveMarketingSelection(workspace, selection).details.flatMap((detail) => detail.value.assets.map((asset) => asset.assetId)))];
+    return ids.filter(id => !selection.assetIds || selection.assetIds.includes(id));
+}
+
+export function marketingCandidates(workspace: MarketingWorkspace, selection: MarketingSelection, assets: { id: string; title: string }[], now: number) {
+    const { brandId, locationId } = selection;
+    const available = locationId ? availableMarketingOfferings(workspace, locationId) : workspace.offerings;
+    const products = available.filter(item => item.brandId === brandId);
+    const all = resolveMarketingSelection(workspace, { workspaceId: workspace.id, brandId, locationId, scope: locationId ? "location" : products.length ? "offering" : "brand", offeringIds: products.map(p => p.id) });
+    const facts = (items: MarketingFact[]) => items.filter(f => isMarketingFactValid(f, now)).map(({ id, label, value }) => ({ id, label, value }));
+    return {
+        products: products.map(({ id, name, category, description }) => ({ id, name, category, description })),
+        subjects: all.details.map(d => ({ id: d.entityId, name: d.subject, facts: facts(d.value.facts), images: d.value.assets.map(ref => ({ ...ref, title: assets.find(a => a.id === ref.assetId)?.title })) })),
+        listings: all.listings.map(l => ({ offeringId: l.offeringId, highlights: l.highlights, facts: facts(l.facts) })),
+    };
+}
+
+export function matchedSelection(workspace: MarketingWorkspace, base: MarketingSelection, answer: unknown, now: number): MarketingSelection {
+    const invalid = new Error("推荐资料不在当前范围内或格式有误，请重试");
+    if (!answer || typeof answer !== "object") throw invalid;
+    const ids = (key: string): string[] => {
+        const list = (answer as Record<string, unknown>)[key];
+        if (!Array.isArray(list) || list.some(id => typeof id !== "string" || !id) || new Set(list).size !== list.length) throw invalid;
+        return list;
+    };
+    const offeringIds = ids("offeringIds"), factIds = ids("factIds"), assetIds = ids("assetIds");
+    if (offeringIds.length > 10) throw invalid;
+    const selection: MarketingSelection = { workspaceId: base.workspaceId, brandId: base.brandId, locationId: base.locationId, scope: base.locationId ? "location" : offeringIds.length ? "offering" : "brand", offeringIds, factIds, assetIds };
+    const { details, listings } = resolveMarketingSelection(workspace, selection);
+    const valid = [...details.flatMap(d => d.value.facts), ...listings.flatMap(l => l.facts)].filter(f => isMarketingFactValid(f, now));
+    if (factIds.some(id => !valid.some(f => f.id === id)) || marketingSelectionAssetIds(workspace, selection).length !== assetIds.length) throw invalid;
+    return selection;
 }
 
 export function isMarketingFactValid(fact: MarketingFact, now: number) {
@@ -145,7 +176,12 @@ export function compileMarketingSnapshot(workspace: MarketingWorkspace, selectio
 
     const referenceRoles = new Map<string, string[]>();
     details.forEach((detail) => detail.value.assets.forEach((ref) => referenceRoles.set(ref.assetId, [...(referenceRoles.get(ref.assetId) || []), ref.role])));
-    const snapshots = [...referenceRoles].map(([id, roles]): MarketingAssetSnapshot => {
+    const chosenFacts = facts.filter(f => !selection.factIds || selection.factIds.includes(f.id));
+    const chosenImages = [...referenceRoles].filter(([id]) => !selection.assetIds || selection.assetIds.includes(id));
+    if (selection.factIds?.some(id => !chosenFacts.some(f => f.id === id)) || selection.assetIds?.some(id => !referenceRoles.has(id))) throw new Error("选中的资料已失效，请重新选择");
+    if (selection.factIds) normalizedSelection.factIds = selection.factIds;
+    if (selection.assetIds) normalizedSelection.assetIds = selection.assetIds;
+    const snapshots = chosenImages.map(([id, roles]): MarketingAssetSnapshot => {
         const asset = assets.find((item) => item.id === id);
         const role = [...new Set(roles)].join("、");
         const issue = marketingImageIssue(role, asset);
@@ -168,7 +204,7 @@ export function compileMarketingSnapshot(workspace: MarketingWorkspace, selectio
         },
         details: details.map((detail) => ({ scope: detail.scope, entityId: detail.entityId, subject: detail.subject, description: detail.value.description, audience: detail.value.audience, guidance: detail.value.guidance })),
         forbidden: uniqueNonEmpty(details.flatMap((detail) => detail.value.forbidden)),
-        facts,
+        facts: chosenFacts,
         assets: snapshots,
     };
 }

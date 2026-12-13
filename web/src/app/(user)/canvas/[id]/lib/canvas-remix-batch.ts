@@ -1,6 +1,6 @@
 import type { RemixBatchProgress, RemixRun } from "../../remix-types";
 import type { CanvasNodeData } from "../../types";
-import { collectRemixImageNodeIds } from "./canvas-source-remix";
+import { collectPendingRemixRevisionNodeIds, collectRemixImageNodeIds } from "./canvas-source-remix";
 
 export function updateRemixBatch(run: RemixRun, update: Omit<RemixBatchProgress, "id" | "runId">): RemixRun {
     return { ...run, batch: { ...update, id: run.batch?.id || crypto.randomUUID(), runId: run.id } };
@@ -27,15 +27,26 @@ export function pauseRemixBatches(nodes: CanvasNodeData[]) {
         : node);
 }
 
+function emptySlot(metadata: CanvasNodeData["metadata"]) {
+    return !!metadata && (!metadata.status || metadata.status === "idle") && !metadata.content && !metadata.imageTaskId && !metadata.imageTaskUnknown;
+}
+
+function availableSlot(metadata: CanvasNodeData["metadata"], pending: boolean) {
+    return emptySlot(metadata) || (pending && metadata?.status === "success" && !metadata.imageTaskUnknown);
+}
+
 export function remixBatchRemainingNodeIds(run: RemixRun, nodes: CanvasNodeData[]) {
     const batch = run.batch;
-    if (!batch || batch.status === "completed" || batch.status === "failed") return [];
-    const byId = new Map(nodes.map((node) => [node.id, node]));
-    return batch.nodeIds.slice(batch.cursor).filter((id) => {
-        const node = byId.get(id);
-        if (!node || node.metadata?.imageTaskUnknown || node.metadata?.status === "success" || node.metadata?.content) return false;
-        return !["loading", "stopping"].includes(node.metadata?.status || "") || !node.metadata?.imageTaskId;
-    });
+    const byId = new Map(nodes.map((node) => [node.id, node.metadata]));
+    const pending = new Set(collectPendingRemixRevisionNodeIds(run, nodes));
+    if (!batch) return collectRemixImageNodeIds(nodes, run.id).filter(id => availableSlot(byId.get(id), pending.has(id)));
+    return resumeNodeIds(batch, nodes, pending).slice(batch.cursor).filter(id => availableSlot(byId.get(id), pending.has(id)));
+}
+
+function resumeNodeIds(batch: RemixBatchProgress, nodes: CanvasNodeData[], pending: Set<string>) {
+    const submitted = new Set(batch.nodeIds);
+    const available = nodes.filter(node => !submitted.has(node.id) && availableSlot(node.metadata, pending.has(node.id)));
+    return [...batch.nodeIds, ...collectRemixImageNodeIds(available, batch.runId)];
 }
 
 export function remixBatchRetryNodeIds(run: RemixRun, nodes: CanvasNodeData[]) {
@@ -48,29 +59,22 @@ export function remixBatchRetryNodeIds(run: RemixRun, nodes: CanvasNodeData[]) {
             && metadata.remixRole === "image"
             && ["error", "stopped"].includes(metadata.status || "")
             && !metadata.imageTaskUnknown
-            && !metadata.content;
+            && (!metadata.content || collectPendingRemixRevisionNodeIds(run, nodes).includes(id));
     });
 }
 
 export function remixBatchGenerationNodeIds(run: RemixRun, nodes: CanvasNodeData[]) {
     const retryIds = remixBatchRetryNodeIds(run, nodes);
     if (retryIds.length) return retryIds;
-    if (run.batch) return remixBatchRemainingNodeIds(run, nodes);
-    return collectRemixImageNodeIds(nodes, run.id);
+    return remixBatchRemainingNodeIds(run, nodes);
 }
 
 export function collectRemixRunIssues(run: RemixRun, nodes: CanvasNodeData[]) {
     const byId = new Map(nodes.map((node) => [node.id, node]));
     const images = collectRemixImageNodeIds(nodes, run.id);
     const failedNodeIds = remixBatchRetryNodeIds(run, nodes);
-    const failed = new Set(failedNodeIds);
     const unknownNodeIds = images.filter((id) => byId.get(id)?.metadata?.imageTaskUnknown);
-    const unknown = new Set(unknownNodeIds);
-    const remainingNodeIds = images.filter((id) => {
-        const metadata = byId.get(id)?.metadata;
-        if (!metadata || metadata.status === "success" || metadata.content || failed.has(id) || unknown.has(id)) return false;
-        return !["loading", "stopping"].includes(metadata.status || "") || !metadata.imageTaskId;
-    });
+    const remainingNodeIds = remixBatchRemainingNodeIds(run, nodes);
     return { failedNodeIds, unknownNodeIds, remainingNodeIds };
 }
 
@@ -88,19 +92,21 @@ export function remixBatchAttemptCounts(progress: Pick<RemixBatchProgress, "comp
 
 export function reconcileRemixBatchResume(batch: RemixBatchProgress, nodes: CanvasNodeData[]): RemixBatchProgress {
     const byId = new Map(nodes.map((node) => [node.id, node]));
-    const settled = (node?: CanvasNodeData) => Boolean(node && (node.metadata?.imageTaskUnknown || node.metadata?.content || ["success", "error", "stopped"].includes(node.metadata?.status || "")));
+    const run = nodes.find(node => node.metadata?.remixRun?.id === batch.runId)?.metadata?.remixRun;
+    const pending = new Set(run ? collectPendingRemixRevisionNodeIds(run, nodes) : []);
+    const settled = (node?: CanvasNodeData) => Boolean(node && (node.metadata?.imageTaskUnknown || ["error", "stopped"].includes(node.metadata?.status || "") || (!pending.has(node.id) && (node.metadata?.status === "success" || (!node.metadata?.status && node.metadata?.content)))));
     let cursor = Math.min(Math.max(batch.cursor, 0), batch.nodeIds.length);
     while (cursor < batch.nodeIds.length && settled(byId.get(batch.nodeIds[cursor]))) cursor += 1;
     const attempted = batch.nodeIds.slice(0, cursor);
     const completed = attempted.filter((id) => {
         const node = byId.get(id);
-        return node?.metadata?.status === "success" || Boolean(node?.metadata?.content);
+        return !pending.has(id) && !node?.metadata?.imageTaskUnknown && (node?.metadata?.status === "success" || (!node?.metadata?.status && Boolean(node?.metadata?.content)));
     }).length;
     const failedNodeIds = attempted.filter((id) => {
         const node = byId.get(id);
-        return node?.metadata?.status !== "success" && !node?.metadata?.content;
+        return node?.metadata?.status === "error" || node?.metadata?.status === "stopped" || Boolean(node?.metadata?.imageTaskUnknown);
     });
-    return { ...batch, cursor, completed, failed: failedNodeIds.length, failedNodeIds, status: "paused" };
+    return { ...batch, nodeIds: resumeNodeIds(batch, nodes, pending), cursor, completed, failed: failedNodeIds.length, failedNodeIds, status: "paused" };
 }
 
 export function remixBatchResumeBlockReason(run: RemixRun, nodes: CanvasNodeData[]) {

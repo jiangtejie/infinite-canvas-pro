@@ -5,8 +5,18 @@ import type { CanvasBatchRunResult } from "./canvas-batch";
 import { sourceNodeHasMaterial } from "./canvas-node-meta";
 import { remixBatchRetryNodeIds, remixBatchRemainingNodeIds } from "./canvas-remix-batch";
 
+import { isRemixFinalized, remixApprovalKey, remixFinalKey } from "./canvas-source-remix";
+
+export function remixImageReady(node: CanvasNodeData) {
+    return node.metadata?.status === "success" && !node.metadata.imageTaskUnknown && Boolean(node.metadata.content?.trim());
+}
+
+export function remixPlanApproved(run: RemixRun) {
+    return run.binding === "active" && !run.error && !!run.plan && run.approvedKey === remixApprovalKey(run);
+}
+
 export type RemixRunAction = {
-    kind: "review" | "generate" | "retry" | "view" | "publish" | "replan";
+    kind: "finalize" | "review" | "generate" | "retry" | "view" | "publish" | "replan";
     label: string;
 };
 
@@ -14,14 +24,21 @@ export function getRemixRunAction(run: RemixRun, nodes: CanvasNodeData[], hasPub
     const images = nodes.filter((node) => node.metadata?.remixRunId === run.id && node.metadata.remixRole === "image");
     if (images.some((node) => !node.metadata?.imageTaskUnknown && ["loading", "stopping"].includes(node.metadata?.status || ""))) return { kind: "view", label: "查看进度" };
     if (run.binding === "detached") return { kind: "replan", label: "重新策划" };
-    if (!run.plan) return { kind: "view", label: "查看策划" };
+    const planNode = nodes.find((node) => node.metadata?.remixRunId === run.id && node.metadata.remixRole === "plan");
+    if (run.batch?.status === "running") return { kind: "view", label: "查看进度" };
+    if (!run.plan || run.error || run.binding !== "active" || (planNode && planNode.metadata?.status !== "success")) return { kind: "view", label: "查看策划" };
+    if (run.revision?.reviewPending) return { kind: "view", label: "先核查修改影响" };
     const retryIds = remixBatchRetryNodeIds(run, nodes);
     if (retryIds.length) return { kind: "retry", label: `重试失败项（${retryIds.length}）` };
-    const completed = images.length > 0 && images.every((node) => node.metadata?.status === "success" || Boolean(node.metadata?.content));
-    if (completed) return hasPublishNode ? { kind: "publish", label: "去发布" } : { kind: "view", label: "查看策划" };
     const remainingIds = remixBatchRemainingNodeIds(run, nodes);
-    if (remainingIds.length) return { kind: "generate", label: `继续剩余（${remainingIds.length}）` };
-    if (images.length && run.batch) return { kind: "view", label: "查看策划" };
+    if (run.revision && remainingIds.length) return { kind: "generate", label: `生成待更新配图（${remainingIds.length}）` };
+    if (images.length && images.every(remixImageReady)) {
+        if (!remixFinalKey(run.revision ? { ...run, approvedKey: remixApprovalKey(run) } : run, nodes)) return { kind: "view", label: remixPlanApproved(run) ? "查看成品" : "查看策划" };
+        if (!isRemixFinalized(run, nodes)) return { kind: "finalize", label: "确认整组定稿" };
+        return hasPublishNode ? { kind: "publish", label: "去发布" } : { kind: "view", label: "查看成品" };
+    }
+    if (remainingIds.length && (run.batch || remainingIds.length < images.length)) return { kind: "generate", label: `继续剩余（${remainingIds.length}）` };
+    if (images.length && !remainingIds.length) return { kind: "view", label: "查看策划" };
     return { kind: "review", label: "审阅并生成" };
 }
 

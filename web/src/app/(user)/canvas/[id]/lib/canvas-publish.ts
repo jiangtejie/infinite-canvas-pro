@@ -5,7 +5,7 @@ import type { ReferenceImage } from "@/types/image";
 import { buildNodeGenerationInputs } from "../../components/canvas-node-generation";
 import { NODE_DEFAULT_SIZE } from "../../constants";
 import { CanvasNodeType, type CanvasConnection, type CanvasNodeData, type CanvasPublishDraft, type CanvasPublishRecord } from "../../types";
-import { assertRemixRunStructure, collectPublishableRemixImages, collectPublishableRemixRunIds, findRemixRunNode, findSourceRemixTextNode, hasSourceRemixText } from "./canvas-source-remix";
+import { isRemixFinalized, assertRemixRunStructure, collectPublishableRemixImages, collectPublishableRemixRunIds, findRemixRunNode, findSourceRemixTextNode, hasSourceRemixText } from "./canvas-source-remix";
 
 export const PUBLISH_TITLE_LIMIT = 20;
 export const PUBLISH_TAGS_LIMIT = 5;
@@ -176,13 +176,27 @@ export function planSourcePublishNode(nodes: CanvasNodeData[], connections: Canv
     return { upstreamNodeIds, existingPublishNodeId: null, createPosition, connectNodeIds: createPosition ? upstreamNodeIds : [] };
 }
 
-/** 静默补齐复刻发布节点与成功配图连接；保留用户已有草稿、二维码和发布记录。 */
+export function publishRemixReviewKey(node: CanvasNodeData, nodes: CanvasNodeData[], connections: CanvasConnection[]) {
+    const runId = node.metadata?.remixRunId || node.metadata?.publishSourceId;
+    if (!runId) return undefined;
+    try {
+        const run = assertRemixRunStructure(nodes, connections, runId);
+        if (!isRemixFinalized(run, nodes)) return null;
+        const inputs = collectPublishInputs(node.id, nodes, connections);
+        const expected = collectPublishableRemixImages(nodes, runId);
+        if (inputs.textNodeIds.length !== 1 || inputs.textNodeIds[0] !== findSourceRemixTextNode(nodes, runId)?.id || inputs.images.length !== expected.length || inputs.images.some((image, i) => image.nodeId !== expected[i].id)) return null;
+        return run.finalKey!;
+    } catch {
+        return null;
+    }
+}
+
 export function reconcileSourcePublishNodes(nodes: CanvasNodeData[], connections: CanvasConnection[], runIds = collectPublishableRemixRunIds(nodes)) {
     let nextNodes = nodes;
     let nextConnections = connections;
     for (const runId of runIds) {
         try {
-            assertRemixRunStructure(nextNodes, nextConnections, runId);
+            if (!isRemixFinalized(assertRemixRunStructure(nextNodes, nextConnections, runId), nextNodes)) continue;
         } catch {
             continue;
         }
@@ -200,7 +214,7 @@ export function reconcileSourcePublishNodes(nodes: CanvasNodeData[], connections
         const publishNode: CanvasNodeData = {
             id: nanoid(), ...NODE_DEFAULT_SIZE[CanvasNodeType.Publish], type: CanvasNodeType.Publish, title: "发布",
             position: { x: plan.createPosition.x - NODE_DEFAULT_SIZE[CanvasNodeType.Publish].width / 2, y: plan.createPosition.y - NODE_DEFAULT_SIZE[CanvasNodeType.Publish].height / 2 },
-            metadata: { publishSourceId: runId, remixRunId: runId, remixSourceId: run?.input.sourceNodeId, remixRole: "publish" },
+            metadata: { publishSourceId: runId, remixRunId: runId, remixSourceId: run?.input.sourceNodeId || undefined, remixRole: "publish" },
         };
         nextNodes = [...nextNodes, publishNode];
         nextConnections = [...nextConnections, ...plan.connectNodeIds.map((fromNodeId) => ({ id: nanoid(), fromNodeId, toNodeId: publishNode.id }))];
@@ -234,7 +248,7 @@ export async function canvasImageBlob(image: { url?: string; storageKey?: string
 }
 
 /** 后端发布转存只接受 JPG/PNG，WebP、GIF 等格式在浏览器内转码，避免上传被拒。 */
-async function publishImageBlob(blob: Blob): Promise<Blob> {
+export async function publishImageBlob(blob: Blob): Promise<Blob> {
     if (blob.type === "image/jpeg" || blob.type === "image/png") return blob;
     const bitmap = await createImageBitmap(blob).catch(() => {
         throw new Error("图片格式无法解析，请改用 JPG/PNG 后重试");

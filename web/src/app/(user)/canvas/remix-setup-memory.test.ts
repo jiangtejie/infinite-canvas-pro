@@ -4,8 +4,18 @@ import test from "node:test";
 import type { AuthUser } from "@/services/api/auth";
 import { useUserStore } from "@/stores/use-user-store";
 
-import { changeRemixSettingsMode, createInitialRemixSettings, parseRemixSetupMemory, readRemixSetupMemory, REMIX_DEFAULT_GOALS, saveRemixSetupMemory } from "./remix-setup-memory";
+import { projectRemixMemory, changeRemixSettingsMode, createInitialRemixSettings, parseRemixSetupMemory, readRemixSetupMemory, REMIX_DEFAULT_GOALS, saveRemixSetupMemory } from "./remix-setup-memory";
 import type { RemixSkillSelection } from "./remix-types";
+
+test("项目品牌优先于账号历史，不混入上次商品和目标，也不修改原记忆", () => {
+    const memory = parseRemixSetupMemory({ mode: "content", goal: "旧品牌活动", selection: { scope: "offering", workspaceId: "other", brandId: "b", offeringIds: ["o"] } });
+    const brand = { workspaceId: "w", brandId: "a" };
+    const current = projectRemixMemory(memory, brand);
+    assert.deepEqual(current.selection, { ...brand, scope: "brand" });
+    assert.equal(current.mode, "marketing");
+    assert.equal(createInitialRemixSettings(current, { instruction: "", initialSkills: [] }).goal, REMIX_DEFAULT_GOALS.marketing);
+    assert.equal(projectRemixMemory(memory).selection?.brandId, "b");
+});
 
 const selections = [
     { workspaceId: "w", scope: "workspace" },

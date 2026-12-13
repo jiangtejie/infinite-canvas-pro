@@ -9,7 +9,7 @@ import { getInputSummary } from "../lib/canvas-node-builders";
 import { isConnectionFlowing, mutualConnectionLanes } from "../lib/canvas-graph";
 import { sourceExpansionNeedsSync } from "../lib/canvas-source-plan";
 import { collectCollapsedRemixNodeIds, collectSourceRemixHistory, sourceRemixNeedsSync } from "../lib/canvas-source-remix";
-import type { CanvasPublishInputs } from "../lib/canvas-publish";
+import { publishRemixReviewKey, type CanvasPublishInputs } from "../lib/canvas-publish";
 import { ActiveConnectionPath, ConnectionPath } from "../../components/canvas-connections";
 import { CanvasConfigComposer } from "../../components/canvas-config-composer";
 import { CanvasConfigNodePanel } from "../../components/canvas-config-node-panel";
@@ -22,6 +22,7 @@ import { CanvasRemixPlanNodeCard } from "../../components/canvas-remix-plan-node
 import { CanvasSourceNodeCard } from "../../components/canvas-source-node-card";
 import { CanvasSourceNodePanel } from "../../components/canvas-source-node-panel";
 import { CanvasRemixWorkbench } from "../../components/canvas-remix-plan-panel";
+import type { RemixRevisionEdit } from "../lib/canvas-remix-revision";
 import { type NodeGenerationInput } from "../../components/canvas-node-generation";
 import { InfiniteCanvas } from "../../components/infinite-canvas";
 import { CanvasNode } from "../../components/canvas-node";
@@ -141,6 +142,9 @@ export type CanvasStageModel = {
     handleCancelSourceParse: (nodeId: string) => void;
     handleRemixWithAgent: (nodeId: string) => void;
     generateRemixRun: (runId: string) => Promise<unknown>;
+    finalizeRemixRun: (runId: string) => void;
+    reviseRemixRun: (runId: string, edit: RemixRevisionEdit) => void;
+    openRemixImageWorkspace: (runId: string, nodeId: string) => Promise<void>;
     assetInsertPositionRef: RefObject<Position | null>;
     setAssetPickerTab: Dispatch<SetStateAction<AssetPickerTab>>;
     setAssetPickerOpen: Dispatch<SetStateAction<boolean>>;
@@ -267,7 +271,7 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
         handleParseSource,
         handleCancelSourceParse,
         handleRemixWithAgent,
-        generateRemixRun,
+        generateRemixRun, finalizeRemixRun, reviseRemixRun, openRemixImageWorkspace,
         assetInsertPositionRef,
         setAssetPickerTab,
         setAssetPickerOpen,
@@ -340,6 +344,13 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
                 node={panelNode}
                 nodes={nodes}
                 onGenerate={(id) => void generateRemixRun(id)}
+                onFinalize={finalizeRemixRun}
+                onRevise={reviseRemixRun}
+                onContinueImage={openRemixImageWorkspace}
+                onRedo={id => {
+                    const image = nodesRef.current.find(item => item.id === id);
+                    if (image?.metadata?.prompt) void handleGenerateNode(id, "image", image.metadata.prompt);
+                }}
                 onReplan={(sourceId) => { setRevealedRemixRunId(null); handleRemixWithAgent(sourceId); }}
                 onPublish={openRemixPublish}
                 onFocusNode={locateRemixNode}
@@ -356,6 +367,7 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
             <CanvasPublishNodePanel
                 key={panelNode.id}
                 node={panelNode}
+                remixReviewKey={publishRemixReviewKey(panelNode, nodes, connections)}
                 inputs={publishInputsById.get(panelNode.id) || { text: "", textNodeIds: [], images: [] }}
                 compact={compact}
                 onChange={(patch) => handleConfigNodeChange(panelNode.id, patch)}
@@ -395,7 +407,7 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
                 }}
             />
         )
-    ), [nodes, generateRemixRun, handleRemixWithAgent, openRemixPublish, locateRemixNode, closeOverlay, configInputsById, handleConfigNodeChange, publishInputsById, sourceParseEnabled, handleParseSource, handleCancelSourceParse, runningNodeId, mentionReferencesByNodeId, connectedNodesByNodeId, videoFrameOptionsByNodeId, videoResourceOptionsByNodeId, handleNodePromptChange, handleRetryNode, handleGenerateNode, handleStopNode, disconnectNodeReference, startNodeReferenceSelection, setNodeImageSettingsOpen, setToolbarNodeId]);
+    ), [nodes, connections, nodesRef, finalizeRemixRun, reviseRemixRun, openRemixImageWorkspace, generateRemixRun, handleRemixWithAgent, openRemixPublish, locateRemixNode, closeOverlay, configInputsById, handleConfigNodeChange, publishInputsById, sourceParseEnabled, handleParseSource, handleCancelSourceParse, runningNodeId, mentionReferencesByNodeId, connectedNodesByNodeId, videoFrameOptionsByNodeId, videoResourceOptionsByNodeId, handleNodePromptChange, handleRetryNode, handleGenerateNode, handleStopNode, disconnectNodeReference, startNodeReferenceSelection, setNodeImageSettingsOpen, setToolbarNodeId]);
 
     const renderNodeContent = useCallback((contentNode: CanvasNodeData): ReactNode => (
         contentNode.metadata?.sourceMaterialRole === "text" || contentNode.id.endsWith("-material-text") ? (
@@ -415,12 +427,13 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
             />
         ) : contentNode.metadata?.remixRole === "plan" && contentNode.metadata.remixRun ? (
             <CanvasRemixPlanNodeCard
+                nodes={nodes}
                 node={contentNode}
                 isLatest={collectSourceRemixHistory(nodes, contentNode.metadata!.remixRun!.input.sourceNodeId)[0]?.runId === contentNode.metadata!.remixRun!.id}
                 images={nodes.filter((node) => node.metadata?.remixRunId === contentNode.metadata?.remixRun?.id && node.metadata?.remixRole === "image")}
                 onOpen={() => openRemixWorkbench(contentNode.id)}
                 onGenerate={() => void generateRemixRun(contentNode.metadata!.remixRun!.id)}
-                onReplan={() => { setRevealedRemixRunId(null); handleRemixWithAgent(contentNode.metadata!.remixRun!.input.sourceNodeId); }}
+                onReplan={() => { setRevealedRemixRunId(null); handleRemixWithAgent(contentNode.metadata!.remixRun!.input.original ? contentNode.id : contentNode.metadata!.remixRun!.input.sourceNodeId); }}
                 hasPublishNode={nodes.some((node) => node.metadata?.remixRunId === contentNode.metadata?.remixRun?.id && node.metadata?.remixRole === "publish")}
                 onPublish={() => openRemixPublish(contentNode.metadata!.remixRun!.id)}
             />
@@ -574,7 +587,7 @@ export function CanvasStageLayer({ model }: { model: CanvasStageModel }) {
                                         to={to}
                                         active={active}
                                         dimmed={focusDim ? !focusDim.connectionIds.has(connection.id) : false}
-                                        flowing={active || isConnectionFlowing(from, to)}
+                                        flowing={isConnectionFlowing(from, to)}
                                         lane={connectionLanes.get(connection.id) ?? 0}
                                         onSelect={selectConnection}
                                         onContextMenu={openConnectionMenu}

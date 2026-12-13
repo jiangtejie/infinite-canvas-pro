@@ -27,6 +27,7 @@ export const DEFAULT_CANVAS_SIDE_PANEL: CanvasSidePanelState = { open: false, wi
 export const DEFAULT_CANVAS_AGENT_PANEL: CanvasSidePanelState = { open: false, width: 464 };
 
 export type CanvasProject = {
+    projectBrand?: { workspaceId: string; brandId: string };
     id: string;
     title: string;
     createdAt: string;
@@ -66,7 +67,7 @@ type CanvasStore = {
     loadProject: (id: string) => Promise<CanvasProject | null>;
     renameProject: (id: string, title: string) => Promise<void>;
     deleteProjects: (ids: string[]) => void;
-    updateProject: (id: string, patch: Partial<Pick<CanvasProject, "nodes" | "connections" | "chatSessions" | "activeChatId" | "agentConfig" | "autoTitlePending" | "backgroundMode" | "showImageInfo" | "showConnections" | "viewport" | "sidePanel" | "agentPanel" | "pendingAgentRequest" | "domain" | "film" | "comic">>) => void;
+    updateProject: (id: string, patch: Partial<Pick<CanvasProject, "nodes" | "connections" | "chatSessions" | "activeChatId" | "agentConfig" | "autoTitlePending" | "backgroundMode" | "showImageInfo" | "showConnections" | "viewport" | "sidePanel" | "agentPanel" | "pendingAgentRequest" | "projectBrand" | "domain" | "film" | "comic">>) => void;
     syncWithRemote: (token: string, syncEnabled: boolean) => Promise<void>;
     setSyncEnabled: (enabled: boolean) => void;
     retrySave: () => void;
@@ -251,7 +252,8 @@ const canvasStorage: PersistStorage<CanvasStore> = {
                     (project) => !remoteIds.has(project.id) && isLoadedProject(project),
                 );
                 if (localOnly.length && accountCanvasSyncEnabled) {
-                    await syncCanvasProjects(token, localOnly).catch(() => undefined);
+                    // 上传不阻塞 hydration：网络慢时先按本地数据进画布，后台补传。
+                    void syncCanvasProjects(token, localOnly).catch(() => undefined);
                 }
 
                 const projects = remoteSummaries.length

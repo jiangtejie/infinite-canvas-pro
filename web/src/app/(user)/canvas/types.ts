@@ -354,6 +354,7 @@ export type CanvasNodeMetadata = {
     remixIndex?: number;
     remixSourceId?: string;
     publishSourceId?: string;
+    publishRemixKey?: string;
     publishDraft?: CanvasPublishDraft;
     publishDraftSnapshot?: CanvasPublishDraft;
     publishRecord?: CanvasPublishRecord;

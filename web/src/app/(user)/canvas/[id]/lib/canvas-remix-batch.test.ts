@@ -78,6 +78,21 @@ test("有失败项时优先只重试失败图片，排除成功、未知和可�
     assert.deepEqual(getRemixReviewImages(current, nodes, remixBatchGenerationNodeIds(current, nodes)).map((item) => item.id), ["n2", "n5"]);
 });
 
+test("单张试生成后只补空位，暂停续跑也不重复在途、未知与成功项", () => {
+    const nodes = [
+        imageNode("n1", { status: "success", content: "blob:one" }), imageNode("n2", { status: "loading" }),
+        imageNode("n3", { status: "stopping" }), imageNode("n4", { imageTaskUnknown: true }),
+        imageNode("n5", { imageTaskId: "pending" }), imageNode("n6", { status: "idle" }),
+    ];
+    assert.deepEqual(remixBatchGenerationNodeIds(run, nodes), ["n6"]);
+    const paused = updateRemixBatch(run, { ...update, nodeIds: nodes.map(item => item.id), status: "paused" });
+    assert.deepEqual(remixBatchGenerationNodeIds(paused, nodes), ["n6"]);
+    const trial = updateRemixBatch(run, { ...update, nodeIds: ["n1"], status: "completed" });
+    assert.deepEqual(remixBatchGenerationNodeIds(trial, nodes), ["n6"]);
+    const resumed = reconcileRemixBatchResume(trial.batch!, nodes);
+    assert.deepEqual(resumed.nodeIds.slice(resumed.cursor), ["n6"]);
+});
+
 test("首次审阅不排除已有结果，继续批次只审阅实际待提交槽位", () => {
     const nodes = [imageNode("n1", { status: "success", content: "blob:one" }), imageNode("n2", {}), imageNode("n3", { imageTaskUnknown: true })];
     assert.deepEqual(getRemixReviewImages(run, nodes).map((item) => item.id), ["n1", "n2", "n3"]);
@@ -91,6 +106,15 @@ test("首次审阅不排除已有结果，继续批次只审阅实际待提交�
 function imageNode(id: string, metadata: CanvasNodeData["metadata"]): CanvasNodeData {
     return node(id, { remixRunId: run.id, remixRole: "image", prompt: `p-${id}`, ...metadata });
 }
+
+test("试生成后续跑与确认范围一致，旧图不算完成", () => {
+    const trial = updateRemixBatch({ ...run, revision: { dirtyNodeIds: ["n2"], baselineByNodeId: { n2: "old" } } }, { ...update, nodeIds: ["n1"], status: "completed" });
+    const nodes = [node("plan", { remixRun: trial }), imageNode("n1", { status: "success", content: "first" }), imageNode("n2", { status: "success", content: "old" })];
+    const resumed = reconcileRemixBatchResume(trial.batch!, nodes);
+    assert.deepEqual(resumed.nodeIds.slice(resumed.cursor), ["n2"]);
+    assert.deepEqual(collectRemixRunIssues(trial, nodes).remainingNodeIds, ["n2"]);
+    assert.equal(reconcileRemixBatchResume(resumed, nodes).completed, 1);
+});
 
 test("没有失败项时继续未提交槽位，不把未知任务当成重试目标", () => {
     const batch = updateRemixBatch(run, { nodeIds: ["n1", "n2", "n3"], cursor: 1, completed: 1, failed: 0, failedNodeIds: [], status: "paused" }).batch!;
@@ -116,7 +140,7 @@ test("工作台区分失败、未知与未提交项，排除成功和恢复中�
     assert.deepEqual(collectRemixRunIssues(run, nodes), {
         failedNodeIds: ["n2"],
         unknownNodeIds: ["n4"],
-        remainingNodeIds: ["n5", "n6"],
+        remainingNodeIds: ["n5"],
     });
 });
 

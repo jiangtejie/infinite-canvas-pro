@@ -8,6 +8,7 @@ import { RemixGenerationSummary } from "../../components/canvas-remix-plan-panel
 import type { RemixRun, SourceRemixPlan } from "../../remix-types";
 import { CanvasNodeType, type CanvasNodeData } from "../../types";
 import { getRemixAgentGenerationResult, getRemixReviewImages, getRemixRunAction, sourceRemixActionVisible } from "./canvas-remix-actions";
+import { remixApprovalKey, remixCopyText, remixFinalKey } from "./canvas-source-remix";
 import type { CanvasBatchRunResult } from "./canvas-batch";
 
 const plan: SourceRemixPlan = {
@@ -63,10 +64,22 @@ test("未知任务不会触发再次生成，运行卡回到查看策划", () =>
     assert.deepEqual(getRemixRunAction(current, [image("n1", { imageTaskUnknown: true })], false), { kind: "view", label: "查看策划" });
 });
 
-test("全部完成后运行卡只提供去发布；发布节点缺失时查看策划", () => {
-    const nodes = [image("n1", { status: "success", content: "blob:one" })];
-    assert.deepEqual(getRemixRunAction(run, nodes, true), { kind: "publish", label: "去发布" });
-    assert.deepEqual(getRemixRunAction(run, nodes, false), { kind: "view", label: "查看策划" });
+test("成品齐全后需先定稿，只有当前定稿且存在发布节点才能发布", () => {
+    const copy: CanvasNodeData = { ...image("copy"), type: CanvasNodeType.Text, metadata: { remixRole: "copy", remixRunId: run.id, content: remixCopyText(plan) } };
+    const nodes = [image("n1", { remixIndex: 1, status: "success", content: "blob:one" }), copy];
+    const approved = { ...run, approvedKey: remixApprovalKey(run) };
+    const finalKey = remixFinalKey(approved, nodes);
+    assert.ok(finalKey);
+    const finalized = { ...approved, finalKey };
+    assert.equal(getRemixRunAction(approved, nodes, true).kind, "finalize");
+    assert.equal(getRemixRunAction({ ...approved, finalKey: "old" }, nodes, true).kind, "finalize");
+    assert.deepEqual(getRemixRunAction(finalized, nodes, true), { kind: "publish", label: "去发布" });
+    assert.equal(getRemixRunAction(finalized, nodes, false).kind, "view");
+    assert.equal(getRemixRunAction(finalized, [nodes[0]], true).kind, "view");
+    assert.equal(getRemixRunAction(finalized, [copy, image("n1", { remixIndex: 1, status: "success", content: "blob:two" })], true).kind, "finalize");
+    for (const current of [run, { ...finalized, approvedKey: "old" }]) {
+        assert.ok(!["publish", "finalize"].includes(getRemixRunAction(current, nodes, true).kind));
+    }
 });
 
 test("脱离资料绑定的运行只提供重新策划", () => {
@@ -88,6 +101,15 @@ test("只有已解析且未在解析中的素材源显示复刻入口", () => {
 
 const batchResult = (patch: Partial<CanvasBatchRunResult> = {}): CanvasBatchRunResult => ({
     status: "success", total: 1, completed: 1, failed: 0, failedNodeIds: [], nodeIds: ["n1"], completedNodeIds: [], ...patch,
+});
+
+test("原创首张确认不误称重做或复刻", () => {
+    const original = { ...run, input: { ...run.input, original: { goal: "新品", count: 2 }, sourceNodeId: "" } };
+    const html = renderToStaticMarkup(createElement(RemixGenerationSummary, {
+        scopes: [{ run: original, images: [image("n1", { remixIndex: 1, status: "idle" })] }], count: 1, model: "image-model", credits: 0,
+    }));
+    assert.match(html, /本次生成 · 第 1 张 封面/);
+    assert.doesNotMatch(html, /重做|复刻/);
 });
 
 test("单图生成确认使用复刻槽位的真实序号和角色", () => {

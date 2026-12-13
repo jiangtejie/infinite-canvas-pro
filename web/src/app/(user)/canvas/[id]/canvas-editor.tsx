@@ -20,7 +20,7 @@ import { requestFilmConsistencyReview } from "@/app/(user)/film/utils/film-ai-co
 import { FILM_IMAGE_REFERENCE_LIMIT } from "@/app/(user)/film/utils/film-shot-generation";
 import { clampFilmVideoDuration, filmVideoAspect, filmVideoReferenceLimit } from "@/app/(user)/film/utils/film-video-limits";
 import { filmVideoTaskRef } from "@/app/(user)/film/utils/film-video-task";
-import { resolveMediaUrl, uploadMediaFile, uploadRemoteMediaToServer } from "@/services/file-storage";
+import { downloadRemoteMedia, resolveMediaUrl, uploadMediaFile, uploadRemoteMediaToServer } from "@/services/file-storage";
 import { nanoid } from "nanoid";
 import { getDataUrlByteSize, readImageMeta } from "@/lib/image-utils";
 import { canvasThemes, type CanvasBackgroundMode } from "@/lib/canvas-theme";
@@ -88,9 +88,15 @@ import { useFilmShotBatch } from "./hooks/use-film-shot-batch";
 import { useFilmBeatTasks } from "./hooks/use-film-beat-tasks";
 import { useFilmAssetProduction } from "./hooks/use-film-asset-production";
 import { useCanvasRemix } from "./hooks/use-canvas-remix";
+import { readOriginalSetup } from "./lib/marketing-original";
 import { collectBatchTargetNodeIds } from "./lib/canvas-batch";
-import { planSourcePublishNode, reconcileSourcePublishNodes } from "./lib/canvas-publish";
-import { collectPublishableRemixImages, findRemixRunNode, findSourceRemixTextNode, hasSourceRemixText } from "./lib/canvas-source-remix";
+import { reconcileSourcePublishNodes } from "./lib/canvas-publish";
+import { currentAccountId } from "@/lib/account-storage";
+import { createRemixImageHandoff, readRemixImageHandoff, remixImageWorkspaceHref, resolveRemixImageMedia } from "@/lib/remix-image-handoff";
+import { captureRemixImageTarget, forkRemixImageReturn, validateRemixImageTarget } from "./lib/canvas-remix-image-handoff";
+import { archiveWork } from "@/lib/remix-works";
+import { assertRemixRunStructure, collectPublishableRemixImages, findRemixRunNode, remixApprovalKey, remixFinalKey } from "./lib/canvas-source-remix";
+import { forkRemixRevision, type RemixRevisionEdit } from "./lib/canvas-remix-revision";
 import { remixBatchGenerationNodeIds, remixBatchResumeBlockReason, remixBatchRetryNodeIds } from "./lib/canvas-remix-batch";
 import type { RemixRunGenerationResult } from "./lib/canvas-remix-actions";
 import { useCanvasAgentExecutor } from "./hooks/use-canvas-agent-executor";
@@ -503,6 +509,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
     });
 
     const { runningNodeId, setRunningNodeId, runningRequestRef, submitNodeTask, isNodeTaskActive, handleStopNode, abortNodePolling } = useCanvasTaskSystem({
+        projectId,
         projectLoaded,
         nodesRef,
         nodeTaskRunsRef,
@@ -544,51 +551,68 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                 return;
             }
             const resetNodes = resetInterruptedGeneration(project.nodes);
-            const previewKeys = new Set(
-                resetNodes
-                    .filter((node) => isCanvasImageNodeType(node.type))
-                    .map((node) => `canvas-node:${projectId}:${node.id}`),
-            );
-            void deleteUnusedImagePreviews(`canvas-node:${projectId}:`, previewKeys);
-            await Promise.all(
-                resetNodes.map((node) => {
-                    if (!isCanvasImageNodeType(node.type)) return undefined;
-                    const content = node.metadata?.content || "";
-                    const storageKey = node.metadata?.storageKey;
-                    const source = `${node.metadata?.primaryImageId || ""}:${node.metadata?.imageTaskResultId || ""}:${storageKey || content}`;
-                    return ensureImagePreview(`canvas-node:${projectId}:${node.id}`, content, storageKey, source, true);
-                }),
-            );
-            const restoredNodes = recoverFilmAnalysisNodes(await hydrateCanvasImages(resetNodes));
-            const restoredConnections = project.connections;
-            for (const node of restoredNodes) {
-                const id = node.metadata?.clientTaskId;
-                if (!id) continue;
-                const run: CanvasNodeTaskRun = { id, controller: new AbortController(), backend: node.metadata?.taskBackend };
-                nodeTaskRunsRef.current.set(node.id, run);
-                nodeTaskRunsRef.current.set(`${node.id}:${id}`, run);
+            try {
+                const previewKeys = new Set(
+                    resetNodes
+                        .filter((node) => isCanvasImageNodeType(node.type))
+                        .map((node) => `canvas-node:${projectId}:${node.id}`),
+                );
+                void deleteUnusedImagePreviews(`canvas-node:${projectId}:`, previewKeys);
+                await Promise.all(
+                    resetNodes.map((node) => {
+                        if (!isCanvasImageNodeType(node.type)) return undefined;
+                        const content = node.metadata?.content || "";
+                        const storageKey = node.metadata?.storageKey;
+                        const source = `${node.metadata?.primaryImageId || ""}:${node.metadata?.imageTaskResultId || ""}:${storageKey || content}`;
+                        return ensureImagePreview(`canvas-node:${projectId}:${node.id}`, content, storageKey, source, true);
+                    }),
+                );
+                // 媒体恢复失败时保留原节点，不能让单个坏节点把整页卡在加载态。
+                const restoredNodes = recoverFilmAnalysisNodes(await hydrateCanvasImages(resetNodes).catch(() => resetNodes));
+                const restoredConnections = project.connections;
+                for (const node of restoredNodes) {
+                    const id = node.metadata?.clientTaskId;
+                    if (!id) continue;
+                    const run: CanvasNodeTaskRun = { id, controller: new AbortController(), backend: node.metadata?.taskBackend };
+                    nodeTaskRunsRef.current.set(node.id, run);
+                    nodeTaskRunsRef.current.set(`${node.id}:${id}`, run);
+                }
+                const restoredSessions = syncAssistantReferences(project.chatSessions || [], restoredNodes, true);
+                setNodes(restoredNodes);
+                setConnections(restoredConnections);
+                setChatSessions(restoredSessions);
+                setActiveChatId(project.activeChatId || null);
+                setAgentConfig(project.agentConfig || null);
+                setBackgroundMode(project.backgroundMode);
+                setShowImageInfo(project.showImageInfo || false);
+                setShowConnections(project.showConnections !== false);
+                // 视口和面板只存在本机，避免平移/缩放触发整份画布保存。
+                const prefs = await loadCanvasPrefs(projectId);
+                const restoredViewport = prefs?.viewport || project.viewport;
+                didInitialCenterRef.current = restoredNodes.length > 0 || restoredViewport.x !== 0 || restoredViewport.y !== 0 || restoredViewport.k !== 1;
+                setViewport(restoredViewport);
+                setSidePanel(prefs?.sidePanel || project.sidePanel || DEFAULT_CANVAS_SIDE_PANEL);
+                const restoredAgentPanel = prefs?.agentPanel || project.agentPanel || DEFAULT_CANVAS_AGENT_PANEL;
+                setAgentPanel(restoredAgentPanel);
+                setAssistantLayout({ ...DEFAULT_CANVAS_ASSISTANT_LAYOUT, ...(prefs?.assistantFrame || {}) });
+                setAssistantMounted(restoredAgentPanel.open);
+                resetHistory(restoredNodes, restoredConnections, project.backgroundMode, project.showImageInfo || false);
+                setProjectLoaded(true);
+            } catch (error) {
+                if (canceled) return;
+                // 兜底：恢复异常时按原始项目数据进入，避免永远停在加载页。
+                console.error("恢复画布失败，按原始项目数据进入", error);
+                setNodes(resetNodes);
+                setConnections(project.connections);
+                setChatSessions(project.chatSessions || []);
+                setActiveChatId(project.activeChatId || null);
+                setAgentConfig(project.agentConfig || null);
+                setBackgroundMode(project.backgroundMode);
+                setShowImageInfo(project.showImageInfo || false);
+                setShowConnections(project.showConnections !== false);
+                setViewport(project.viewport);
+                setProjectLoaded(true);
             }
-            const restoredSessions = syncAssistantReferences(project.chatSessions || [], restoredNodes, true);
-            setNodes(restoredNodes);
-            setConnections(restoredConnections);
-            setChatSessions(restoredSessions);
-            setActiveChatId(project.activeChatId || null);
-            setAgentConfig(project.agentConfig || null);
-            setBackgroundMode(project.backgroundMode);
-            setShowImageInfo(project.showImageInfo || false);
-            setShowConnections(project.showConnections !== false);
-            // 视口和面板只存在本机，避免平移/缩放触发整份画布保存。
-            const prefs = await loadCanvasPrefs(projectId);
-            const restoredViewport = prefs?.viewport || project.viewport;
-            didInitialCenterRef.current = restoredNodes.length > 0 || restoredViewport.x !== 0 || restoredViewport.y !== 0 || restoredViewport.k !== 1;
-            setViewport(restoredViewport);
-            setSidePanel(prefs?.sidePanel || project.sidePanel || DEFAULT_CANVAS_SIDE_PANEL);
-            const restoredAgentPanel = prefs?.agentPanel || project.agentPanel || DEFAULT_CANVAS_AGENT_PANEL;
-            setAgentPanel(restoredAgentPanel);
-            setAssistantLayout({ ...DEFAULT_CANVAS_ASSISTANT_LAYOUT, ...(prefs?.assistantFrame || {}) });
-            setAssistantMounted(restoredAgentPanel.open);
-            resetHistory(restoredNodes, restoredConnections, project.backgroundMode, project.showImageInfo || false);
-            setProjectLoaded(true);
         };
         void restore();
         return () => {
@@ -1774,10 +1798,19 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         [message, openOverlay, selectOnly, setSelectedConnectionId],
     );
 
-    const downloadNodeImage = useCallback((node: CanvasNodeData) => {
+    const downloadNodeImage = useCallback(async (node: CanvasNodeData) => {
         if ((!isCanvasImageNodeType(node.type) && node.type !== CanvasNodeType.Video && node.type !== CanvasNodeType.Audio) || !node.metadata?.content) return;
-        saveAs(node.metadata.content, `canvas-${node.type}-${node.id}.${node.type === CanvasNodeType.Video ? "mp4" : node.type === CanvasNodeType.Audio ? audioExtension(node.metadata.mimeType) : imageExtension(node.metadata.content)}`);
-    }, []);
+        const filename = `canvas-${node.type}-${node.id}.${node.type === CanvasNodeType.Video ? "mp4" : node.type === CanvasNodeType.Audio ? audioExtension(node.metadata.mimeType) : imageExtension(node.metadata.content)}`;
+        try {
+            const url = await resolveMediaUrl(node.metadata.storageKey, node.metadata.content);
+            if (!url) throw new Error("媒体已失效，请重新生成或重新上传");
+            const blob = await downloadRemoteMedia(url);
+            saveAs(blob, filename);
+            message.success("已开始下载");
+        } catch (error) {
+            message.error(toErrorMessage(error, "下载失败，媒体已失效或不可用"));
+        }
+    }, [message]);
 
     const disconnectNodeReference = useCallback((fromNodeId: string, toNodeId: string) => {
         setConnections((prev) => prev.filter((connection) => connection.fromNodeId !== fromNodeId || connection.toNodeId !== toNodeId));
@@ -1997,38 +2030,122 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
         onBatchProgress: updateBatchProgress,
     });
 
-    const createSourcePublishNode = useCallback((sourceId: string): string | null => {
-        const currentNodes = nodesRef.current;
-        const currentConnections = connectionsRef.current;
-        const publishableImages = collectPublishableRemixImages(currentNodes, sourceId);
-        if (!publishableImages.length) {
-            message.warning("还没有生成成功的复刻配图，无法创建发布节点");
-            return null;
+    const reviseRemixRun = useCallback((runId: string, edit: RemixRevisionEdit) => {
+        const run = assertRemixRunStructure(nodesRef.current, connectionsRef.current, runId);
+        if (run.input.ownerId !== currentAccountId()) throw new Error("账号已切换，请重新打开方案");
+        const next = forkRemixRevision({ nodes: nodesRef.current, connections: connectionsRef.current, runId, newRunId: nanoid(), edit });
+        nodesRef.current = next.nodes;
+        connectionsRef.current = next.connections;
+        setNodes(next.nodes);
+        setConnections(next.connections);
+        selectMany([next.planNodeId]);
+        showRemixPlan(next.planNodeId);
+    }, [nodesRef, connectionsRef, setNodes, setConnections, selectMany, showRemixPlan]);
+
+    const remixImageScope = useCallback(() => ({
+        ownerId: currentAccountId(), projectId, nodes: nodesRef.current, connections: connectionsRef.current,
+    }), [projectId, nodesRef, connectionsRef]);
+    const openRemixImageWorkspace = useCallback(async (runId: string, nodeId: string) => {
+        try {
+            const scope = remixImageScope();
+            const target = captureRemixImageTarget({ ...scope, runId, nodeId });
+            const image = scope.nodes.find(node => node.id === nodeId)!.metadata!;
+            await freshRun(runId);
+            validateRemixImageTarget(remixImageScope(), target);
+            updateProject(projectId, { nodes: nodesRef.current, connections: connectionsRef.current });
+            await useCanvasStore.getState().saveProjectNow(projectId);
+            validateRemixImageTarget(remixImageScope(), target);
+            const { id } = await createRemixImageHandoff({ target, media: {
+                content: image.content, storageKey: image.storageKey, width: image.naturalWidth,
+                height: image.naturalHeight, bytes: image.bytes, mimeType: image.mimeType,
+            } });
+            validateRemixImageTarget(remixImageScope(), target);
+            router.push(remixImageWorkspaceHref(id));
+        } catch (error) {
+            message.warning(toErrorMessage(error, "无法打开图片修改工作台"));
         }
-        const textNode = findSourceRemixTextNode(currentNodes, sourceId);
-        const plan = planSourcePublishNode(currentNodes, currentConnections, sourceId, hasSourceRemixText(textNode) ? textNode!.id : null, publishableImages.map((node) => node.id));
-        const existingPublishNodeId = plan.existingPublishNodeId;
-        if (existingPublishNodeId) {
-            if (plan.connectNodeIds.length) {
-                setConnections((prev) => [...prev, ...plan.connectNodeIds.map((fromNodeId) => ({ id: nanoid(), fromNodeId, toNodeId: existingPublishNodeId }))]);
+    }, [remixImageScope, freshRun, updateProject, projectId, nodesRef, connectionsRef, router, message]);
+
+    useEffect(() => {
+        if (!projectLoaded) return;
+        const url = new URL(window.location.href);
+        const id = url.searchParams.get("imageReturn");
+        if (!id) return;
+        let canceled = false;
+        const adopt = async () => {
+            try {
+                const handoff = await readRemixImageHandoff(id);
+                if (canceled) return;
+                url.searchParams.delete("imageReturn");
+                window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+                if (!handoff?.selected) throw new Error("未找到当前账号的回传结果");
+                const { target } = handoff;
+                validateRemixImageTarget(remixImageScope(), target);
+                const selected = await resolveRemixImageMedia(handoff.selected, target.ownerId);
+                if (canceled) return;
+                validateRemixImageTarget(remixImageScope(), target);
+                const accepted = await confirm({
+                    title: "将所选图片采用到新版本？",
+                    description: "只替换原制作项的一张图，不发起生成。旧版本和定稿保留，新版本需重新确认；不采用时可在图片历史继续创作。",
+                    confirmText: "采用到新版本",
+                });
+                if (!accepted || canceled) return;
+                await freshRun(target.runId);
+                if (canceled) return;
+                const scope = remixImageScope();
+                const project = useCanvasStore.getState().projects.find(item => item.id === projectId);
+                if (!project || project.loaded === false) throw new Error("原画布项目已不可用");
+                if (project.nodes !== scope.nodes || project.connections !== scope.connections) {
+                    validateRemixImageTarget({ ...scope, nodes: project.nodes, connections: project.connections }, target);
+                }
+                const next = forkRemixImageReturn({ ...scope, target, selected, newRunId: nanoid() });
+                updateProject(projectId, { nodes: next.nodes, connections: next.connections });
+                nodesRef.current = next.nodes;
+                connectionsRef.current = next.connections;
+                setNodes(next.nodes);
+                setConnections(next.connections);
+                selectMany([next.planNodeId]);
+                showRemixPlan(next.planNodeId);
+                message.success("已采用所选配图，请重新确认成品");
+            } catch (error) {
+                if (!canceled) message.warning(`${toErrorMessage(error, "无法采用回传图片")}。可在图片历史继续创作。`);
             }
-            selectOnly(existingPublishNodeId);
-            setSelectedConnectionId(null);
-            openOverlay({ kind: "prompt", nodeId: existingPublishNodeId });
-            message.success(plan.connectNodeIds.length ? "已复用发布节点并补齐复刻素材连接" : "已打开发布节点");
-            return existingPublishNodeId;
+        };
+        void adopt();
+        return () => { canceled = true; };
+    }, [projectLoaded, projectId, remixImageScope, confirm, freshRun, updateProject, nodesRef, connectionsRef, setNodes, setConnections, selectMany, showRemixPlan, message]);
+
+    const finalizingRuns = useRef(new Set<string>());
+    const finalizeRemixRun = useCallback(async (runId: string) => {
+        if (finalizingRuns.current.has(runId)) return;
+        finalizingRuns.current.add(runId);
+        try {
+            const before = assertRemixRunStructure(nodesRef.current, connectionsRef.current, runId);
+            const reviewed = (run: typeof before) => run.revision ? { ...run, approvedKey: remixApprovalKey(run) } : run;
+            const finalKey = remixFinalKey(reviewed(before), nodesRef.current);
+            if (!finalKey) throw new Error("请先审阅策划并完成全部配图");
+            const run = await freshRun(runId);
+            const owner = run.input.ownerId;
+            const checkCurrent = () => {
+                if (currentAccountId() !== owner) throw new Error("账号已切换，请重新确认");
+                const latest = assertRemixRunStructure(nodesRef.current, connectionsRef.current, runId);
+                if (finalKey !== remixFinalKey(reviewed(latest), nodesRef.current)) throw new Error("图文已变化，请重新确认");
+            };
+            checkCurrent();
+            const images = collectPublishableRemixImages(nodesRef.current, runId);
+            await archiveWork(owner, finalKey, {
+                projectId, projectTitle: currentProject?.title || "未命名画布", ...run.plan!.copy,
+            }, images.map(image => ({ storageKey: image.metadata?.storageKey, content: image.metadata?.content })), checkCurrent);
+            checkCurrent();
+            setNodes(prev => prev.map(node => node.metadata?.remixRun?.id === runId && remixFinalKey(reviewed(node.metadata.remixRun), prev) === finalKey
+                ? { ...node, metadata: { ...node.metadata, remixRun: { ...reviewed(node.metadata.remixRun), finalKey } } } : node));
+            message.success("已定稿并保存到我的作品");
+        } catch (error) {
+            message.error(toErrorMessage(error, "定稿失败"));
+        } finally {
+            finalizingRuns.current.delete(runId);
         }
-        if (!plan.createPosition) return null;
-        const run = findRemixRunNode(currentNodes, sourceId)?.metadata?.remixRun;
-        const publishNode = createCanvasNode(CanvasNodeType.Publish, plan.createPosition, { publishSourceId: sourceId, remixRunId: sourceId, remixSourceId: run?.input.sourceNodeId, remixRole: "publish" });
-        setNodes((prev) => [...prev, publishNode]);
-        setConnections((prev) => [...prev, ...plan.connectNodeIds.map((fromNodeId) => ({ id: nanoid(), fromNodeId, toNodeId: publishNode.id }))]);
-        selectOnly(publishNode.id);
-        setSelectedConnectionId(null);
-        openOverlay({ kind: "prompt", nodeId: publishNode.id });
-        message.success("已创建发布节点，可直接生成二维码");
-        return publishNode.id;
-    }, [connectionsRef, message, nodesRef, openOverlay, selectOnly, setConnections, setNodes, setSelectedConnectionId]);
+    }, [connectionsRef, currentProject?.title, freshRun, message, nodesRef, projectId, setNodes]);
 
     useEffect(() => {
         const next = reconcileSourcePublishNodes(nodes, connections);
@@ -2059,15 +2176,39 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                 return result;
             }
             const retrying = remixBatchRetryNodeIds(run, nodesRef.current).length > 0;
-            const result = await startBatch(targetNodeIds, { label: retrying ? "重试复刻失败项" : "复刻配图", overwrite: true, resume: run.batch && !retrying ? run.batch : undefined });
-            const publishNodeId = result.completedNodeIds.length > 0 ? createSourcePublishNode(runId) : null;
-            return { ...result, publishNodeId: publishNodeId || undefined };
+            return await startBatch(targetNodeIds, { label: retrying ? "重试复刻失败项" : "复刻配图", overwrite: true, resume: run.batch && !retrying ? run.batch : undefined });
         } catch (error) {
             const text = toErrorMessage(error, "复刻配图生成失败");
             message.error(text);
             return unavailable(text, targetNodeIds);
         }
-    }, [createSourcePublishNode, message, nodesRef, startBatch]);
+    }, [message, nodesRef, startBatch]);
+
+    useEffect(() => {
+        if (!projectLoaded) return;
+        if (location.hash === "#original" && !nodes.length) {
+            const key = `marketing-original:${projectId}`;
+            window.history.replaceState(window.history.state, "", location.pathname + location.search);
+            void (async () => {
+                const setup = readOriginalSetup(sessionStorage.getItem(key), currentAccountId());
+                await planRemix("", "", [], undefined, setup);
+                sessionStorage.removeItem(key);
+            })().catch(async error => {
+                if (nodesRef.current.length) {
+                    sessionStorage.removeItem(key);
+                    message.error(toErrorMessage(error, "营销策划失败"));
+                    return;
+                }
+                if (await confirm({ title: "未能开始营销策划", description: toErrorMessage(error, "请检查创作需求与模型配置"), confirmText: "返回品牌知识库", cancelText: "留在画布" })) router.push("/marketing");
+            });
+            return;
+        }
+        if (location.hash !== "#remix" || nodes.length !== 1) return;
+        const source = nodes[0];
+        if (source.type !== CanvasNodeType.Source || source.metadata?.sourceStatus !== "success") return;
+        window.history.replaceState(window.history.state, "", location.pathname + location.search);
+        void planRemix(source.id).catch(error => message.error(toErrorMessage(error, "复刻策划失败")));
+    }, [projectLoaded, projectId, nodes, nodesRef, planRemix, message, confirm, router]);
 
     const handleRemixWithAgent = useCallback((sourceId: string) => {
         closeOverlay();
@@ -3009,7 +3150,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                 nodeId: shotId,
                 sourceId: projectId,
                 clientTaskId,
-            }));
+            }), undefined, { prompt: generationContext.prompt, model: imageConfig.model, size: imageConfig.size });
             if (!isNodeTaskActive(shotId, clientTaskId)) return;
             setNodes((prev) => applyFilmShotImageTaskUpdate(prev, shotId, task, clientTaskId));
         } catch (error) {
@@ -3100,7 +3241,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                     sourceId: shotId,
                     onServerTask,
                     signal,
-                }).then((created) => created.task));
+                }).then((created) => created.task), undefined, { prompt: generationContext.prompt, model: videoConfig.model, size: videoConfig.size, duration: Number(videoConfig.videoSeconds) || undefined });
             if (!isNodeTaskActive(shotId, clientTaskId)) return;
             const taskRef = filmVideoTaskRef(task);
             setNodes((prev) => prev.map((item) => item.id === shotId && item.metadata?.filmShot ? {
@@ -3453,7 +3594,7 @@ function InfiniteCanvasPage({ projectId, studio }: { projectId: string; studio: 
                 handleCancelSourceParse(nodeId);
             },
             handleRemixWithAgent,
-            generateRemixRun,
+            generateRemixRun, finalizeRemixRun, reviseRemixRun, openRemixImageWorkspace,
             projectLoaded, exitNodeReferenceSelection,
             filmMode, comic, onOpenComicWorkbench: () => setComicView("workbench"), filmSummaryOptions, applyFilmQuickAction,
             generateFilmShotImage: handleFilmShotImage,
